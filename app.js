@@ -934,7 +934,7 @@ function viewPlan() {
         const today = dayDate(wk.key, i).toDateString() === new Date().toDateString();
         return `<div class="item day-row ${m?.dish ? "" : "free"}" data-act="editMeal" data-val="${i}">
           <div class="day-badge ${today ? "today" : ""}"><b>${name.slice(0, 2)}</b><span>${dayDate(wk.key, i).getDate()}.</span></div>
-          <div class="main"><div class="t">${m?.dish ? esc(m.dish) : "Kein Kochen"}</div>
+          <div class="main"><div class="t">${m?.dish ? `${r?.flag ? `<span class="plan-flag">${esc(r.flag)}</span>` : ""}${esc(m.dish)}` : "Kein Kochen"}</div>
             <div class="s">${m?.dish ? (r ? "📖 Rezept vorhanden" : "Ohne Rezept") : "Tippen zum Eintragen"}</div></div>
           ${r ? `<a class="del" href="#/essen/rezept/${r.id}" onclick="event.stopPropagation()">📖</a>` : `<span class="del">＋</span>`}
         </div>`;

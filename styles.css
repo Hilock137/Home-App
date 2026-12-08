@@ -562,6 +562,7 @@ body[data-theme="pinnwand"] .check.on { color: #fff; }
 .ph-chip { font-family: "Patrick Hand", cursive; font-size: 17px; padding: 4px 12px; border-radius: 2px; box-shadow: 0 1px 2px rgba(31,42,68,.15); }
 .ph-chip.green { background: #A8E6A1; transform: rotate(-1.5deg); }
 .ph-chip.pink { background: #FFB3D9; transform: rotate(1.5deg); }
+.plan-flag { margin-right: 6px; }
 /* Wochenplan bei Anna: freie Tage nur mit kleinem + */
 body[data-theme="pinnwand"] .day-row.free { min-height: 0; padding-top: 6px; padding-bottom: 6px; }
 body[data-theme="pinnwand"] .day-row.free .main { visibility: hidden; }
