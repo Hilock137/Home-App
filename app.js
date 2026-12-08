@@ -68,7 +68,7 @@ function openSheet(title, body, handlers = {}) {
   });
   handlers.onMount && handlers.onMount(form);
 }
-function closeSheet() { $("#sheet-root").innerHTML = ""; sheetHandlers = null; cookRelease(); }
+function closeSheet() { $("#sheet-root").innerHTML = ""; sheetHandlers = null; cookRelease(); if (!spinning) secondChance = null; }
 
 
 // Eigenes Bestätigungsfenster (schöner als das System-Popup)
@@ -466,6 +466,8 @@ function expenseSheet(e) {
 // ============================================================
 let wheelRotation = 0;
 let spinning = false;
+// Zweiter Versuch: { first: Thema vom ersten Dreh, wk: Zielwoche } während des zweiten Drehs und der Auswahl
+let secondChance = null;
 
 function viewEssen(tab = "rad", id) {
   if (tab === "rezept" && id) return viewRecipe(id);
@@ -490,7 +492,7 @@ const wheelSkip = () => settings().wheelSkip !== false;
 // Themen, die gerade auf dem Rad sind: angeschaltet und (bei "nicht nochmal ziehen") noch nicht gezogen
 function wheelPool() {
   const drawn = wheelSkip() ? store.list("weeks").filter(w => w.counted !== false).map(w => w.theme) : [];
-  return themes().filter(t => t.active !== false && !drawn.includes(t.name));
+  return themes().filter(t => t.active !== false && !drawn.includes(t.name) && t.name !== secondChance?.first.name);
 }
 
 function seedWeeks() {
@@ -560,14 +562,14 @@ function viewWheel() {
       <div class="seg">${[["this", "Diese Woche"], ["next", "Nächste Woche"]].map(([v, l]) => `<button type="button" data-act="wheelTarget" data-val="${v}" class="${v === target ? "on" : ""}">${l}</button>`).join("")}</div></div>` : ""}
     ${pool.length ? `
     <div class="wheel-wrap">
-      <div class="wheel-pointer"></div>
-      <canvas id="wheel" width="680" height="680" style="transform:rotate(${wheelRotation}deg)"></canvas>
-      <button class="wheel-center" data-act="spin" aria-label="Rad drehen">Los!</button>
-      <button type="button" class="wheel-sound" data-act="wheelSound" aria-label="Ton beim Drehen">${wheelSoundOn() ? "🔊" : "🔇"}</button>
+      <div class="wheel-pointer" aria-hidden="true"><svg viewBox="0 0 32 60" width="32" height="60"><path class="tongue" d="M9 15 Q16 62 16 58 Q16 62 23 15 Z"/><circle class="knob" cx="16" cy="15" r="12"/><circle class="screw" cx="16" cy="15" r="4"/><path class="slot" d="M13 15 h6"/></svg></div>
+      <canvas id="wheel" width="680" height="680" style="transform:rotate(${wheelRotation}deg)" data-act="spin" role="button" aria-label="Rad drehen"></canvas>
+      <div class="wheel-hub" aria-hidden="true">${wheelHub()}</div>
     </div>` : roundOver ? `<div class="round-over"><div class="e">🏆</div><b>Runde geschafft!</b><p>Alle ${all.filter(t => t.active !== false).length} Themen waren schon dran. Startet eine neue Runde, dann kommen alle wieder aufs Rad. Der Verlauf bleibt sichtbar.</p><button class="btn primary full" style="background:var(--essen)" data-act="resetHistory">Neue Runde starten</button></div>`
       : `<p class="note warn">Keine Themen angeschaltet. Schaltet unten welche an.</p>`}
     ${pool.length ? `<button class="btn primary full" style="background:var(--essen)" data-act="spin">${tw ? (target === "this" ? "Diese Woche neu drehen" : "Nächste Woche neu drehen") : target === "this" ? "Für diese Woche drehen!" : "Für nächste Woche drehen!"}</button>
-    <p class="note" style="text-align:center">${pool.length === 1 ? "Nur noch 1 Thema" : `${pool.length} Themen`} auf dem Rad · gedreht wird sonntags für die Woche ab Montag</p>` : ""}
+    <div class="wheel-meta"><span>${pool.length === 1 ? "Nur noch 1 Thema" : `${pool.length} Themen`} auf dem Rad</span>
+      <button type="button" class="wheel-sound ${wheelSoundOn() ? "on" : ""}" data-act="wheelSound" aria-pressed="${wheelSoundOn()}">${wheelSoundOn() ? "Ton an" : "Ton aus"}</button></div>` : ""}
 
     ${next ? `<button class="btn full" style="margin:4px 0 14px" data-act="goPlanNext">🗓️ Abendessen für KW ${nx.week} planen</button>` : ""}
     ${dishesCard("Diese Woche", current)}
@@ -599,6 +601,13 @@ function weekRangeFromKey(key) {
 }
 
 let wheelList = [];
+// Deko in der Radmitte: Miami = Neon-Sonne wie auf der Startseite, Pinnwand = Kopf einer Pinnnadel
+function wheelHub() {
+  const t = document.body.dataset.theme;
+  if (t === "miami") return `<svg viewBox="0 0 80 80"><defs><linearGradient id="hubg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE45C"/><stop offset="1" stop-color="#FF3E8A"/></linearGradient><clipPath id="hubc"><rect x="0" y="0" width="80" height="44"/><rect x="0" y="48" width="80" height="5"/><rect x="0" y="57" width="80" height="4"/><rect x="0" y="65" width="80" height="3"/></clipPath></defs><circle cx="40" cy="40" r="39" fill="#170A26"/><circle cx="40" cy="44" r="27" fill="url(#hubg)" clip-path="url(#hubc)"/></svg>`;
+  if (t === "pinnwand") return `<svg viewBox="0 0 80 80"><defs><radialGradient id="hubp" cx=".35" cy=".3" r=".75"><stop offset="0" stop-color="#FF8A80"/><stop offset=".55" stop-color="#E53935"/><stop offset="1" stop-color="#9E1F1C"/></radialGradient></defs><circle cx="42" cy="44" r="30" fill="rgba(31,42,68,.18)"/><circle cx="40" cy="40" r="30" fill="url(#hubp)"/><ellipse cx="31" cy="29" rx="9" ry="6" fill="rgba(255,255,255,.7)"/></svg>`;
+  return `<svg viewBox="0 0 80 80"><circle cx="40" cy="40" r="36" fill="#feca57" stroke="#fff" stroke-width="5"/></svg>`;
+}
 let wheelTargetChoice = null;
 // Wurde für diese Woche noch nicht gedreht (z.B. Sonntag vergessen), darf man unter der Woche auch für diese Woche drehen
 function wheelTarget() {
@@ -615,13 +624,8 @@ function drawWheel() {
   const size = c.width, R = size / 2, r = R - 26;
   const n = th.length, segA = (Math.PI * 2) / n, L = pal.fill.length;
   ctx.clearRect(0, 0, size, size);
-  // Rand mit Lämpchen
+  // Rand; die Stifte an den Feldgrenzen kommen nach den Feldern
   ctx.beginPath(); ctx.arc(R, R, R - 1, 0, Math.PI * 2); ctx.fillStyle = pal.rim; ctx.fill();
-  for (let k = 0; k < 24; k++) {
-    const a = (k / 24) * Math.PI * 2;
-    ctx.beginPath(); ctx.arc(R + Math.cos(a) * (R - 13), R + Math.sin(a) * (R - 13), 5.5, 0, Math.PI * 2);
-    ctx.fillStyle = pal.bulb[k % 2]; ctx.fill();
-  }
   th.forEach((t, i) => {
     const start = -Math.PI / 2 + i * segA;
     // Farbe: nie zwei gleiche nebeneinander (auch nicht letztes neben erstem Feld)
@@ -642,13 +646,26 @@ function drawWheel() {
     ctx.textAlign = "right";
     ctx.textBaseline = "middle";
     ctx.fillStyle = pal.text;
-    const fs = n > 14 ? 23 : n > 8 ? 28 : 32;
-    ctx.font = `700 ${fs}px -apple-system, sans-serif`;
+    // Emoji groß außen als Bild, Name davor; der Name wird kleiner, bis er bis zur Mitte passt
+    const es = n > 14 ? 40 : n > 8 ? 50 : 60;
+    ctx.font = `${es}px "Apple Color Emoji", "Segoe UI Emoji", sans-serif`;
+    ctx.fillText(t.emoji || "🍽️", r - 12, 2);
+    const end = r - 12 - es - 12, avail = end - 96;
+    let fs = n > 14 ? 24 : n > 8 ? 28 : 32;
+    const font = () => `700 ${fs}px -apple-system, "Instrument Sans", sans-serif`;
+    ctx.font = font();
+    while (fs > 17 && ctx.measureText(t.name).width > avail) { fs--; ctx.font = font(); }
     if (pal.shadow) { ctx.shadowColor = pal.shadow; ctx.shadowBlur = 4; }
-    const label = t.name.length > 16 ? t.name.slice(0, 15) + "…" : t.name;
-    ctx.fillText(`${label} ${t.emoji || ""}`, r - 16, 0);
+    ctx.fillText(t.name, end, 1, avail);
     ctx.restore();
   });
+  // Stifte an jeder Feldgrenze: daran hakt der Zeiger
+  if (n > 1) for (let k = 0; k < n; k++) {
+    const a = -Math.PI / 2 + k * segA, x = R + Math.cos(a) * (R - 14), y = R + Math.sin(a) * (R - 14);
+    ctx.beginPath(); ctx.arc(x + 1.5, y + 2.5, 9, 0, Math.PI * 2); ctx.fillStyle = "rgba(0,0,0,.3)"; ctx.fill();
+    ctx.beginPath(); ctx.arc(x, y, 9, 0, Math.PI * 2); ctx.fillStyle = pal.bulb[0]; ctx.fill();
+    ctx.beginPath(); ctx.arc(x - 2.5, y - 2.5, 3, 0, Math.PI * 2); ctx.fillStyle = "rgba(255,255,255,.75)"; ctx.fill();
+  }
 }
 
 // Klick-Geräusch, wenn ein Feld am Zeiger vorbeirauscht (iPhones können nicht vibrieren)
@@ -674,71 +691,128 @@ function fanfare() {
     });
   } catch { }
 }
-// Aktuellen Drehwinkel des Rads lesen und bei jedem Feldwechsel ticken + Zeiger wackeln lassen
-function watchTicks(c, n) {
+// Echte Dreh-Physik: Reibung bremst, jeder Stift an einer Feldgrenze drückt gegen den Zeiger.
+// Reicht der Schwung nicht mehr über einen Stift, stockt das Rad und rollt ein Stück zurück.
+const SPIN_PHYS = { A: 40, B: 0.35, K: 120, D: 6 };
+function physStep(st, dt, n) {
+  const seg = 360 / n, d = Math.min(seg * 0.4, SPIN_PHYS.D), { A, B, K } = SPIN_PHYS;
+  const pos = th => ((-th % 360) + 360) % 360;
+  const p = pos(st.th), s = p - Math.round(p / seg) * seg; // Abstand zum nächsten Stift
+  if (n > 1 && st.side === 0 && !st.free && Math.abs(s) < d) st.side = s > 0 ? 1 : -1;
+  let acc = -Math.sign(st.w) * (A + B * Math.abs(st.w));
+  if (st.side === 1) acc -= K * (d - s);
+  if (st.side === -1) acc += K * (d + s);
+  let nw = st.w + acc * dt;
+  if (st.side === 0 && st.w !== 0 && Math.sign(nw) !== Math.sign(st.w)) nw = 0;
+  st.w = nw; st.th += nw * dt;
+  const p2 = pos(st.th), s2 = p2 - Math.round(p2 / seg) * seg;
+  let snap = false;
+  if (st.side === 1 && (s2 <= 0 || s2 < s - seg / 2)) { st.side = 0; st.free = true; snap = true; }
+  else if (st.side === -1 && (s2 >= 0 || s2 > s + seg / 2)) { st.side = 0; st.free = true; snap = true; }
+  else if (st.side !== 0 && Math.abs(s2) >= d) st.side = 0;
+  if (Math.abs(s2) >= d) st.free = false;
+  // Zeiger biegt sich mit dem Stift, schnippt danach zurück
+  st.bend = st.side === 1 ? -(d - s2) / d * 32 : st.side === -1 ? (d + s2) / d * 32 : st.bend;
+  if (st.side === 0) { st.bv = (st.bv || 0) + (-260 * st.bend - 9 * (st.bv || 0)) * dt; st.bend += st.bv * dt; } else st.bv = 0;
+  return snap;
+}
+function runSpin(c, n, done) {
   const ptr = $(".wheel-pointer");
-  let last = null;
-  const loop = () => {
-    if (!spinning || !c.isConnected) return;
-    const m = getComputedStyle(c).transform;
-    if (m && m !== "none") {
-      const [a, b] = m.slice(7, -1).split(",").map(Number);
-      const deg = ((Math.atan2(b, a) * 180 / Math.PI) + 360) % 360;
-      const seg = Math.floor(((360 - deg) % 360) / (360 / n));
-      if (last !== null && seg !== last) {
-        tick();
-        if (ptr) { ptr.classList.remove("flick"); void ptr.offsetWidth; ptr.classList.add("flick"); }
-      }
-      last = seg;
+  const st = { th: 0, w: 900 + Math.random() * 500, side: 0, bend: 0 };
+  let last = performance.now(), total = 0, wentBack = false;
+  const frame = now => {
+    if (!c.isConnected) return done(st, wentBack);
+    let dt = Math.min((now - last) / 1000, 1 / 20); last = now; total += dt;
+    while (dt > 0) {
+      const h = Math.min(dt, 1 / 240); dt -= h;
+      if (physStep(st, h, n)) tick();
+      if (st.w < 0) wentBack = true;
     }
-    requestAnimationFrame(loop);
+    c.style.transform = `rotate(${st.th}deg)`;
+    if (ptr) ptr.style.transform = `translateX(-50%) rotate(${st.bend}deg)`;
+    const resting = Math.abs(st.w) < 1.5 && st.side === 0 && Math.abs(st.bend) < 0.5;
+    if (resting || total > 14) { if (ptr) ptr.style.transform = ""; return done(st, wentBack); }
+    requestAnimationFrame(frame);
   };
-  requestAnimationFrame(loop);
+  requestAnimationFrame(frame);
 }
 
 function spin(ds, el, confirmed) {
   const th = wheelList.length ? wheelList : wheelPool();
   if (spinning || !th.length) return;
-  const targetWeek = wheelTarget() === "this" ? weekInfo() : nextWeekInfo();
-  const label = wheelTarget() === "this" ? "diese Woche" : "nächste Woche";
-  const existing = store.get("weeks", targetWeek.key);
+  const second = secondChance;
+  const targetWeek = second ? second.wk : wheelTarget() === "this" ? weekInfo() : nextWeekInfo();
+  const label = targetWeek.key === weekInfo().key ? "diese Woche" : "nächste Woche";
+  const existing = second ? null : store.get("weeks", targetWeek.key);
   const planned = Object.keys(mealPlan(targetWeek.key)).length;
   if (existing && !confirmed) return ask(`${esc(existing.emoji)} ${esc(existing.theme)} für ${label} ersetzen?${planned ? `<span class="ask-sub">Der Essensplan für KW ${targetWeek.week} (${planned} ${planned === 1 ? "Gericht" : "Gerichte"}) wird dabei geleert, die Einkaufsliste passt sich an.</span>` : ""}`, "Neu drehen", () => setTimeout(() => spin(null, null, true), 350));
   // Ton auf dem iPhone nur nach Fingertipp erlaubt: hier entsperren
   if (wheelSoundOn()) { try { audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(); audioCtx.resume(); } catch { } }
-  const idx = Math.floor(Math.random() * th.length);
-  const segDeg = 360 / th.length;
-  const jitter = (Math.random() - 0.5) * segDeg * 0.7;
-  const target = (360 - (idx * segDeg + segDeg / 2 + jitter) + 360) % 360;
-  const cur = ((wheelRotation % 360) + 360) % 360;
-  wheelRotation += 360 * (5 + Math.floor(Math.random() * 3)) + ((target - cur + 360) % 360);
   spinning = true;
   const c = $("#wheel");
-  c.style.transform = `rotate(${wheelRotation}deg)`;
+  c.style.transition = "none";
   $(".wheel-wrap")?.classList.add("spinning");
   if (navigator.vibrate) navigator.vibrate(30);
-  watchTicks(c, th.length);
-  const t = th[idx];
-  setTimeout(() => {
+  runSpin(c, th.length, (st, wentBack) => {
+    // Ergebnis = Feld, auf dem der Zeiger am Ende wirklich steht
+    const p = ((-st.th % 360) + 360) % 360;
+    const t = th[Math.min(th.length - 1, Math.floor(p / (360 / th.length)))];
+    wheelRotation = st.th;
     if (navigator.vibrate) navigator.vibrate([40, 60, 40]);
     fanfare();
     $(".wheel-wrap")?.classList.remove("spinning");
     $(".wheel-wrap")?.classList.add("won");
     // speichern, kurz stehen lassen, dann Ergebnis groß zeigen
-    if (existing && planned) { store.add("meals", { key: targetWeek.key, days: {} }, targetWeek.key); syncShopping(targetWeek.key, true); }
-    store.add("weeks", { key: targetWeek.key, theme: t.name, emoji: t.emoji || "🍽️", by: me(), counted: true, spunAt: Date.now() }, targetWeek.key);
+    if (!second) {
+      if (existing && planned) { store.add("meals", { key: targetWeek.key, days: {} }, targetWeek.key); syncShopping(targetWeek.key, true); }
+      saveWeekTheme(t, targetWeek);
+    }
     setTimeout(() => {
       wheelRotation = 0;
       spinning = false;
       wheelTargetChoice = null;
       render();
-      revealSheet(t, targetWeek);
-    }, 1100);
-  }, 5200);
+      if (second) choiceSheet(second.first, t, targetWeek);
+      else revealSheet(t, targetWeek, true);
+    }, wentBack ? 1300 : 1100);
+  });
+}
+
+const saveWeekTheme = (t, wk) => store.add("weeks", { key: wk.key, theme: t.name, emoji: t.emoji || "🍽️", by: me(), counted: true, spunAt: Date.now() }, wk.key);
+// Zweites Mal drehen: erstes Ergebnis bleibt gespeichert, bis eins der beiden gewählt ist
+function spinAgain(ds) {
+  const first = themes().find(t => t.name === ds.name);
+  const wk = { key: ds.key, week: Number(ds.key.split("-W")[1]) };
+  closeSheet();
+  if (!first) return;
+  secondChance = { first, wk };
+  render();
+  setTimeout(() => spin(null, null, true), 250);
+}
+// Nach dem zweiten Dreh: zwischen beiden Themen wählen
+function choiceSheet(a, b, wk) {
+  const card = t => `<button type="button" class="pick" data-act="pickTheme" data-name="${esc(t.name)}" data-key="${esc(wk.key)}">
+    <span class="e">${esc(t.emoji || "🍽️")}</span><span class="n">${esc(t.name)}</span>
+    ${(t.dishes || []).length ? `<span class="d">${(t.dishes || []).slice(0, 3).map(esc).join(" · ")}</span>` : ""}</button>`;
+  openSheet("", `
+    <div class="choice">
+      <div class="lbl">KW ${wk.week} · ${weekRangeFromKey(wk.key)}</div>
+      <div class="q">Welches Thema nehmt ihr?</div>
+      <div class="picks">${card(a)}<span class="vs">oder</span>${card(b)}</div>
+    </div>`);
+}
+function pickTheme(ds) {
+  const t = themes().find(x => x.name === ds.name);
+  const wk = { key: ds.key, week: Number(ds.key.split("-W")[1]) };
+  secondChance = null;
+  closeSheet();
+  if (!t) return;
+  saveWeekTheme(t, wk);
+  revealSheet(t, wk, false);
 }
 
 // Großes Ergebnis nach dem Drehen, mit den Gerichten und direktem Weg zum Essensplan
-function revealSheet(t, wk) {
+function revealSheet(t, wk, canSpinAgain) {
   const dishes = t.dishes || [];
   const confetti = Array.from({ length: 18 }, (_, i) => `<i style="left:${(i * 37) % 100}%;animation-delay:${(i % 6) * 0.12}s;background:${wheelPalette().fill[i % wheelPalette().fill.length]}"></i>`).join("");
   openSheet("", `
@@ -751,6 +825,7 @@ function revealSheet(t, wk) {
       ${dishes.length ? `<div class="ideas"><span>Ideen für die Woche</span>${dishes.map(d => `<div>${esc(d)}</div>`).join("")}</div>` : ""}
     </div>
     <button type="button" class="btn primary full" style="background:var(--essen)" data-act="${wk.key === weekInfo().key ? "goPlanThis" : "goPlanNext"}">🗓️ Abendessen planen</button>
+    ${canSpinAgain && wheelPool().some(x => x.name !== t.name) ? `<button type="button" class="btn full" style="margin-top:8px" data-act="spinAgain" data-name="${esc(t.name)}" data-key="${esc(wk.key)}">🎡 Zweites Mal drehen</button><p class="note" style="text-align:center;margin:6px 0 0">Danach könnt ihr zwischen beiden Themen wählen.</p>` : ""}
     <button type="button" class="btn full" style="margin-top:8px" data-act="closeSheet">Fertig</button>`);
 }
 
@@ -2114,6 +2189,8 @@ const actions = {
   themePreset(ds) { themes().forEach(t => store.update("themes", t.id, { active: ds.val === "all" || (t.group || "A") === ds.val })); },
   toggleSkip() { store.update("settings", "main", { wheelSkip: !wheelSkip() }); },
   wheelTarget(ds) { wheelTargetChoice = ds.val; render(); },
+  spinAgain,
+  pickTheme,
   wheelSound() { safeLS.set("zuhause-radton", wheelSoundOn() ? "aus" : "an"); render(); },
   undoWeek() {
     const last = store.list("weeks", "key").filter(w => w.counted !== false)[0];

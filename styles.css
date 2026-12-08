@@ -925,3 +925,43 @@ body[data-theme="pinnwand"] .wheel-wrap canvas { box-shadow: 0 14px 30px -12px r
 body[data-theme="pinnwand"] .wheel-pointer { border-top-color: #E53935; filter: drop-shadow(0 2px 2px rgba(0,0,0,.25)); }
 body[data-theme="pinnwand"] .wheel-center { background: #E53935; color: #fff; border-color: #fff; }
 .wheel-target .seg { display: flex; flex-wrap: nowrap; } .wheel-target .seg button { flex: 1; }
+
+/* ---------- v50: Zweites Mal drehen ---------- */
+.choice { text-align: center; padding: 4px 0 8px; }
+.choice .lbl { font-size: 13px; font-weight: 700; color: var(--muted); }
+.choice .q { font-size: 24px; font-weight: 800; margin: 6px 0 16px; }
+.choice .picks { display: flex; align-items: stretch; gap: 8px; }
+.choice .vs { align-self: center; font-size: 13px; font-weight: 700; color: var(--muted); }
+.pick { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 18px 10px; border-radius: 20px; background: var(--card2); border: 2px solid var(--line); color: var(--text); animation: revealPop .5s cubic-bezier(.2,1.6,.4,1) backwards; }
+.pick + .vs + .pick { animation-delay: .12s; }
+.pick .e { font-size: 50px; line-height: 1.1; }
+.pick .n { font-size: 18px; font-weight: 800; }
+.pick .d { font-size: 12px; color: var(--muted); line-height: 1.35; }
+.pick:active { transform: scale(.97); border-color: var(--accent); }
+body[data-theme="miami"] .pick { border-color: rgba(255,62,138,.5); box-shadow: 0 0 16px rgba(255,62,138,.25); }
+body[data-theme="miami"] .pick .n { font-family: Yellowtail, cursive; font-weight: 400; font-size: 26px; color: #FF3E8A; }
+body[data-theme="pinnwand"] .pick { background: #fff; box-shadow: 0 6px 14px -8px rgba(31,42,68,.35); }
+body[data-theme="pinnwand"] .pick:first-child { transform: rotate(-1.5deg); background: #FFF4C2; }
+body[data-theme="pinnwand"] .pick:last-child { transform: rotate(1.5deg); background: #DFF3FF; }
+
+/* ---------- v51: Zeiger als Klöppel, hakt an den Stiften ---------- */
+.wheel-pointer { top: -10px; border-left-width: 12px; border-right-width: 12px; border-top-width: 38px; transform-origin: 50% 0; }
+
+/* ---------- v52: Glücksrad-Feinschliff (Klöppel, Deko-Mitte, Ton-Schalter) ---------- */
+.wheel-wrap canvas { cursor: pointer; }
+.wheel-wrap .wheel-pointer { top: -22px; width: 32px; height: 60px; border: 0; transform: translateX(-50%); transform-origin: 16px 15px; --ptr: #fff; --ptr-dark: #2a1418; filter: drop-shadow(0 3px 3px rgba(0,0,0,.45)); }
+.wheel-pointer svg { display: block; overflow: visible; }
+.wheel-pointer .tongue, .wheel-pointer .knob { fill: var(--ptr); }
+.wheel-pointer .screw { fill: var(--ptr-dark); opacity: .55; }
+.wheel-pointer .slot { stroke: var(--ptr); stroke-width: 1.6; stroke-linecap: round; opacity: .8; }
+.wheel-hub { position: absolute; inset: 0; margin: auto; width: 78px; height: 78px; z-index: 2; pointer-events: none; }
+.wheel-hub svg { width: 100%; height: 100%; display: block; }
+.wheel-wrap.won .wheel-hub { animation: wonPop .5s ease-out 2; }
+.wheel-meta { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 8px 2px 14px; font-size: 13px; color: var(--muted); }
+.wheel-sound { position: static; width: auto; height: auto; display: inline-block; min-height: 34px; padding: 6px 12px; border-radius: 99px; font-size: 13px; font-weight: 700; color: var(--muted); background: transparent; border: 1px solid var(--line); flex: none; }
+.wheel-sound.on { color: var(--text); }
+body[data-theme="miami"] .wheel-pointer { --ptr: #2DE2E6; --ptr-dark: #170A26; filter: drop-shadow(0 0 6px rgba(45,226,230,.8)) drop-shadow(0 2px 2px rgba(0,0,0,.5)); }
+body[data-theme="miami"] .wheel-hub { filter: drop-shadow(0 0 10px rgba(255,62,138,.6)); }
+body[data-theme="miami"] .wheel-sound.on { border-color: #2DE2E6; color: #2DE2E6; }
+body[data-theme="pinnwand"] .wheel-pointer { --ptr: #E53935; --ptr-dark: #fff; }
+body[data-theme="pinnwand"] .wheel-sound.on { border-color: #1F2A44; }
