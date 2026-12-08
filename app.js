@@ -1,5 +1,5 @@
-import { store, safeLS, newId } from "./store.js?v=40";
-import { DISH_RECIPES, CATEGORIES } from "./recipes-data.js?v=40";
+import { store, safeLS, newId } from "./store.js?v=41";
+import { DISH_RECIPES, CATEGORIES } from "./recipes-data.js?v=41";
 
 // ============================================================
 //  Hilfsfunktionen
@@ -1923,7 +1923,13 @@ const actions = {
   closeSheet,
   openSettings: settingsSheet,
   // Haushalt
-  async newHousehold() { await store.setHousehold(store.createHouseholdCode()); render(); },
+  async newHousehold() {
+    await store.setHousehold(store.createHouseholdCode());
+    // Was bisher nur auf diesem Handy lag, wandert in den neuen Haushalt
+    const local = store.localBackup();
+    if (local) { store.importJSON(local); safeLS.set("zuhause-ich", "a"); toast("Deine bisherigen Daten wurden übernommen ✓"); }
+    render();
+  },
   async joinHousehold() {
     const code = $("#hh-code").value.trim();
     if (code.length < 6) return toast("Bitte gültigen Code eingeben");

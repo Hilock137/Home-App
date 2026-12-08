@@ -19,7 +19,14 @@
 //    Danach kannst du sie direkt in der App bearbeiten.
 
 window.APP_CONFIG = {
-  firebase: null,
+  firebase: {
+    apiKey: "AIzaSyAq0QJFOOjcMWRyseyciTR5pET8_WDzz7o",
+    authDomain: "home-app54.firebaseapp.com",
+    projectId: "home-app54",
+    storageBucket: "home-app54.firebasestorage.app",
+    messagingSenderId: "231232315221",
+    appId: "1:231232315221:web:d40d23a2826ab0af2a19dc"
+  },
 
   // Eure Themen aus dem Themenkochen-Glücksrad (Gruppe A = Länderküchen, B = Deutschland & Nachbarn)
   startThemen: [
