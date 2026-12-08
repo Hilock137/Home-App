@@ -2,7 +2,7 @@
 // Jeder Eintrag ist ein eigenes Dokument, damit gleichzeitiges Bearbeiten nichts überschreibt.
 
 export const COLLECTIONS = ["settings", "expenses", "shopping", "recipes", "themes", "weeks",
-  "workouts", "trips", "ideas", "events", "chores", "choreDone", "todos", "todoCats", "meals", "sportplans", "lernthemen", "lerneinheiten", "lernkategorien", "katzenpflege", "katzenvorrat"];
+  "workouts", "trips", "ideas", "events", "chores", "choreDone", "todos", "todoCats", "meals", "sportplans", "lernthemen", "lerneinheiten", "lernkategorien", "katzenpflege", "katzenvorrat", "studium"];
 
 const LOCAL_KEY = "zuhause-daten";
 const HH_KEY = "zuhause-haushalt";

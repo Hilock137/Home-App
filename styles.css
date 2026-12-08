@@ -965,3 +965,27 @@ body[data-theme="miami"] .wheel-hub { filter: drop-shadow(0 0 10px rgba(255,62,1
 body[data-theme="miami"] .wheel-sound.on { border-color: #2DE2E6; color: #2DE2E6; }
 body[data-theme="pinnwand"] .wheel-pointer { --ptr: #E53935; --ptr-dark: #fff; }
 body[data-theme="pinnwand"] .wheel-sound.on { border-color: #1F2A44; }
+
+/* ---------- Studium (Semesterübersicht, nur Cedi) ---------- */
+:root { --studium: linear-gradient(135deg, #2BC0B4, #1A7F9C); }
+body[data-theme="miami"] { --studium: linear-gradient(150deg, #B79BFF, #7C5CFF); }
+body[data-theme="pinnwand"] { --studium: #BDEFE6; }
+body[data-theme="pinnwand"] .hero[style*="var(--studium)"] { background: #BDEFE6 !important; }
+.mh-studium { grid-area: ausbildung; background: linear-gradient(150deg, #B79BFF, #7C5CFF); }
+.ph-studium { grid-column: span 2; min-height: 96px; background: #BDEFE6; transform: rotate(1deg); }
+.stu-hero .label { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; opacity: .85; }
+.stu-hero .big { font-size: 40px; font-weight: 800; line-height: 1.1; }
+.stu-semnav { display: inline-flex; align-items: center; gap: 6px; }
+.stu-semnav button { min-width: 30px; }
+.stu-semnav button[disabled] { opacity: .3; }
+.stu-row { cursor: pointer; }
+.stu-row .s b { font-weight: 700; }
+.stu-badge { flex: 0 0 auto; font-size: 11px; font-weight: 700; padding: 4px 9px; border-radius: 999px; background: rgba(127,127,127,.15); white-space: nowrap; }
+.stu-angemeldet .stu-badge { background: #1B8BFF; color: #fff; }
+.stu-geschrieben .stu-badge { background: #FFB020; color: #1a1a1a; }
+.stu-bestanden .stu-badge, .stu-anerkannt .stu-badge { background: #22B573; color: #fff; }
+.stu-bestanden .t, .stu-anerkannt .t { opacity: .7; }
+.stu-other { margin-top: 12px; }
+.stu-other summary { cursor: pointer; font-weight: 700; padding: 10px 2px; display: flex; justify-content: space-between; }
+.stu-other summary span { font-weight: 400; opacity: .7; font-size: 13px; }
+.stu-row .t { white-space: normal; overflow: visible; text-overflow: clip; }
