@@ -1,5 +1,5 @@
-import { store, safeLS, newId } from "./store.js?v=45";
-import { DISH_RECIPES, CATEGORIES } from "./recipes-data.js?v=45";
+import { store, safeLS, newId } from "./store.js?v=46";
+import { DISH_RECIPES, CATEGORIES } from "./recipes-data.js?v=46";
 
 // ============================================================
 //  Hilfsfunktionen
@@ -184,7 +184,11 @@ const CAT_SVG = `<div class="cats">${OUR_CATS.map((c, i) => `<span class="cat-bt
 //  Zwei Designs: Neon Miami (Cedi) und Kühlschranktür (Anna)
 //  Welches Design gilt, hängt davon ab, wer auf diesem Handy ausgewählt ist.
 // ============================================================
-const theme = () => /^anna\b/i.test((nameOf(me()) || "").trim()) ? "pinnwand" : "miami";
+// Standard: Anna = Pinnwand, sonst Neon Miami. In den Einstellungen kann man es pro Handy umstellen.
+const isAnna = () => /^anna\b/i.test((nameOf(me()) || "").trim());
+const DESIGNS = [["miami", "GTA", "Neon Miami"], ["pinnwand", "Pinnwand", "Zettel & Pinnnadeln"]];
+const designChoice = () => { const v = safeLS.get("zuhause-design"); return DESIGNS.some(([k]) => k === v) ? v : ""; };
+const theme = () => designChoice() || (isAnna() ? "pinnwand" : "miami");
 function applyTheme() {
   const t = theme();
   if (document.body.dataset.theme !== t) {
@@ -311,12 +315,13 @@ function viewHomeMiami() {
         <button class="mh-gear" data-act="openSettings" aria-label="Einstellungen">${ticon("gear", 20)}</button></div>
     </div>
     ${essen}
-    <div class="mh-grid">
+    <div class="mh-grid${isAnna() ? " with-lern" : ""}">
       ${tile("#/sport", "sport", "sport", "Sport", "Fortschritte & Workout", 150)}
       ${tile("#/geld", "geld", "geld", "Geld", p.balText, 80)}
       ${tile("#/freizeit", "freizeit", "freizeit", "Freizeit", "Urlaub, Ideen, Termine", 80)}
       ${tile("#/wohnung", "wohnung", "wohnung", "Wohnung", "Wochenplan", 90)}
       ${tile("#/katzen", "katzen", "katze", "Katzen", katzenSub(), 90)}
+      ${isAnna() ? tile("#/ausbildung", "ausbildung", "buch", "Ausbildung", lernSub(), 90) : ""}
     </div>
     ${p.below}`;
 }
@@ -353,10 +358,12 @@ function viewHomePinnwand() {
       ${note("#/freizeit", "freizeit", "freizeit", "Freizeit", "Urlaub, Ideen, Termine", "#FFD23F")}
       ${note("#/wohnung", "wohnung", "wohnung", "Wohnung", "Wochenplan & Aufgaben", "#2E7D5B")}
       ${note("#/katzen", "katzen", "katze", "Katzen", katzenSub(), "#FF7A3D")}
-      ${note("#/ausbildung", "ausbildung", "buch", "Ausbildung", (() => { const c = lernWeek().length, t = lernTimer(); return t.running ? "Timer läuft gerade" : c >= LERN_ZIEL ? "Wochenziel geschafft" : `${c} von ${LERN_ZIEL} Einheiten diese Woche`; })(), "#7C4DFF")}
+      ${isAnna() ? note("#/ausbildung", "ausbildung", "buch", "Ausbildung", lernSub(), "#7C4DFF") : ""}
     </div>
     ${p.below}`;
 }
+
+function lernSub() { const c = lernWeek().length, t = lernTimer(); return t.running ? "Timer läuft gerade" : c >= LERN_ZIEL ? "Wochenziel geschafft" : `${c} von ${LERN_ZIEL} Einheiten diese Woche`; }
 
 function viewHome() {
   ensureThemes();
@@ -1902,6 +1909,11 @@ function settingsSheet() {
     <div class="field"><span>Wer benutzt dieses Handy?</span>${seg("me", [["a", esc(n.a)], ["b", esc(n.b)]], me())}</div>
     <button class="btn primary full">Speichern</button>
 
+    <div class="section-title">Design</div>
+    <div class="design-pick">${DESIGNS.map(([k, label, sub]) => `<button type="button" class="design-opt dp-${k} ${theme() === k ? "on" : ""}" data-act="setDesign" data-val="${k}" aria-pressed="${theme() === k}">
+      <span class="dp-mini" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="dp-name">${label}</span><span class="dp-sub">${sub}</span></button>`).join("")}</div>
+    <p class="note" style="padding:0 2px">Gilt nur für dieses Handy.</p>
+
     <div class="section-title">Synchronisation</div>
     <div class="card">
       ${syncPill()}
@@ -1932,6 +1944,11 @@ function settingsSheet() {
 const actions = {
   closeSheet,
   openSettings: settingsSheet,
+  setDesign(ds) {
+    safeLS.set("zuhause-design", ds.val);
+    document.querySelectorAll(".design-opt").forEach(b => { const on = b.dataset.val === ds.val; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
+    render();
+  },
   // Haushalt
   async newHousehold() {
     await store.setHousehold(store.createHouseholdCode());
