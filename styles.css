@@ -845,3 +845,23 @@ body[data-theme="pinnwand"] .lern-dots span { border-color: #1F2A44; } body[data
 .dp-pinnwand .dp-mini i:nth-child(4) { left: 50%; top: 5px; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: #E53935; box-shadow: none; }
 .dp-name { font-weight: 700; font-size: 16px; }
 .dp-sub { font-size: 13px; opacity: .7; }
+
+/* ---------- Update-Knopf ---------- */
+#update-bar { position: fixed; left: 12px; right: 12px; bottom: calc(var(--safe-bot) + 14px); z-index: 65; max-width: 480px; margin: 0 auto;
+  display: flex; align-items: center; gap: 12px; padding: 10px 10px 10px 16px; border-radius: 18px; background: var(--card); color: var(--text);
+  border: 1px solid var(--line); box-shadow: 0 10px 28px rgba(0,0,0,.35); animation: ubIn .35s ease-out; }
+#update-bar .ub-text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }
+#update-bar .ub-text b { font-size: 16px; }
+#update-bar .ub-text span { font-size: 13px; color: var(--muted); }
+#update-bar .ub-btn { flex: none; min-height: 44px; padding: 0 16px; border-radius: 13px; font-weight: 700; font-size: 15px; background: var(--accent); color: #fff; }
+#update-bar .ub-btn:disabled { opacity: .6; }
+body[data-theme="miami"] #update-bar { background: #170A26; border: 2px solid #2DE2E6; box-shadow: 0 0 18px rgba(45,226,230,.35), 0 10px 28px rgba(0,0,0,.5); }
+body[data-theme="miami"] #update-bar .ub-text b { font-family: Yellowtail, cursive; font-weight: 400; font-size: 24px; color: #FFF0F7; text-shadow: 0 0 8px #FF3E8A; }
+body[data-theme="miami"] #update-bar .ub-btn { background: linear-gradient(100deg, #FF3E8A, #FF9E2C); color: #170A26; }
+body[data-theme="pinnwand"] #update-bar { background: #FFF6A8; border: 0; border-radius: 4px; transform: rotate(-1deg); box-shadow: 0 8px 18px rgba(31,42,68,.25); animation: none; }
+body[data-theme="pinnwand"] #update-bar .ub-text b { font-family: "Bricolage Grotesque", sans-serif; font-weight: 800; font-size: 18px; }
+body[data-theme="pinnwand"] #update-bar .ub-text span { font-family: "Patrick Hand", cursive; font-size: 16px; color: #3D5A80; }
+body[data-theme="pinnwand"] #update-bar .ub-btn { background: #E53935; }
+@keyframes ubIn { from { transform: translateY(30px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { #update-bar { animation: none; } }
+#update-bar .ub-close { flex: none; width: 32px; height: 44px; margin-left: -6px; font-size: 16px; color: var(--muted); background: none; }

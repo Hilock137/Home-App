@@ -1,5 +1,5 @@
-import { store, safeLS, newId } from "./store.js?v=45";
-import { DISH_RECIPES, CATEGORIES } from "./recipes-data.js?v=45";
+import { store, safeLS, newId } from "./store.js?v=46";
+import { DISH_RECIPES, CATEGORIES } from "./recipes-data.js?v=46";
 
 // ============================================================
 //  Hilfsfunktionen
@@ -2574,7 +2574,42 @@ setInterval(() => { if (pendingRender && !spinning) { pendingRender = false; ren
   catch (err) { console.error(err); toast("Sync konnte nicht starten"); }
   render();
   startCloudBackup();
-  if ("serviceWorker" in navigator && location.protocol === "https:") {
-    navigator.serviceWorker.register("sw.js").catch(() => { });
-  }
+  if ("serviceWorker" in navigator && location.protocol === "https:") setupUpdates();
 })();
+
+// ============================================================
+//  Update-Knopf: erscheint, sobald eine neue Version bereitliegt
+// ============================================================
+function showUpdateButton(worker) {
+  if (document.getElementById("update-bar")) return;
+  const bar = document.createElement("div");
+  bar.id = "update-bar";
+  bar.setAttribute("role", "status");
+  bar.innerHTML = `<span class="ub-text"><b>Neue Version da</b><span>Tippe, um sie zu laden</span></span>
+    <button type="button" class="ub-btn">Jetzt aktualisieren</button>
+    <button type="button" class="ub-close" aria-label="Später">✕</button>`;
+  bar.querySelector(".ub-close").addEventListener("click", () => bar.remove()); // kommt beim nächsten Öffnen wieder
+  bar.querySelector(".ub-btn").addEventListener("click", e => {
+    e.currentTarget.disabled = true; e.currentTarget.textContent = "Lädt…";
+    worker.postMessage("update-jetzt");
+    setTimeout(() => location.reload(), 3000); // Notfall, falls der Wechsel nicht gemeldet wird
+  });
+  document.body.appendChild(bar);
+}
+async function setupUpdates() {
+  let reg;
+  try { reg = await navigator.serviceWorker.register("sw.js"); } catch { return; }
+  const hadController = !!navigator.serviceWorker.controller; // beim allerersten Start kein Knopf
+  let reloading = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if (hadController && !reloading) { reloading = true; location.reload(); } });
+  const offer = w => { if (w && navigator.serviceWorker.controller) showUpdateButton(w); };
+  offer(reg.waiting);
+  reg.addEventListener("updatefound", () => {
+    const w = reg.installing;
+    w && w.addEventListener("statechange", () => { if (w.state === "installed") offer(w); });
+  });
+  // regelmäßig und beim Zurückkehren in die App nach einer neuen Version schauen
+  const check = () => reg.update().then(() => offer(reg.waiting)).catch(() => { });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) check(); });
+  setInterval(check, 30 * 60 * 1000);
+}
