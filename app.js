@@ -1,5 +1,5 @@
-import { store, safeLS, newId } from "./store.js?v=47";
-import { DISH_RECIPES, CATEGORIES } from "./recipes-data.js?v=47";
+import { store, safeLS, newId } from "./store.js?v=48";
+import { DISH_RECIPES, CATEGORIES } from "./recipes-data.js?v=48";
 
 // ============================================================
 //  Hilfsfunktionen
@@ -161,7 +161,7 @@ function catSvg(o, i) {
     <g class="ear-l"><path d="M33 34 L38 6 L54 24 Z" fill="${f}"/><path d="M38 28 L40 14 L49 24 Z" fill="${o.ear}"/></g>
     <g class="ear-r"><path d="M87 34 L82 6 L66 24 Z" fill="${f}"/><path d="M82 28 L80 14 L71 24 Z" fill="${o.ear}"/></g>
     <ellipse cx="60" cy="46" rx="30" ry="26" fill="${f}" ${o.stroke ? `stroke="${o.stroke}" stroke-width="1.5"` : ""}/>
-    ${o.muzzle ? `<ellipse cx="60" cy="60" rx="9" ry="6" fill="${o.muzzle}"/>` : ""}
+    ${o.muzzle ? `<ellipse cx="60" cy="64.5" rx="5.5" ry="3.6" fill="${o.muzzle}"/>` : ""}
     <g class="cat-eyes"><ellipse cx="48" cy="44" rx="5" ry="6" fill="${o.eye}"/><ellipse cx="72" cy="44" rx="5" ry="6" fill="${o.eye}"/>
       <ellipse cx="48" cy="44" rx="1.8" ry="5" fill="#111"/><ellipse cx="72" cy="44" rx="1.8" ry="5" fill="#111"/>
       <circle cx="49.5" cy="41.5" r="1.4" fill="#fff"/><circle cx="73.5" cy="41.5" r="1.4" fill="#fff"/></g>
@@ -227,7 +227,7 @@ function realCat(o, w, edge) {
       <g class="rc-ear-l"><path d="M17.5 21 L19 5 L28 13 Z" fill="${f}"${g}/><path d="M20 17 L20.8 9 L25.5 13.5 Z" fill="${o.ear}"/></g>
       <g class="rc-ear-r"><path d="M42.5 21 L41 5 L32 13 Z" fill="${f}"${g}/><path d="M40 17 L39.2 9 L34.5 13.5 Z" fill="${o.ear}"/></g>
       <ellipse cx="30" cy="23" rx="12.5" ry="10.5" fill="${f}"${g}/>
-      ${o.muzzle ? `<ellipse cx="30" cy="29.5" rx="5.5" ry="3.6" fill="${white}"/>` : ""}
+      ${o.muzzle ? `<ellipse cx="30" cy="31.6" rx="3" ry="1.8" fill="${white}"/>` : ""}
       <g class="rc-eyes">
         <ellipse cx="25" cy="22" rx="2.8" ry="2.3" fill="${o.eye}"/><ellipse cx="35" cy="22" rx="2.8" ry="2.3" fill="${o.eye}"/>
         <ellipse cx="25" cy="22" rx="0.7" ry="1.9" fill="#111"/><ellipse cx="35" cy="22" rx="0.7" ry="1.9" fill="#111"/>
@@ -2388,7 +2388,7 @@ function sideCat(o) {
       <path d="M62 13 L62 1 L70 9 Z M73 10 L78 0 L81 12 Z" fill="${f}"${edge}/>
       <path d="M63.5 10 L63.8 4.5 L67.5 8.5 Z M74.5 9.5 L77.5 4 L79 10.5 Z" fill="${o.ear}"/>
       <circle cx="71" cy="19" r="11" fill="${f}"${edge}/>
-      ${o.muzzle ? `<ellipse cx="77" cy="24" rx="5.5" ry="4" fill="${o.muzzle}"/>` : ""}
+      ${o.muzzle ? `<ellipse cx="77.5" cy="27.4" rx="3" ry="1.9" fill="${o.muzzle}"/>` : ""}
       <path class="sc-tongue" d="M78.5 26 Q80 31 82.5 27.5" fill="#F28AA0" stroke="#D9667E" stroke-width=".5"/>
       <g class="sc-eye"><ellipse cx="76" cy="17.5" rx="2.4" ry="2.8" fill="${o.eye}"/><ellipse cx="76.5" cy="17.5" rx="0.8" ry="2.2" fill="#111"/></g>
       <path d="M81 21 l1.8 1 -1.8 1 z" fill="${o.nose}"/>
