@@ -57,7 +57,7 @@ function openSheet(title, body, handlers = {}) {
     <div class="sheet-bg" data-act="closeSheet"></div>
     <form class="sheet" id="sheet-form" autocomplete="off">
       <div class="grab"></div>
-      <h3>${title}</h3>
+      ${title ? `<h3>${title}</h3>` : ""}
       ${body}
     </form>`;
   const form = $("#sheet-form");
@@ -90,6 +90,13 @@ const seg = (name, options, value) => `
 const EXPENSE_CATS = [["🛒", "Einkauf"], ["🍽️", "Essen gehen"], ["🏠", "Wohnen"], ["🚗", "Mobilität"], ["🎉", "Freizeit"], ["✈️", "Urlaub"], ["🎁", "Geschenke"], ["📦", "Sonstiges"]];
 const IDEA_CATS = [["🌳", "Ausflug"], ["🍽️", "Restaurant"], ["🎬", "Film/Serie"], ["💕", "Date"], ["🏠", "Zuhause"], ["✨", "Sonstiges"]];
 const WHEEL_COLORS = ["#ff6b6b", "#ff9f43", "#feca57", "#1dd1a1", "#48dbfb", "#5f7cff", "#a55eea", "#f368e0", "#ff7f50", "#10ac84"];
+// Glücksrad-Farben passend zum Design (Neon Miami = kräftig auf dunkel, Pinnwand = Pastell-Zettel mit dunkler Schrift)
+const WHEEL_PALETTES = {
+  miami: { fill: ["#FF3E8A", "#7A3CFF", "#FF7A2C", "#2D7BE6", "#D02E7E", "#12B08F", "#8B4DFF", "#E8A400"], text: "#fff", shadow: "rgba(0,0,0,.45)", line: "#170A26", rim: "#231038", bulb: ["#FFE45C", "#2DE2E6"] },
+  pinnwand: { fill: ["#FFE07A", "#FFB3A7", "#B9E4C9", "#A8D8F0", "#D9C8FF", "#FFCB8E", "#F7B5D9", "#C5E8A0"], text: "#1F2A44", shadow: "", line: "#fff", rim: "#fff", bulb: ["#E53935", "#E53935"] },
+  _: { fill: WHEEL_COLORS, text: "#fff", shadow: "rgba(0,0,0,.35)", line: "rgba(255,255,255,.6)", rim: "#fff", bulb: ["#feca57", "#feca57"] }
+};
+const wheelPalette = () => WHEEL_PALETTES[document.body.dataset.theme] || WHEEL_PALETTES._;
 const MACHINES = ["Beinpresse", "Brustpresse", "Latzug", "Rudern sitzend", "Schulterpresse", "Bizepscurl", "Trizepsdrücken", "Beinstrecker", "Beinbeuger", "Bankdrücken", "Kniebeugen", "Kreuzheben", "Butterfly", "Bauchmaschine"];
 
 // ============================================================
@@ -518,7 +525,7 @@ function weekCard(label, w, cls = "") {
   const t = w && themeByName(w.theme);
   return `<div class="week-box ${cls}">
     <div class="lbl">${label}</div>
-    ${w ? `<div class="e">${esc(w.emoji)}</div><div class="n">${esc(w.theme)}</div>${t?.group ? `<div class="grp">${esc(GROUPS[t.group] || "")}</div>` : ""}`
+    ${w ? `<div class="e">${esc(w.emoji)}</div><div class="n">${esc(w.theme)}</div>${t?.group ? `<div class="grp">${esc(GROUPS[t.group] || "")}</div>` : ""}${w.by && w.spunAt ? `<div class="by">gedreht von ${esc(nameOf(w.by) || "")}</div>` : ""}`
       : `<div class="e">${cls ? "🎡" : "🤷"}</div><div class="n muted">${cls ? (isSunday() ? "Heute drehen!" : "Am Sonntag drehen") : "Kein Thema"}</div>`}
   </div>`;
 }
@@ -528,7 +535,7 @@ function dishesCard(title, w) {
   const recipes = store.list("recipes").filter(r => r.theme === w.theme);
   return `<div class="card">
     <h2>${title}: ${esc(w.emoji)} ${esc(w.theme)}</h2>
-    ${t.dishes.map(d => `<div class="dish">• ${esc(d)}</div>`).join("")}
+    ${t.dishes.filter(d => !recipes.some(r => r.title === d)).map(d => `<div class="dish">• ${esc(d)}</div>`).join("")}
     ${recipes.length ? `<div class="list" style="margin-top:12px">${recipes.map(recipeRow).join("")}</div>` : ""}
   </div>`;
 }
@@ -540,20 +547,27 @@ function viewWheel() {
   const pool = wheelPool();
   const all = themes();
   const history = store.list("weeks", "key").filter(w => w.counted !== false);
+  const target = wheelTarget();
+  const tw = target === "this" ? current : next;
+  const roundOver = !pool.length && wheelSkip() && all.some(t => t.active !== false);
   return `
     <div class="week-pair">
       ${weekCard(`Diese Woche · KW ${wk.week}`, current)}
       ${weekCard(`Nächste Woche · KW ${nx.week}`, next, "next")}
     </div>
     ${isSunday() && !next ? `<p class="note warn">🎡 Heute ist Sonntag: Zeit, das Thema für nächste Woche (${weekRange(Date.now() + 7 * 86400000)}) zu drehen!</p>` : ""}
+    ${!current && !isSunday() ? `<div class="wheel-target"><span>Drehen für</span>
+      <div class="seg">${[["this", "Diese Woche"], ["next", "Nächste Woche"]].map(([v, l]) => `<button type="button" data-act="wheelTarget" data-val="${v}" class="${v === target ? "on" : ""}">${l}</button>`).join("")}</div></div>` : ""}
     ${pool.length ? `
     <div class="wheel-wrap">
       <div class="wheel-pointer"></div>
       <canvas id="wheel" width="680" height="680" style="transform:rotate(${wheelRotation}deg)"></canvas>
       <button class="wheel-center" data-act="spin" aria-label="Rad drehen">Los!</button>
-    </div>` : `<p class="note warn">Alle Themen sind gezogen oder abgewählt. Leert unten den Verlauf oder schaltet Themen an.</p>`}
-    <button class="btn primary full" style="background:var(--essen)" data-act="spin" ${pool.length ? "" : "disabled"}>${next ? "Nächste Woche neu drehen" : "Für nächste Woche drehen!"}</button>
-    <p class="note" style="text-align:center">${pool.length} Themen auf dem Rad · gedreht wird sonntags für die Woche ab Montag</p>
+      <button type="button" class="wheel-sound" data-act="wheelSound" aria-label="Ton beim Drehen">${wheelSoundOn() ? "🔊" : "🔇"}</button>
+    </div>` : roundOver ? `<div class="round-over"><div class="e">🏆</div><b>Runde geschafft!</b><p>Alle ${all.filter(t => t.active !== false).length} Themen waren schon dran. Startet eine neue Runde, dann kommen alle wieder aufs Rad. Der Verlauf bleibt sichtbar.</p><button class="btn primary full" style="background:var(--essen)" data-act="resetHistory">Neue Runde starten</button></div>`
+      : `<p class="note warn">Keine Themen angeschaltet. Schaltet unten welche an.</p>`}
+    ${pool.length ? `<button class="btn primary full" style="background:var(--essen)" data-act="spin">${tw ? (target === "this" ? "Diese Woche neu drehen" : "Nächste Woche neu drehen") : target === "this" ? "Für diese Woche drehen!" : "Für nächste Woche drehen!"}</button>
+    <p class="note" style="text-align:center">${pool.length === 1 ? "Nur noch 1 Thema" : `${pool.length} Themen`} auf dem Rad · gedreht wird sonntags für die Woche ab Montag</p>` : ""}
 
     ${next ? `<button class="btn full" style="margin:4px 0 14px" data-act="goPlanNext">🗓️ Abendessen für KW ${nx.week} planen</button>` : ""}
     ${dishesCard("Diese Woche", current)}
@@ -574,7 +588,7 @@ function viewWheel() {
     <div class="section-title">Schon gekocht</div>
     <button class="toggle-row" data-act="toggleSkip"><span class="check ${wheelSkip() ? "on" : ""}">${wheelSkip() ? "✓" : ""}</span> Gezogene Themen nicht nochmal ziehen</button>
     ${history.length ? `<div class="list">${history.map(w => `<div class="item"><div class="ic">${esc(w.emoji)}</div><div class="main"><div class="t">${esc(w.theme)}</div><div class="s">KW ${esc(w.key.split("-W")[1])} · ${weekRangeFromKey(w.key)}</div></div></div>`).join("")}</div>
-      <div class="row2" style="margin-top:10px"><button class="btn small" data-act="undoWeek">Letzten Eintrag löschen</button><button class="btn small" data-act="resetHistory">Verlauf leeren</button></div>`
+      <div class="row2" style="margin-top:10px"><button class="btn small" data-act="undoWeek">Letzten Eintrag löschen</button><button class="btn small" data-act="resetHistory">Neue Runde</button></div>`
       : `<div class="empty" style="padding:16px">Noch nichts gezogen.</div>`}`;
 }
 function weekRangeFromKey(key) {
@@ -585,47 +599,113 @@ function weekRangeFromKey(key) {
 }
 
 let wheelList = [];
+let wheelTargetChoice = null;
+// Wurde für diese Woche noch nicht gedreht (z.B. Sonntag vergessen), darf man unter der Woche auch für diese Woche drehen
+function wheelTarget() {
+  if (isSunday() || store.get("weeks", weekInfo().key)) return "next";
+  return wheelTargetChoice || "this";
+}
+const wheelSoundOn = () => safeLS.get("zuhause-radton") !== "aus";
 function drawWheel() {
   const c = $("#wheel");
   if (!c) return;
   const th = wheelList = wheelPool();
+  const pal = wheelPalette();
   const ctx = c.getContext("2d");
-  const size = c.width, r = size / 2;
-  const segA = (Math.PI * 2) / th.length;
+  const size = c.width, R = size / 2, r = R - 26;
+  const n = th.length, segA = (Math.PI * 2) / n, L = pal.fill.length;
   ctx.clearRect(0, 0, size, size);
+  // Rand mit Lämpchen
+  ctx.beginPath(); ctx.arc(R, R, R - 1, 0, Math.PI * 2); ctx.fillStyle = pal.rim; ctx.fill();
+  for (let k = 0; k < 24; k++) {
+    const a = (k / 24) * Math.PI * 2;
+    ctx.beginPath(); ctx.arc(R + Math.cos(a) * (R - 13), R + Math.sin(a) * (R - 13), 5.5, 0, Math.PI * 2);
+    ctx.fillStyle = pal.bulb[k % 2]; ctx.fill();
+  }
   th.forEach((t, i) => {
     const start = -Math.PI / 2 + i * segA;
+    // Farbe: nie zwei gleiche nebeneinander (auch nicht letztes neben erstem Feld)
+    let ci = i % L;
+    if (i === n - 1 && n > 1 && ci === 0) ci = 1;
     ctx.beginPath();
-    ctx.moveTo(r, r);
-    ctx.arc(r, r, r, start, start + segA);
+    ctx.moveTo(R, R);
+    ctx.arc(R, R, r, start, start + segA);
     ctx.closePath();
-    ctx.fillStyle = WHEEL_COLORS[i % WHEEL_COLORS.length];
+    ctx.fillStyle = n === 1 ? pal.fill[0] : pal.fill[ci];
     ctx.fill();
-    ctx.strokeStyle = "rgba(255,255,255,.6)";
+    ctx.strokeStyle = pal.line;
     ctx.lineWidth = 3;
     ctx.stroke();
     ctx.save();
-    ctx.translate(r, r);
+    ctx.translate(R, R);
     ctx.rotate(start + segA / 2);
     ctx.textAlign = "right";
     ctx.textBaseline = "middle";
-    ctx.fillStyle = "#fff";
-    const fs = th.length > 14 ? 22 : th.length > 8 ? 26 : 30;
+    ctx.fillStyle = pal.text;
+    const fs = n > 14 ? 23 : n > 8 ? 28 : 32;
     ctx.font = `700 ${fs}px -apple-system, sans-serif`;
-    ctx.shadowColor = "rgba(0,0,0,.35)";
-    ctx.shadowBlur = 4;
+    if (pal.shadow) { ctx.shadowColor = pal.shadow; ctx.shadowBlur = 4; }
     const label = t.name.length > 16 ? t.name.slice(0, 15) + "…" : t.name;
-    ctx.fillText(`${label} ${t.emoji || ""}`, r - 22, 0);
+    ctx.fillText(`${label} ${t.emoji || ""}`, r - 16, 0);
     ctx.restore();
   });
+}
+
+// Klick-Geräusch, wenn ein Feld am Zeiger vorbeirauscht (iPhones können nicht vibrieren)
+let audioCtx = null;
+function tick() {
+  if (!wheelSoundOn()) return;
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const t0 = audioCtx.currentTime, o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = "triangle"; o.frequency.setValueAtTime(1500, t0); o.frequency.exponentialRampToValueAtTime(500, t0 + 0.04);
+    g.gain.setValueAtTime(0.12, t0); g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.05);
+    o.connect(g).connect(audioCtx.destination); o.start(t0); o.stop(t0 + 0.06);
+  } catch { }
+}
+function fanfare() {
+  if (!wheelSoundOn() || !audioCtx) return;
+  try {
+    [523, 659, 784, 1047].forEach((f, i) => {
+      const t0 = audioCtx.currentTime + i * 0.11, o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = "triangle"; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.13, t0 + 0.02); g.gain.exponentialRampToValueAtTime(0.001, t0 + (i === 3 ? 0.5 : 0.18));
+      o.connect(g).connect(audioCtx.destination); o.start(t0); o.stop(t0 + 0.55);
+    });
+  } catch { }
+}
+// Aktuellen Drehwinkel des Rads lesen und bei jedem Feldwechsel ticken + Zeiger wackeln lassen
+function watchTicks(c, n) {
+  const ptr = $(".wheel-pointer");
+  let last = null;
+  const loop = () => {
+    if (!spinning || !c.isConnected) return;
+    const m = getComputedStyle(c).transform;
+    if (m && m !== "none") {
+      const [a, b] = m.slice(7, -1).split(",").map(Number);
+      const deg = ((Math.atan2(b, a) * 180 / Math.PI) + 360) % 360;
+      const seg = Math.floor(((360 - deg) % 360) / (360 / n));
+      if (last !== null && seg !== last) {
+        tick();
+        if (ptr) { ptr.classList.remove("flick"); void ptr.offsetWidth; ptr.classList.add("flick"); }
+      }
+      last = seg;
+    }
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
 }
 
 function spin(ds, el, confirmed) {
   const th = wheelList.length ? wheelList : wheelPool();
   if (spinning || !th.length) return;
-  const existing = store.get("weeks", nextWeekInfo().key);
-  if (existing && !confirmed) return ask(`${esc(existing.emoji)} ${esc(existing.theme)} für nächste Woche ersetzen?`, "Neu drehen", () => setTimeout(() => spin(null, null, true), 350));
-  const targetWeek = nextWeekInfo();
+  const targetWeek = wheelTarget() === "this" ? weekInfo() : nextWeekInfo();
+  const label = wheelTarget() === "this" ? "diese Woche" : "nächste Woche";
+  const existing = store.get("weeks", targetWeek.key);
+  const planned = Object.keys(mealPlan(targetWeek.key)).length;
+  if (existing && !confirmed) return ask(`${esc(existing.emoji)} ${esc(existing.theme)} für ${label} ersetzen?${planned ? `<span class="ask-sub">Der Essensplan für KW ${targetWeek.week} (${planned} ${planned === 1 ? "Gericht" : "Gerichte"}) wird dabei geleert, die Einkaufsliste passt sich an.</span>` : ""}`, "Neu drehen", () => setTimeout(() => spin(null, null, true), 350));
+  // Ton auf dem iPhone nur nach Fingertipp erlaubt: hier entsperren
+  if (wheelSoundOn()) { try { audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(); audioCtx.resume(); } catch { } }
   const idx = Math.floor(Math.random() * th.length);
   const segDeg = 360 / th.length;
   const jitter = (Math.random() - 0.5) * segDeg * 0.7;
@@ -635,18 +715,43 @@ function spin(ds, el, confirmed) {
   spinning = true;
   const c = $("#wheel");
   c.style.transform = `rotate(${wheelRotation}deg)`;
+  $(".wheel-wrap")?.classList.add("spinning");
   if (navigator.vibrate) navigator.vibrate(30);
+  watchTicks(c, th.length);
   const t = th[idx];
   setTimeout(() => {
-    toast(`Nächste Woche: ${t.emoji || ""} ${t.name}!`);
     if (navigator.vibrate) navigator.vibrate([40, 60, 40]);
-    // kurz stehen lassen, dann Rad ohne das gezogene Thema neu zeichnen
+    fanfare();
+    $(".wheel-wrap")?.classList.remove("spinning");
+    $(".wheel-wrap")?.classList.add("won");
+    // speichern, kurz stehen lassen, dann Ergebnis groß zeigen
+    if (existing && planned) { store.add("meals", { key: targetWeek.key, days: {} }, targetWeek.key); syncShopping(targetWeek.key, true); }
+    store.add("weeks", { key: targetWeek.key, theme: t.name, emoji: t.emoji || "🍽️", by: me(), counted: true, spunAt: Date.now() }, targetWeek.key);
     setTimeout(() => {
       wheelRotation = 0;
       spinning = false;
-      store.add("weeks", { key: targetWeek.key, theme: t.name, emoji: t.emoji || "🍽️", by: me(), counted: true }, targetWeek.key);
-    }, 1600);
+      wheelTargetChoice = null;
+      render();
+      revealSheet(t, targetWeek);
+    }, 1100);
   }, 5200);
+}
+
+// Großes Ergebnis nach dem Drehen, mit den Gerichten und direktem Weg zum Essensplan
+function revealSheet(t, wk) {
+  const dishes = t.dishes || [];
+  const confetti = Array.from({ length: 18 }, (_, i) => `<i style="left:${(i * 37) % 100}%;animation-delay:${(i % 6) * 0.12}s;background:${wheelPalette().fill[i % wheelPalette().fill.length]}"></i>`).join("");
+  openSheet("", `
+    <div class="reveal">
+      <div class="confetti" aria-hidden="true">${confetti}</div>
+      <div class="lbl">KW ${wk.week} · ${weekRangeFromKey(wk.key)}</div>
+      <div class="e">${esc(t.emoji || "🍽️")}</div>
+      <div class="n">${esc(t.title || t.name)}</div>
+      ${t.group ? `<div class="grp">${esc(GROUPS[t.group] || "")}</div>` : ""}
+      ${dishes.length ? `<div class="ideas"><span>Ideen für die Woche</span>${dishes.map(d => `<div>${esc(d)}</div>`).join("")}</div>` : ""}
+    </div>
+    <button type="button" class="btn primary full" style="background:var(--essen)" data-act="${wk.key === weekInfo().key ? "goPlanThis" : "goPlanNext"}">🗓️ Abendessen planen</button>
+    <button type="button" class="btn full" style="margin-top:8px" data-act="closeSheet">Fertig</button>`);
 }
 
 function themesSheet() {
@@ -2008,12 +2113,14 @@ const actions = {
   toggleTheme(ds) { const t = store.get("themes", ds.id); store.update("themes", t.id, { active: t.active === false }); },
   themePreset(ds) { themes().forEach(t => store.update("themes", t.id, { active: ds.val === "all" || (t.group || "A") === ds.val })); },
   toggleSkip() { store.update("settings", "main", { wheelSkip: !wheelSkip() }); },
+  wheelTarget(ds) { wheelTargetChoice = ds.val; render(); },
+  wheelSound() { safeLS.set("zuhause-radton", wheelSoundOn() ? "aus" : "an"); render(); },
   undoWeek() {
     const last = store.list("weeks", "key").filter(w => w.counted !== false)[0];
     if (last) ask(`„${esc(last.theme)}“ (KW ${esc(last.key.split("-W")[1])}) löschen?`, "Löschen", () => store.remove("weeks", last.id));
   },
   resetHistory() {
-    ask("Verlauf leeren? Alle Themen kommen wieder aufs Rad.", "Leeren", () =>
+    ask("Neue Runde starten? Alle Themen kommen wieder aufs Rad.", "Neue Runde", () =>
       store.list("weeks").forEach(w => store.update("weeks", w.id, { counted: false })));
   },
   toggleShop(ds) { const i = store.get("shopping", ds.id); store.update("shopping", ds.id, { done: !i.done }); },
@@ -2083,7 +2190,8 @@ const actions = {
   editEvent: ds => eventSheet(store.get("events", ds.id)),
   // Wochenplan
   planWeek(ds) { planWeek = ds.val; render(); },
-  goPlanNext() { planWeek = "next"; location.hash = "#/essen/woche"; },
+  goPlanNext() { closeSheet(); planWeek = "next"; location.hash = "#/essen/woche"; },
+  goPlanThis() { closeSheet(); planWeek = "this"; location.hash = "#/essen/woche"; },
   editMeal: ds => mealSheet(Number(ds.val)),
   homeMeal: ds => { planWeek = ds.week; mealSheet(Number(ds.val)); },
   pickDish(ds) { setMeal(planKey().key, mealSheet.day, ds.val); closeSheet(); },
