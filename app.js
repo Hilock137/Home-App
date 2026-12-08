@@ -68,7 +68,7 @@ function openSheet(title, body, handlers = {}) {
   });
   handlers.onMount && handlers.onMount(form);
 }
-function closeSheet() { $("#sheet-root").innerHTML = ""; sheetHandlers = null; cookRelease(); }
+function closeSheet() { $("#sheet-root").innerHTML = ""; sheetHandlers = null; cookRelease(); if (!spinning) secondChance = null; }
 
 
 // Eigenes Bestätigungsfenster (schöner als das System-Popup)
@@ -466,6 +466,8 @@ function expenseSheet(e) {
 // ============================================================
 let wheelRotation = 0;
 let spinning = false;
+// Zweiter Versuch: { first: Thema vom ersten Dreh, wk: Zielwoche } während des zweiten Drehs und der Auswahl
+let secondChance = null;
 
 function viewEssen(tab = "rad", id) {
   if (tab === "rezept" && id) return viewRecipe(id);
@@ -490,7 +492,7 @@ const wheelSkip = () => settings().wheelSkip !== false;
 // Themen, die gerade auf dem Rad sind: angeschaltet und (bei "nicht nochmal ziehen") noch nicht gezogen
 function wheelPool() {
   const drawn = wheelSkip() ? store.list("weeks").filter(w => w.counted !== false).map(w => w.theme) : [];
-  return themes().filter(t => t.active !== false && !drawn.includes(t.name));
+  return themes().filter(t => t.active !== false && !drawn.includes(t.name) && t.name !== secondChance?.first.name);
 }
 
 function seedWeeks() {
@@ -699,9 +701,10 @@ function watchTicks(c, n) {
 function spin(ds, el, confirmed) {
   const th = wheelList.length ? wheelList : wheelPool();
   if (spinning || !th.length) return;
-  const targetWeek = wheelTarget() === "this" ? weekInfo() : nextWeekInfo();
-  const label = wheelTarget() === "this" ? "diese Woche" : "nächste Woche";
-  const existing = store.get("weeks", targetWeek.key);
+  const second = secondChance;
+  const targetWeek = second ? second.wk : wheelTarget() === "this" ? weekInfo() : nextWeekInfo();
+  const label = targetWeek.key === weekInfo().key ? "diese Woche" : "nächste Woche";
+  const existing = second ? null : store.get("weeks", targetWeek.key);
   const planned = Object.keys(mealPlan(targetWeek.key)).length;
   if (existing && !confirmed) return ask(`${esc(existing.emoji)} ${esc(existing.theme)} für ${label} ersetzen?${planned ? `<span class="ask-sub">Der Essensplan für KW ${targetWeek.week} (${planned} ${planned === 1 ? "Gericht" : "Gerichte"}) wird dabei geleert, die Einkaufsliste passt sich an.</span>` : ""}`, "Neu drehen", () => setTimeout(() => spin(null, null, true), 350));
   // Ton auf dem iPhone nur nach Fingertipp erlaubt: hier entsperren
@@ -725,20 +728,56 @@ function spin(ds, el, confirmed) {
     $(".wheel-wrap")?.classList.remove("spinning");
     $(".wheel-wrap")?.classList.add("won");
     // speichern, kurz stehen lassen, dann Ergebnis groß zeigen
-    if (existing && planned) { store.add("meals", { key: targetWeek.key, days: {} }, targetWeek.key); syncShopping(targetWeek.key, true); }
-    store.add("weeks", { key: targetWeek.key, theme: t.name, emoji: t.emoji || "🍽️", by: me(), counted: true, spunAt: Date.now() }, targetWeek.key);
+    if (!second) {
+      if (existing && planned) { store.add("meals", { key: targetWeek.key, days: {} }, targetWeek.key); syncShopping(targetWeek.key, true); }
+      saveWeekTheme(t, targetWeek);
+    }
     setTimeout(() => {
       wheelRotation = 0;
       spinning = false;
       wheelTargetChoice = null;
       render();
-      revealSheet(t, targetWeek);
+      if (second) choiceSheet(second.first, t, targetWeek);
+      else revealSheet(t, targetWeek, true);
     }, 1100);
   }, 5200);
 }
 
+const saveWeekTheme = (t, wk) => store.add("weeks", { key: wk.key, theme: t.name, emoji: t.emoji || "🍽️", by: me(), counted: true, spunAt: Date.now() }, wk.key);
+// Zweites Mal drehen: erstes Ergebnis bleibt gespeichert, bis eins der beiden gewählt ist
+function spinAgain(ds) {
+  const first = themes().find(t => t.name === ds.name);
+  const wk = { key: ds.key, week: Number(ds.key.split("-W")[1]) };
+  closeSheet();
+  if (!first) return;
+  secondChance = { first, wk };
+  render();
+  setTimeout(() => spin(null, null, true), 250);
+}
+// Nach dem zweiten Dreh: zwischen beiden Themen wählen
+function choiceSheet(a, b, wk) {
+  const card = t => `<button type="button" class="pick" data-act="pickTheme" data-name="${esc(t.name)}" data-key="${esc(wk.key)}">
+    <span class="e">${esc(t.emoji || "🍽️")}</span><span class="n">${esc(t.name)}</span>
+    ${(t.dishes || []).length ? `<span class="d">${(t.dishes || []).slice(0, 3).map(esc).join(" · ")}</span>` : ""}</button>`;
+  openSheet("", `
+    <div class="choice">
+      <div class="lbl">KW ${wk.week} · ${weekRangeFromKey(wk.key)}</div>
+      <div class="q">Welches Thema nehmt ihr?</div>
+      <div class="picks">${card(a)}<span class="vs">oder</span>${card(b)}</div>
+    </div>`);
+}
+function pickTheme(ds) {
+  const t = themes().find(x => x.name === ds.name);
+  const wk = { key: ds.key, week: Number(ds.key.split("-W")[1]) };
+  secondChance = null;
+  closeSheet();
+  if (!t) return;
+  saveWeekTheme(t, wk);
+  revealSheet(t, wk, false);
+}
+
 // Großes Ergebnis nach dem Drehen, mit den Gerichten und direktem Weg zum Essensplan
-function revealSheet(t, wk) {
+function revealSheet(t, wk, canSpinAgain) {
   const dishes = t.dishes || [];
   const confetti = Array.from({ length: 18 }, (_, i) => `<i style="left:${(i * 37) % 100}%;animation-delay:${(i % 6) * 0.12}s;background:${wheelPalette().fill[i % wheelPalette().fill.length]}"></i>`).join("");
   openSheet("", `
@@ -751,6 +790,7 @@ function revealSheet(t, wk) {
       ${dishes.length ? `<div class="ideas"><span>Ideen für die Woche</span>${dishes.map(d => `<div>${esc(d)}</div>`).join("")}</div>` : ""}
     </div>
     <button type="button" class="btn primary full" style="background:var(--essen)" data-act="${wk.key === weekInfo().key ? "goPlanThis" : "goPlanNext"}">🗓️ Abendessen planen</button>
+    ${canSpinAgain && wheelPool().some(x => x.name !== t.name) ? `<button type="button" class="btn full" style="margin-top:8px" data-act="spinAgain" data-name="${esc(t.name)}" data-key="${esc(wk.key)}">🎡 Zweites Mal drehen</button><p class="note" style="text-align:center;margin:6px 0 0">Danach könnt ihr zwischen beiden Themen wählen.</p>` : ""}
     <button type="button" class="btn full" style="margin-top:8px" data-act="closeSheet">Fertig</button>`);
 }
 
@@ -2114,6 +2154,8 @@ const actions = {
   themePreset(ds) { themes().forEach(t => store.update("themes", t.id, { active: ds.val === "all" || (t.group || "A") === ds.val })); },
   toggleSkip() { store.update("settings", "main", { wheelSkip: !wheelSkip() }); },
   wheelTarget(ds) { wheelTargetChoice = ds.val; render(); },
+  spinAgain,
+  pickTheme,
   wheelSound() { safeLS.set("zuhause-radton", wheelSoundOn() ? "aus" : "an"); render(); },
   undoWeek() {
     const last = store.list("weeks", "key").filter(w => w.counted !== false)[0];
