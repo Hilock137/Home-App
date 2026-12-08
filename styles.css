@@ -946,3 +946,22 @@ body[data-theme="pinnwand"] .pick:last-child { transform: rotate(1.5deg); backgr
 
 /* ---------- v51: Zeiger als Klöppel, hakt an den Stiften ---------- */
 .wheel-pointer { top: -10px; border-left-width: 12px; border-right-width: 12px; border-top-width: 38px; transform-origin: 50% 0; }
+
+/* ---------- v52: Glücksrad-Feinschliff (Klöppel, Deko-Mitte, Ton-Schalter) ---------- */
+.wheel-wrap canvas { cursor: pointer; }
+.wheel-wrap .wheel-pointer { top: -22px; width: 32px; height: 60px; border: 0; transform: translateX(-50%); transform-origin: 16px 15px; --ptr: #fff; --ptr-dark: #2a1418; filter: drop-shadow(0 3px 3px rgba(0,0,0,.45)); }
+.wheel-pointer svg { display: block; overflow: visible; }
+.wheel-pointer .tongue, .wheel-pointer .knob { fill: var(--ptr); }
+.wheel-pointer .screw { fill: var(--ptr-dark); opacity: .55; }
+.wheel-pointer .slot { stroke: var(--ptr); stroke-width: 1.6; stroke-linecap: round; opacity: .8; }
+.wheel-hub { position: absolute; inset: 0; margin: auto; width: 78px; height: 78px; z-index: 2; pointer-events: none; }
+.wheel-hub svg { width: 100%; height: 100%; display: block; }
+.wheel-wrap.won .wheel-hub { animation: wonPop .5s ease-out 2; }
+.wheel-meta { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 8px 2px 14px; font-size: 13px; color: var(--muted); }
+.wheel-sound { position: static; width: auto; height: auto; display: inline-block; min-height: 34px; padding: 6px 12px; border-radius: 99px; font-size: 13px; font-weight: 700; color: var(--muted); background: transparent; border: 1px solid var(--line); flex: none; }
+.wheel-sound.on { color: var(--text); }
+body[data-theme="miami"] .wheel-pointer { --ptr: #2DE2E6; --ptr-dark: #170A26; filter: drop-shadow(0 0 6px rgba(45,226,230,.8)) drop-shadow(0 2px 2px rgba(0,0,0,.5)); }
+body[data-theme="miami"] .wheel-hub { filter: drop-shadow(0 0 10px rgba(255,62,138,.6)); }
+body[data-theme="miami"] .wheel-sound.on { border-color: #2DE2E6; color: #2DE2E6; }
+body[data-theme="pinnwand"] .wheel-pointer { --ptr: #E53935; --ptr-dark: #fff; }
+body[data-theme="pinnwand"] .wheel-sound.on { border-color: #1F2A44; }

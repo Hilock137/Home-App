@@ -562,14 +562,14 @@ function viewWheel() {
       <div class="seg">${[["this", "Diese Woche"], ["next", "Nächste Woche"]].map(([v, l]) => `<button type="button" data-act="wheelTarget" data-val="${v}" class="${v === target ? "on" : ""}">${l}</button>`).join("")}</div></div>` : ""}
     ${pool.length ? `
     <div class="wheel-wrap">
-      <div class="wheel-pointer"></div>
-      <canvas id="wheel" width="680" height="680" style="transform:rotate(${wheelRotation}deg)"></canvas>
-      <button class="wheel-center" data-act="spin" aria-label="Rad drehen">Los!</button>
-      <button type="button" class="wheel-sound" data-act="wheelSound" aria-label="Ton beim Drehen">${wheelSoundOn() ? "🔊" : "🔇"}</button>
+      <div class="wheel-pointer" aria-hidden="true"><svg viewBox="0 0 32 60" width="32" height="60"><path class="tongue" d="M9 15 Q16 62 16 58 Q16 62 23 15 Z"/><circle class="knob" cx="16" cy="15" r="12"/><circle class="screw" cx="16" cy="15" r="4"/><path class="slot" d="M13 15 h6"/></svg></div>
+      <canvas id="wheel" width="680" height="680" style="transform:rotate(${wheelRotation}deg)" data-act="spin" role="button" aria-label="Rad drehen"></canvas>
+      <div class="wheel-hub" aria-hidden="true">${wheelHub()}</div>
     </div>` : roundOver ? `<div class="round-over"><div class="e">🏆</div><b>Runde geschafft!</b><p>Alle ${all.filter(t => t.active !== false).length} Themen waren schon dran. Startet eine neue Runde, dann kommen alle wieder aufs Rad. Der Verlauf bleibt sichtbar.</p><button class="btn primary full" style="background:var(--essen)" data-act="resetHistory">Neue Runde starten</button></div>`
       : `<p class="note warn">Keine Themen angeschaltet. Schaltet unten welche an.</p>`}
     ${pool.length ? `<button class="btn primary full" style="background:var(--essen)" data-act="spin">${tw ? (target === "this" ? "Diese Woche neu drehen" : "Nächste Woche neu drehen") : target === "this" ? "Für diese Woche drehen!" : "Für nächste Woche drehen!"}</button>
-    <p class="note" style="text-align:center">${pool.length === 1 ? "Nur noch 1 Thema" : `${pool.length} Themen`} auf dem Rad · gedreht wird sonntags für die Woche ab Montag</p>` : ""}
+    <div class="wheel-meta"><span>${pool.length === 1 ? "Nur noch 1 Thema" : `${pool.length} Themen`} auf dem Rad</span>
+      <button type="button" class="wheel-sound ${wheelSoundOn() ? "on" : ""}" data-act="wheelSound" aria-pressed="${wheelSoundOn()}">${wheelSoundOn() ? "Ton an" : "Ton aus"}</button></div>` : ""}
 
     ${next ? `<button class="btn full" style="margin:4px 0 14px" data-act="goPlanNext">🗓️ Abendessen für KW ${nx.week} planen</button>` : ""}
     ${dishesCard("Diese Woche", current)}
@@ -601,6 +601,13 @@ function weekRangeFromKey(key) {
 }
 
 let wheelList = [];
+// Deko in der Radmitte: Miami = Neon-Sonne wie auf der Startseite, Pinnwand = Kopf einer Pinnnadel
+function wheelHub() {
+  const t = document.body.dataset.theme;
+  if (t === "miami") return `<svg viewBox="0 0 80 80"><defs><linearGradient id="hubg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE45C"/><stop offset="1" stop-color="#FF3E8A"/></linearGradient><clipPath id="hubc"><rect x="0" y="0" width="80" height="44"/><rect x="0" y="48" width="80" height="5"/><rect x="0" y="57" width="80" height="4"/><rect x="0" y="65" width="80" height="3"/></clipPath></defs><circle cx="40" cy="40" r="39" fill="#170A26"/><circle cx="40" cy="44" r="27" fill="url(#hubg)" clip-path="url(#hubc)"/></svg>`;
+  if (t === "pinnwand") return `<svg viewBox="0 0 80 80"><defs><radialGradient id="hubp" cx=".35" cy=".3" r=".75"><stop offset="0" stop-color="#FF8A80"/><stop offset=".55" stop-color="#E53935"/><stop offset="1" stop-color="#9E1F1C"/></radialGradient></defs><circle cx="42" cy="44" r="30" fill="rgba(31,42,68,.18)"/><circle cx="40" cy="40" r="30" fill="url(#hubp)"/><ellipse cx="31" cy="29" rx="9" ry="6" fill="rgba(255,255,255,.7)"/></svg>`;
+  return `<svg viewBox="0 0 80 80"><circle cx="40" cy="40" r="36" fill="#feca57" stroke="#fff" stroke-width="5"/></svg>`;
+}
 let wheelTargetChoice = null;
 // Wurde für diese Woche noch nicht gedreht (z.B. Sonntag vergessen), darf man unter der Woche auch für diese Woche drehen
 function wheelTarget() {
@@ -617,13 +624,8 @@ function drawWheel() {
   const size = c.width, R = size / 2, r = R - 26;
   const n = th.length, segA = (Math.PI * 2) / n, L = pal.fill.length;
   ctx.clearRect(0, 0, size, size);
-  // Rand mit Lämpchen in der Feldmitte; die Stifte an den Feldgrenzen kommen nach den Feldern
+  // Rand; die Stifte an den Feldgrenzen kommen nach den Feldern
   ctx.beginPath(); ctx.arc(R, R, R - 1, 0, Math.PI * 2); ctx.fillStyle = pal.rim; ctx.fill();
-  for (let k = 0; k < n; k++) {
-    const a = -Math.PI / 2 + (k + 0.5) * segA;
-    ctx.beginPath(); ctx.arc(R + Math.cos(a) * (R - 13), R + Math.sin(a) * (R - 13), 4, 0, Math.PI * 2);
-    ctx.fillStyle = pal.bulb[1]; ctx.globalAlpha = .7; ctx.fill(); ctx.globalAlpha = 1;
-  }
   th.forEach((t, i) => {
     const start = -Math.PI / 2 + i * segA;
     // Farbe: nie zwei gleiche nebeneinander (auch nicht letztes neben erstem Feld)
@@ -644,11 +646,17 @@ function drawWheel() {
     ctx.textAlign = "right";
     ctx.textBaseline = "middle";
     ctx.fillStyle = pal.text;
-    const fs = n > 14 ? 23 : n > 8 ? 28 : 32;
-    ctx.font = `700 ${fs}px -apple-system, sans-serif`;
+    // Emoji groß außen als Bild, Name davor; der Name wird kleiner, bis er bis zur Mitte passt
+    const es = n > 14 ? 40 : n > 8 ? 50 : 60;
+    ctx.font = `${es}px "Apple Color Emoji", "Segoe UI Emoji", sans-serif`;
+    ctx.fillText(t.emoji || "🍽️", r - 12, 2);
+    const end = r - 12 - es - 12, avail = end - 96;
+    let fs = n > 14 ? 24 : n > 8 ? 28 : 32;
+    const font = () => `700 ${fs}px -apple-system, "Instrument Sans", sans-serif`;
+    ctx.font = font();
+    while (fs > 17 && ctx.measureText(t.name).width > avail) { fs--; ctx.font = font(); }
     if (pal.shadow) { ctx.shadowColor = pal.shadow; ctx.shadowBlur = 4; }
-    const label = t.name.length > 16 ? t.name.slice(0, 15) + "…" : t.name;
-    ctx.fillText(`${label} ${t.emoji || ""}`, r - 16, 0);
+    ctx.fillText(t.name, end, 1, avail);
     ctx.restore();
   });
   // Stifte an jeder Feldgrenze: daran hakt der Zeiger
