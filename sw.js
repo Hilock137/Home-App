@@ -1,6 +1,10 @@
 // Offline-Cache: die App startet auch ohne Internet.
 // Bei jeder neuen Version die Nummer erhöhen, dann holen sich die Handys das Update.
+<<<<<<< ours
 const CACHE = "zuhause-v44";
+=======
+const CACHE = "zuhause-v43";
+>>>>>>> theirs
 const FILES = ["./", "index.html", "styles.css", "app.js", "store.js", "recipes-data.js", "config.js",
   "manifest.webmanifest", "icons/apple-touch-icon.png", "icons/icon-192.png", "icons/icon-512.png"];
 

@@ -1,5 +1,10 @@
+<<<<<<< ours
 import { store, safeLS, newId } from "./store.js?v=44";
 import { DISH_RECIPES, CATEGORIES } from "./recipes-data.js?v=44";
+=======
+import { store, safeLS, newId } from "./store.js?v=43";
+import { DISH_RECIPES, CATEGORIES } from "./recipes-data.js?v=43";
+>>>>>>> theirs
 
 // ============================================================
 //  Hilfsfunktionen
@@ -345,7 +350,7 @@ function viewHomePinnwand() {
   return `
     <div class="ph-head"><div><div class="ph-hand ph-date">${p.date}</div><h1 class="ph-hello">Hallo ${p.name}</h1></div>
       <button class="ph-gear" data-act="openSettings" aria-label="Einstellungen">${ticon("gear", 20)}</button></div>
-    <div class="ph-catrow"><div class="ph-cloudbox"><svg class="ph-cloud" width="250" height="56" viewBox="0 0 250 56" aria-hidden="true"><path d="M18 52 C2 52 0 30 18 28 C16 12 40 6 52 18 C60 2 92 2 100 18 C110 6 136 8 140 22 C150 8 178 10 182 24 C196 12 222 18 220 32 C240 30 248 52 230 52 Z" fill="#FFFFFF"/><path d="M18 52 C8 52 4 44 8 38 C14 48 30 50 60 50 L200 50 C220 50 236 46 242 40 C246 48 240 52 230 52 Z" fill="#E3EEF7"/></svg>${realCats(50, "#1F2A44", "ph-cats")}</div><span class="ph-hand">sagen hallo</span></div>
+    <div class="ph-catrow"><div class="ph-cloudbox"><svg class="ph-cloud" width="250" height="56" viewBox="0 0 250 56" aria-hidden="true"><path d="M18 52 C2 52 0 30 18 28 C16 12 40 6 52 18 C60 2 92 2 100 18 C110 6 136 8 140 22 C150 8 178 10 182 24 C196 12 222 18 220 32 C240 30 248 52 230 52 Z" fill="#FFFFFF"/><path d="M18 52 C8 52 4 44 8 38 C14 48 30 50 60 50 L200 50 C220 50 236 46 242 40 C246 48 240 52 230 52 Z" fill="#E3EEF7"/></svg>${realCats(50, "#1F2A44", "ph-cats")}</div>${napfSvg()}</div>
     ${essen}
     <div class="ph-grid">
       ${note("#/sport", "sport", "sport", "Sport", "Fortschritte & Workout", "#1F2A44")}
@@ -2014,6 +2019,7 @@ const actions = {
   },
   // Sport
   sportPerson(ds) { sportPerson = ds.val; render(); },
+  napfTap() { napfVisit(); },
   catTap(ds, el) {
     const btn = el || document.querySelector(`.cat-btn[data-val="${ds.val}"]`);
     if (!btn) return;
@@ -2311,17 +2317,20 @@ function sideCat(o) {
   const leg = (x, cls) => `<g class="leg ${cls}"><path d="M${x} 32 L${x} 49" stroke="${f}" stroke-width="5.5" stroke-linecap="round"/><ellipse cx="${x + 1}" cy="50" rx="3.6" ry="2.2" fill="${paw}"/></g>`;
   return `<svg width="84" height="54" viewBox="0 0 90 58" aria-hidden="true">
     <path class="walk-tail" d="M22 27 C9 24 6 10 13 4" fill="none" stroke="${f}" stroke-width="5.5" stroke-linecap="round"/>
-    ${leg(27, "leg-b")}${leg(59, "leg-a")}
-    <ellipse cx="44" cy="29" rx="24" ry="11" fill="${f}"${edge}/>
-    ${leg(33, "leg-a")}${leg(65, "leg-b")}
-    ${dark ? `<ellipse cx="63" cy="33" rx="6.5" ry="7" fill="${white}"/>` : ""}
-    <path d="M62 13 L62 1 L70 9 Z M73 10 L78 0 L81 12 Z" fill="${f}"${edge}/>
-    <path d="M63.5 10 L63.8 4.5 L67.5 8.5 Z M74.5 9.5 L77.5 4 L79 10.5 Z" fill="${o.ear}"/>
-    <circle cx="71" cy="19" r="11" fill="${f}"${edge}/>
-    ${o.muzzle ? `<ellipse cx="77" cy="24" rx="5.5" ry="4" fill="${o.muzzle}"/>` : ""}
-    <ellipse cx="76" cy="17.5" rx="2.4" ry="2.8" fill="${o.eye}"/><ellipse cx="76.5" cy="17.5" rx="0.8" ry="2.2" fill="#111"/>
-    <path d="M81 21 l1.8 1 -1.8 1 z" fill="${o.nose}"/>
-    <path d="M78 23 l9 -1 M78 24.5 l9 1" stroke="${o.whisker}" stroke-width="0.6" stroke-linecap="round"/>
+    ${leg(27, "leg-b hind")}${leg(59, "leg-a front")}
+    <g class="sc-body"><ellipse cx="44" cy="29" rx="24" ry="11" fill="${f}"${edge}/></g>
+    ${leg(33, "leg-a hind")}${leg(65, "leg-b front")}
+    <g class="sc-head">
+      ${dark ? `<ellipse cx="63" cy="33" rx="6.5" ry="7" fill="${white}"/>` : ""}
+      <path d="M62 13 L62 1 L70 9 Z M73 10 L78 0 L81 12 Z" fill="${f}"${edge}/>
+      <path d="M63.5 10 L63.8 4.5 L67.5 8.5 Z M74.5 9.5 L77.5 4 L79 10.5 Z" fill="${o.ear}"/>
+      <circle cx="71" cy="19" r="11" fill="${f}"${edge}/>
+      ${o.muzzle ? `<ellipse cx="77" cy="24" rx="5.5" ry="4" fill="${o.muzzle}"/>` : ""}
+      <path class="sc-tongue" d="M78.5 26 Q80 31 82.5 27.5" fill="#F28AA0" stroke="#D9667E" stroke-width=".5"/>
+      <g class="sc-eye"><ellipse cx="76" cy="17.5" rx="2.4" ry="2.8" fill="${o.eye}"/><ellipse cx="76.5" cy="17.5" rx="0.8" ry="2.2" fill="#111"/></g>
+      <path d="M81 21 l1.8 1 -1.8 1 z" fill="${o.nose}"/>
+      <path d="M78 23 l9 -1 M78 24.5 l9 1" stroke="${o.whisker}" stroke-width="0.6" stroke-linecap="round"/>
+    </g>
   </svg>`;
 }
 let catWalkTimer = null;
@@ -2341,6 +2350,93 @@ function catWalk(which) {
   if (!Number.isInteger(which)) scheduleCatWalk(25000 + Math.random() * 30000);
 }
 scheduleCatWalk(5000);
+
+// ============================================================
+//  Katzennapf (Annas Startseite): ab und zu springt eine Katze von der Wolke,
+//  läuft zum Napf, frisst/trinkt und geht wieder zurück
+// ============================================================
+function napfSvg() {
+  // zwei Ebenen: hinten Napfinneres (Futter/Wasser), vorne die Napfwand – dazwischen taucht die Katze mit dem Gesicht ein
+  const kib = [[13, 13.5, 2.4, "#8A5A3B"], [18, 12.6, 2.4, "#9C6644"], [23, 13.6, 2.4, "#8A5A3B"], [27.5, 12.8, 2.2, "#9C6644"], [16, 15.2, 2, "#7A4E33"], [21.5, 15.4, 2, "#9C6644"], [10, 15, 1.8, "#9C6644"], [26, 15.3, 1.9, "#7A4E33"]];
+  return `<button type="button" class="ph-napf" data-act="napfTap" aria-label="Katzennapf: eine Katze zum Essen schicken">
+    <svg class="napf-back" width="78" height="34" viewBox="0 0 78 34" aria-hidden="true">
+      <ellipse cx="39" cy="30" rx="37" ry="4" fill="#1F2A44" opacity=".12"/>
+      <ellipse cx="20" cy="14" rx="16" ry="4" fill="#E5574F"/><ellipse cx="20" cy="14.4" rx="14.2" ry="3.3" fill="#A8322D"/>
+      <g class="napf-food">${kib.map(([x, y, r, c]) => `<circle class="kib" cx="${x}" cy="${y}" r="${r}" fill="${c}"/>`).join("")}</g>
+      <ellipse cx="58" cy="14" rx="16" ry="4" fill="#4F86C6"/><ellipse cx="58" cy="14.4" rx="14.2" ry="3.3" fill="#9FD3F5"/>
+      <path d="M52 13.6 Q56 12.6 60 13.6" stroke="#fff" stroke-width="1" fill="none" opacity=".8"/>
+      <ellipse class="napf-ripple r1" cx="61" cy="14.6" rx="4" ry="1.1" fill="none" stroke="#fff" stroke-width=".8"/>
+      <ellipse class="napf-ripple r2" cx="61" cy="14.6" rx="4" ry="1.1" fill="none" stroke="#fff" stroke-width=".8"/>
+    </svg>
+    <svg class="napf-front" width="78" height="34" viewBox="0 0 78 34" aria-hidden="true">
+      <path d="M4 14 A16 4 0 0 0 36 14 L32 29 Q31 31 28 31 H12 Q9 31 8 29 Z" fill="#E5574F"/>
+      <path d="M5.8 14 A14.2 3.3 0 0 0 34.2 14" fill="none" stroke="#F27B73" stroke-width="1.2"/>
+      <path d="M42 14 A16 4 0 0 0 74 14 L70 29 Q69 31 66 31 H50 Q47 31 46 29 Z" fill="#4F86C6"/>
+      <path d="M43.8 14 A14.2 3.3 0 0 0 72.2 14" fill="none" stroke="#7AA6DA" stroke-width="1.2"/>
+      <text x="20" y="26" text-anchor="middle" font-family="Patrick Hand, cursive" font-size="8" fill="#fff">Mjam</text>
+    </svg></button>`;
+}
+let napfTimer = null, napfBusy = false;
+function scheduleNapf(delay) { clearTimeout(napfTimer); napfTimer = setTimeout(() => { napfVisit(); scheduleNapf(30000 + Math.random() * 30000); }, delay); }
+function napfVisit(which) {
+  const row = document.querySelector(".ph-catrow"), napf = row && row.querySelector(".ph-napf");
+  const calm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (!row || !napf || napfBusy || document.hidden || calm || !row.animate) return;
+  const btns = [...row.querySelectorAll(".rc-btn")];
+  const i = Number.isInteger(which) ? which : Math.floor(Math.random() * btns.length), btn = btns[i];
+  if (!btn) return;
+  napfBusy = true;
+  const r0 = row.getBoundingClientRect(), rb = btn.getBoundingClientRect(), rn = napf.getBoundingClientRect();
+  const W = 60, H = 39; // Größe der laufenden Katze
+  const sx = rb.left - r0.left + rb.width / 2 - W / 2, sy = rb.bottom - r0.top - H;
+  const gy = r0.height - H - 1;                       // Boden neben der Wolke
+  const drink = Math.random() < .45;
+  const ex = rn.left - r0.left + (drink ? 57 : 20) - W * .83; // Maul über Wasser oder Futter
+  const ey = gy - 8;                                   // steht hinter dem Napf
+  const el = document.createElement("div");
+  el.className = "napf-cat";
+  el.innerHTML = sideCat(OUR_CATS[i]);
+  el.style.left = "0px"; el.style.top = "0px";
+  btn.style.visibility = "hidden";
+  row.appendChild(el);
+  const pos = (x, y, flip) => `translate(${x}px, ${y}px) scaleX(${flip ? -1 : 1})`;
+  const hop = 700, walk = Math.max(900, Math.abs(ex - sx) * 22), eat = (drink ? 5500 : 7000) + Math.random() * 2500;
+  const total = hop * 2 + walk * 2 + eat, t = ms => ms / total;
+  const midX = sx + Math.min(40, (ex - sx) / 2);
+  const a = el.animate([
+    { offset: 0, transform: pos(sx, sy, false), opacity: 0 },
+    { offset: t(150), transform: pos(sx, sy, false), opacity: 1 },
+    { offset: t(hop * .5), transform: pos((sx + midX) / 2, sy - 16, false) },
+    { offset: t(hop), transform: pos(midX, gy, false) },
+    { offset: t(hop + walk), transform: pos(ex, ey, false) },
+    { offset: t(hop + walk + eat - 250), transform: pos(ex, ey, false) },
+    { offset: t(hop + walk + eat), transform: pos(ex, ey, true) },
+    { offset: t(hop + walk * 2 + eat), transform: pos(midX, gy, true) },
+    { offset: t(hop * 1.5 + walk * 2 + eat), transform: pos((sx + midX) / 2, sy - 16, true) },
+    { offset: t(total - 150), transform: pos(sx, sy, true), opacity: 1 },
+    { offset: 1, transform: pos(sx, sy, true), opacity: 0 }
+  ], { duration: total, easing: "linear", fill: "forwards" });
+  // Am Napf: anhalten, schnuppern, hinkauern und fressen bzw. Wasser schlecken, danach Maul lecken
+  const t0 = hop + walk, timers = [], at = (ms, fn) => timers.push(setTimeout(fn, t0 + ms));
+  const state = st => { el.dataset.st = st; };
+  at(0, () => state("stand"));
+  at(350, () => state("sniff"));
+  at(1200, () => { state(drink ? "drink" : "eat"); if (drink) napf.classList.add("drinking"); });
+  if (!drink) {
+    // ab und zu verschwindet ein Bröckchen; ist der Napf fast leer, wird beim nächsten Mal aufgefüllt
+    const kibs = [...napf.querySelectorAll(".kib:not(.gone)")];
+    if (kibs.length <= 2) napf.querySelectorAll(".kib").forEach(k => k.classList.remove("gone"));
+    [1, 2].forEach(n => at(1200 + n * (eat - 2600) / 3, () => { const k = napf.querySelector(".kib:not(.gone)"); k && k.classList.add("gone"); }));
+  }
+  at(eat - 1400, () => { state("lick"); napf.classList.remove("drinking"); });
+  at(eat - 600, () => state("stand"));
+  at(eat - 200, () => { delete el.dataset.st; });
+  const done = () => { timers.forEach(clearTimeout); napf.classList.remove("drinking"); el.remove(); btn.style.visibility = ""; napfBusy = false; };
+  a.onfinish = done; a.oncancel = done;
+  // Wird die Seite neu gezeichnet, ist die Reihe weg: dann einfach aufräumen
+  const watch = setInterval(() => { if (!row.isConnected) { clearInterval(watch); a.cancel(); } else if (!el.isConnected) clearInterval(watch); }, 1000);
+}
+scheduleNapf(12000);
 
 // ============================================================
 //  Router & Rendern
