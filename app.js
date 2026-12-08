@@ -2698,11 +2698,11 @@ function studiumSheet(m) {
     <label class="field"><span>Prüfungsart</span><input class="input" name="form" value="${esc(m.form)}" placeholder="z.B. Klausur"></label>
     <label class="field"><span>Datum (Prüfung oder Abgabe)</span><input class="input" type="date" name="date" value="${esc(m.date)}"></label>
     <label class="field"><span>Status</span><select class="input" name="status">${STU_STATUS.map(([k, l]) => `<option value="${k}" ${k === m.status ? "selected" : ""}>${l}</option>`).join("")}</select></label>
-    <label class="field stu-grade"><span>Note</span><input class="input" name="grade" value="${esc(m.grade)}" placeholder="z.B. 2,3" inputmode="decimal"></label>
+    <label class="field stu-grade"><span>Note</span><input class="input" name="grade" value="${esc(m.grade)}" placeholder="z.B. 1,7" inputmode="decimal"></label>
     <button class="btn primary full">Speichern</button>
     ${isNew ? "" : `<button type="button" class="btn full" style="margin-top:8px" data-act="deleteStudium" data-id="${m.id}">Modul löschen</button>`}`, {
     onSubmit(d) {
-      const obj = { name: d.name.trim(), sem: Number(d.sem) || 1, ects: Number(d.ects) || 0, form: d.form.trim(), date: d.date || "", status: d.status, grade: d.status === "bestanden" ? d.grade.trim() : "" };
+      const obj = { name: d.name.trim(), sem: Number(d.sem) || 1, ects: Number(d.ects) || 0, form: d.form.trim(), date: d.date || "", status: d.status, grade: d.grade.trim() };
       if (!obj.name) return false;
       if (isNew) store.add("studium", obj); else store.update("studium", m.id, obj);
     }
