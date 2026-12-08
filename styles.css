@@ -822,3 +822,26 @@ body[data-theme="pinnwand"] .hero[style*="var(--katzen)"] { background: #FFD9A8 
 .item .r.mini { font-size: 12px; color: var(--muted); white-space: nowrap; }
 .ph-katzen { grid-column: span 2; min-height: 92px; }
 body[data-theme="pinnwand"] .lern-dots span { border-color: #1F2A44; } body[data-theme="pinnwand"] .lern-dots span.on { background: #1F2A44; }
+
+/* ---------- v45: Design-Auswahl in den Einstellungen ---------- */
+.mh-grid.with-lern { grid-template-rows: 92px 92px 78px 78px; grid-template-areas: "sport geld" "sport freizeit" "wohnung katzen" "ausbildung ausbildung"; }
+.mh-ausbildung { grid-area: ausbildung; background: linear-gradient(150deg, #B79BFF, #7C5CFF); }
+.design-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 6px; }
+.design-opt { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 10px 12px; border-radius: 16px; border: 2px solid transparent; background: var(--card, rgba(255,255,255,.06)); color: inherit; text-align: left; cursor: pointer; font: inherit; }
+.design-opt.on { border-color: currentColor; }
+.design-opt:focus-visible { outline: 3px solid #4FB3C1; outline-offset: 2px; }
+.dp-mini { position: relative; display: block; width: 100%; height: 74px; border-radius: 10px; margin-bottom: 8px; overflow: hidden; }
+.dp-mini i { position: absolute; display: block; }
+.dp-miami .dp-mini { background: linear-gradient(180deg, #2B0A4A 0%, #6B1A6E 55%, #FF6EC7 100%); }
+.dp-miami .dp-mini i:nth-child(1) { left: 50%; top: 14px; width: 40px; height: 20px; margin-left: -20px; border-radius: 40px 40px 0 0; background: linear-gradient(#FFE45C, #FF3E8A); }
+.dp-miami .dp-mini i:nth-child(2) { left: 8px; bottom: 8px; width: 42%; height: 22px; border-radius: 6px; background: linear-gradient(150deg, #2DE2E6, #4F7BFF); }
+.dp-miami .dp-mini i:nth-child(3) { right: 8px; bottom: 8px; width: 42%; height: 22px; border-radius: 6px; background: linear-gradient(150deg, #FFE45C, #FF9E2C); }
+.dp-miami .dp-mini i:nth-child(4) { left: 10px; top: 8px; width: 34px; height: 4px; border-radius: 2px; background: #FF8FB8; box-shadow: 0 0 6px #FF3E8A; }
+.dp-pinnwand .dp-mini { background: #CFE6F5; }
+.dp-pinnwand .dp-mini i { width: 38%; height: 24px; border-radius: 2px; box-shadow: 0 2px 0 rgba(31,42,68,.18); }
+.dp-pinnwand .dp-mini i:nth-child(1) { left: 10px; top: 10px; width: 78%; height: 20px; background: #fff; transform: rotate(-1.5deg); }
+.dp-pinnwand .dp-mini i:nth-child(2) { left: 10px; bottom: 9px; background: #9FC1FF; transform: rotate(-3deg); }
+.dp-pinnwand .dp-mini i:nth-child(3) { right: 12px; bottom: 9px; background: #A8E6A1; transform: rotate(2.5deg); }
+.dp-pinnwand .dp-mini i:nth-child(4) { left: 50%; top: 5px; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: #E53935; box-shadow: none; }
+.dp-name { font-weight: 700; font-size: 16px; }
+.dp-sub { font-size: 13px; opacity: .7; }
