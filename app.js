@@ -1,5 +1,5 @@
-import { store, safeLS, newId } from "./store.js?v=53";
-import { DISH_RECIPES, CATEGORIES } from "./recipes-data.js?v=53";
+import { store, safeLS, newId } from "./store.js?v=54";
+import { DISH_RECIPES, CATEGORIES } from "./recipes-data.js?v=54";
 
 // ============================================================
 //  Hilfsfunktionen
@@ -317,7 +317,7 @@ function viewHomeMiami() {
     <div class="mh-hero">
       <svg class="mh-sun" width="200" height="100" viewBox="0 0 200 100" aria-hidden="true"><defs><linearGradient id="mhsg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE45C"/><stop offset="1" stop-color="#FF3E8A"/></linearGradient><clipPath id="mhsc"><rect x="0" y="0" width="200" height="56"/><rect x="0" y="62" width="200" height="8"/><rect x="0" y="75" width="200" height="6"/><rect x="0" y="86" width="200" height="4"/><rect x="0" y="95" width="200" height="3"/></clipPath></defs><circle cx="100" cy="100" r="98" fill="url(#mhsg)" clip-path="url(#mhsc)"/></svg>
       ${palm("l")}${palm("r")}<div class="mh-water"></div>
-      ${window.mountCats3D && window.THREE ? `<div class="cats3d-host mh-cats3d" data-k="miami"></div>` : realCats(58, "#FF8FB8", "mh-cats")}
+      ${has3d() ? `<div class="cats3d-host mh-cats3d" data-k="miami"></div>` : realCats(58, "#FF8FB8", "mh-cats")}
       <div class="mh-head"><div><div class="mh-date">${p.date}</div><h1 class="mh-hello">Hallo ${p.name}</h1></div>
         <button class="mh-gear" data-act="openSettings" aria-label="Einstellungen">${ticon("gear", 20)}</button></div>
     </div>
@@ -357,7 +357,7 @@ function viewHomePinnwand() {
   return `
     <div class="ph-head"><div><div class="ph-hand ph-date">${p.date}</div><h1 class="ph-hello">Hallo ${p.name}</h1></div>
       <button class="ph-gear" data-act="openSettings" aria-label="Einstellungen">${ticon("gear", 20)}</button></div>
-    <div class="ph-catrow"><div class="ph-cloudbox"><svg class="ph-cloud" width="250" height="56" viewBox="0 0 250 56" aria-hidden="true"><path d="M18 52 C2 52 0 30 18 28 C16 12 40 6 52 18 C60 2 92 2 100 18 C110 6 136 8 140 22 C150 8 178 10 182 24 C196 12 222 18 220 32 C240 30 248 52 230 52 Z" fill="#FFFFFF"/><path d="M18 52 C8 52 4 44 8 38 C14 48 30 50 60 50 L200 50 C220 50 236 46 242 40 C246 48 240 52 230 52 Z" fill="#E3EEF7"/></svg>${window.mountCats3D && window.THREE ? `<div class="cats3d-host ph-cats3d" data-k="pinnwand"></div>` : realCats(50, "#1F2A44", "ph-cats")}</div>${napfSvg()}</div>
+    <div class="ph-catrow${has3d() ? " is3d" : ""}"><div class="ph-cloudbox"><svg class="ph-cloud" width="250" height="56" viewBox="0 0 250 56" aria-hidden="true"><path d="M18 52 C2 52 0 30 18 28 C16 12 40 6 52 18 C60 2 92 2 100 18 C110 6 136 8 140 22 C150 8 178 10 182 24 C196 12 222 18 220 32 C240 30 248 52 230 52 Z" fill="#FFFFFF"/><path d="M18 52 C8 52 4 44 8 38 C14 48 30 50 60 50 L200 50 C220 50 236 46 242 40 C246 48 240 52 230 52 Z" fill="#E3EEF7"/></svg>${has3d() ? "" : realCats(50, "#1F2A44", "ph-cats")}</div>${napfSvg()}${has3d() ? `<div class="cats3d-host ph-cats3d" data-k="pinnwand"></div>` : ""}</div>
     ${essen}
     <div class="ph-grid">
       ${note("#/sport", "sport", "sport", "Sport", "Fortschritte & Workout", "#1F2A44")}
@@ -371,6 +371,21 @@ function viewHomePinnwand() {
 }
 
 function lernSub() { const c = lernWeek().length, t = lernTimer(); return t.running ? "Timer läuft gerade" : c >= LERN_ZIEL ? "Wochenziel geschafft" : `${c} von ${LERN_ZIEL} Einheiten diese Woche`; }
+
+// ---------- 3D-Katzen (three.js) ----------
+const has3d = () => !!(window.THREE && window.mountCats3D);
+function mountCats3DHosts() {
+  if (!has3d()) return;
+  document.querySelectorAll(".cats3d-host:not([data-on])").forEach(h => {
+    h.dataset.on = "1";
+    const tap = name => toast(`${name} 🐾`);
+    h._cats = window.mountCats3D(h, h.dataset.k === "pinnwand"
+      ? { w: 3.6, view: 3.6, d: 0.12, fov: 22, elev: 0.1, lookY: 0.6, y0: 0.27, scale: 0.6, xMin: -1.45, xMax: 0.4, homes: [-1.35, -0.8, -0.25, 0.3], edge: 0.68,
+          bowls: [{ x: 1.12, color: 0xe5574f }, { x: 1.48, color: 0x4f86c6, water: true }], bowlScale: 0.8,
+          walkInPlace: true, walk: true, groundLight: 0x9fc4e6, rim: 0xffffff, cyan: 0, shadow: "rgba(31,42,68,.28)", onTap: tap }
+      : { w: 3.6, d: 0.5, fov: 24, elev: 0.16, lookY: 0.4, onTap: tap });
+  });
+}
 
 function viewHome() {
   ensureThemes();
@@ -2651,6 +2666,14 @@ function catWalk(which) {
   const calm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (onHome && !document.hidden && !calm && !document.querySelector(".walk-cat")) {
     const i = Number.isInteger(which) ? which : Math.floor(Math.random() * OUR_CATS.length), c = OUR_CATS[i];
+    if (has3d()) {
+      const el = document.createElement("div"); el.className = "walk-cat walk-cat3d";
+      document.body.appendChild(el);
+      const view = Math.max(3, innerWidth / 100);
+      window.mountCats3D(el, { cats: [c.name], view, w: view, scale: 0.8, across: view / 2 + 0.6, fov: 22, elev: 0.1, lookY: 0.38, onDone: () => el.remove() });
+      if (!Number.isInteger(which)) scheduleCatWalk(25000 + Math.random() * 30000);
+      return;
+    }
     const el = document.createElement("div");
     el.className = "walk-cat";
     el.innerHTML = `${sideCat(c)}<span class="walk-name">${esc(c.name)}</span>`;
@@ -2690,6 +2713,8 @@ function napfSvg() {
 let napfTimer = null, napfBusy = false;
 function scheduleNapf(delay) { clearTimeout(napfTimer); napfTimer = setTimeout(() => { napfVisit(); scheduleNapf(30000 + Math.random() * 30000); }, delay); }
 function napfVisit(which) {
+  const host3d = document.querySelector(".ph-cats3d");
+  if (host3d) { if (host3d._cats) host3d._cats.napf(); return; }
   const row = document.querySelector(".ph-catrow"), napf = row && row.querySelector(".ph-napf");
   const calm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (!row || !napf || napfBusy || document.hidden || calm || !row.animate) return;
@@ -2783,9 +2808,7 @@ function renderNow() {
   else if (area === "katzen") html = viewKatzen();
   else html = viewHome();
   app.innerHTML = html;
-  document.querySelectorAll(".cats3d-host").forEach(h => window.mountCats3D(h, h.dataset.k === "pinnwand"
-    ? { walk: false, w: 3.1, d: 0.2, fov: 22, elev: 0.18, lookY: 0.42, groundLight: 0x9fc4e6, rim: 0xffffff, cyan: 0, shadow: "rgba(31,42,68,.28)" }
-    : { w: 3.6, d: 0.5, fov: 24, elev: 0.16, lookY: 0.4 }));
+  mountCats3DHosts();
 
   if (keep) {
     const el = document.getElementById(keep.id);
