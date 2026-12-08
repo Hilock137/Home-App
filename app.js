@@ -335,7 +335,7 @@ function viewHomePinnwand() {
   return `
     <div class="ph-head"><div><div class="ph-hand ph-date">${p.date}</div><h1 class="ph-hello">Hallo ${p.name}</h1></div>
       <button class="ph-gear" data-act="openSettings" aria-label="Einstellungen">${ticon("gear", 20)}</button></div>
-    <div class="ph-catrow"><div class="ph-cloudbox"><svg class="ph-cloud" width="250" height="56" viewBox="0 0 250 56" aria-hidden="true"><path d="M18 52 C2 52 0 30 18 28 C16 12 40 6 52 18 C60 2 92 2 100 18 C110 6 136 8 140 22 C150 8 178 10 182 24 C196 12 222 18 220 32 C240 30 248 52 230 52 Z" fill="#FFFFFF"/><path d="M18 52 C8 52 4 44 8 38 C14 48 30 50 60 50 L200 50 C220 50 236 46 242 40 C246 48 240 52 230 52 Z" fill="#E3EEF7"/></svg>${realCats(50, "#1F2A44", "ph-cats")}</div></div>
+    <div class="ph-catrow"><div class="ph-cloudbox"><svg class="ph-cloud" width="250" height="56" viewBox="0 0 250 56" aria-hidden="true"><path d="M18 52 C2 52 0 30 18 28 C16 12 40 6 52 18 C60 2 92 2 100 18 C110 6 136 8 140 22 C150 8 178 10 182 24 C196 12 222 18 220 32 C240 30 248 52 230 52 Z" fill="#FFFFFF"/><path d="M18 52 C8 52 4 44 8 38 C14 48 30 50 60 50 L200 50 C220 50 236 46 242 40 C246 48 240 52 230 52 Z" fill="#E3EEF7"/></svg>${realCats(50, "#1F2A44", "ph-cats")}</div>${napfSvg()}</div>
     ${essen}
     <div class="ph-grid">
       ${note("#/sport", "sport", "sport", "Sport", "Fortschritte & Workout", "#1F2A44")}
@@ -2004,6 +2004,7 @@ const actions = {
   },
   // Sport
   sportPerson(ds) { sportPerson = ds.val; render(); },
+  napfTap() { napfVisit(); },
   catTap(ds, el) {
     const btn = el || document.querySelector(`.cat-btn[data-val="${ds.val}"]`);
     if (!btn) return;
@@ -2330,6 +2331,71 @@ function catWalk(which) {
   if (!Number.isInteger(which)) scheduleCatWalk(25000 + Math.random() * 30000);
 }
 scheduleCatWalk(5000);
+
+// ============================================================
+//  Katzennapf (Annas Startseite): ab und zu springt eine Katze von der Wolke,
+//  läuft zum Napf, frisst/trinkt und geht wieder zurück
+// ============================================================
+function napfSvg() {
+  return `<button type="button" class="ph-napf" data-act="napfTap" aria-label="Katzennapf: eine Katze zum Essen schicken">
+    <svg width="78" height="34" viewBox="0 0 78 34" aria-hidden="true">
+      <ellipse cx="39" cy="30" rx="37" ry="4" fill="#1F2A44" opacity=".12"/>
+      <path d="M4 14 H36 L32 29 Q31 31 28 31 H12 Q9 31 8 29 Z" fill="#E5574F"/>
+      <ellipse cx="20" cy="14" rx="16" ry="4" fill="#C9403A"/>
+      <circle cx="13" cy="13.5" r="2.4" fill="#8A5A3B"/><circle cx="18" cy="12.6" r="2.4" fill="#9C6644"/><circle cx="23" cy="13.6" r="2.4" fill="#8A5A3B"/><circle cx="27.5" cy="12.8" r="2.2" fill="#9C6644"/><circle cx="16" cy="15.2" r="2" fill="#7A4E33"/><circle cx="21.5" cy="15.4" r="2" fill="#9C6644"/>
+      <path d="M42 14 H74 L70 29 Q69 31 66 31 H50 Q47 31 46 29 Z" fill="#4F86C6"/>
+      <ellipse cx="58" cy="14" rx="16" ry="4" fill="#9FD3F5"/>
+      <path d="M52 13.4 Q56 12.4 60 13.4" stroke="#fff" stroke-width="1" fill="none" opacity=".8"/>
+      <text x="20" y="25.5" text-anchor="middle" font-family="Patrick Hand, cursive" font-size="8" fill="#fff">Mjam</text>
+    </svg></button>`;
+}
+let napfTimer = null, napfBusy = false;
+function scheduleNapf(delay) { clearTimeout(napfTimer); napfTimer = setTimeout(() => { napfVisit(); scheduleNapf(30000 + Math.random() * 30000); }, delay); }
+function napfVisit(which) {
+  const row = document.querySelector(".ph-catrow"), napf = row && row.querySelector(".ph-napf");
+  const calm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (!row || !napf || napfBusy || document.hidden || calm || !row.animate) return;
+  const btns = [...row.querySelectorAll(".rc-btn")];
+  const i = Number.isInteger(which) ? which : Math.floor(Math.random() * btns.length), btn = btns[i];
+  if (!btn) return;
+  napfBusy = true;
+  const r0 = row.getBoundingClientRect(), rb = btn.getBoundingClientRect(), rn = napf.getBoundingClientRect();
+  const W = 60, H = 39; // Größe der laufenden Katze
+  const sx = rb.left - r0.left + rb.width / 2 - W / 2, sy = rb.bottom - r0.top - H;
+  const gy = r0.height - H - 1;                       // Boden neben der Wolke
+  const ex = rn.left - r0.left + (Math.random() < .5 ? 12 : 50) - W * .9; // Nase über Futter oder Wasser
+  const el = document.createElement("div");
+  el.className = "napf-cat";
+  el.innerHTML = sideCat(OUR_CATS[i]);
+  el.style.left = "0px"; el.style.top = "0px";
+  btn.style.visibility = "hidden";
+  row.appendChild(el);
+  const pos = (x, y, flip) => `translate(${x}px, ${y}px) scaleX(${flip ? -1 : 1})`;
+  const hop = 700, walk = Math.max(900, Math.abs(ex - sx) * 22), eat = 4000 + Math.random() * 2500;
+  const total = hop * 2 + walk * 2 + eat, t = ms => ms / total;
+  const midX = sx + Math.min(40, (ex - sx) / 2);
+  const a = el.animate([
+    { offset: 0, transform: pos(sx, sy, false), opacity: 0 },
+    { offset: t(150), transform: pos(sx, sy, false), opacity: 1 },
+    { offset: t(hop * .5), transform: pos((sx + midX) / 2, sy - 16, false) },
+    { offset: t(hop), transform: pos(midX, gy, false) },
+    { offset: t(hop + walk), transform: pos(ex, gy, false) },
+    { offset: t(hop + walk + eat - 250), transform: pos(ex, gy, false) },
+    { offset: t(hop + walk + eat), transform: pos(ex, gy, true) },
+    { offset: t(hop + walk * 2 + eat), transform: pos(midX, gy, true) },
+    { offset: t(hop * 1.5 + walk * 2 + eat), transform: pos((sx + midX) / 2, sy - 16, true) },
+    { offset: t(total - 150), transform: pos(sx, sy, true), opacity: 1 },
+    { offset: 1, transform: pos(sx, sy, true), opacity: 0 }
+  ], { duration: total, easing: "linear", fill: "forwards" });
+  // Beim Fressen stehen bleiben und den Kopf senken
+  const eatOn = setTimeout(() => el.classList.add("eating"), hop + walk);
+  const eatOff = setTimeout(() => el.classList.remove("eating"), hop + walk + eat);
+  const done = () => { clearTimeout(eatOn); clearTimeout(eatOff); el.remove(); btn.style.visibility = ""; napfBusy = false; };
+  a.onfinish = done; a.oncancel = done;
+  // Wird die Seite neu gezeichnet, ist die Reihe weg: dann einfach aufräumen
+  const watch = setInterval(() => { if (!row.isConnected) { clearInterval(watch); a.cancel(); } else if (!el.isConnected) clearInterval(watch); }, 1000);
+}
+scheduleNapf(12000);
 
 // ============================================================
 //  Router & Rendern

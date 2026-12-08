@@ -529,8 +529,20 @@ body[data-theme="pinnwand"] .check.on { color: #fff; }
 .ph-cloudbox { position: relative; width: 250px; height: 92px; flex: none; filter: drop-shadow(0 6px 10px rgba(31,42,68,.15)); }
 .ph-cloud { position: absolute; left: 0; bottom: 0; }
 .ph-cats { position: absolute; left: 22px; bottom: 26px; display: flex; align-items: flex-end; gap: 2px; }
-.ph-catrow > .ph-hand { padding-bottom: 14px; }
-.ph-catrow > .ph-hand { color: #3D5A80; }
+.ph-catrow { position: relative; }
+.ph-napf { flex: none; padding: 0 0 2px; margin: 0 0 0 auto; border: 0; background: none; cursor: pointer; line-height: 0; -webkit-tap-highlight-color: transparent; }
+.ph-napf svg { display: block; overflow: visible; }
+.ph-napf:active svg { transform: scale(.95); }
+.napf-cat { position: absolute; width: 60px; height: 39px; z-index: 3; pointer-events: none; will-change: transform; }
+.napf-cat svg { display: block; width: 60px; height: 39px; overflow: visible; filter: drop-shadow(0 3px 3px rgba(31,42,68,.25)); }
+.napf-cat .leg { transform-box: fill-box; transform-origin: 50% 0; animation: legSwing .32s ease-in-out infinite alternate; }
+.napf-cat .leg-b { animation-direction: alternate-reverse; }
+.napf-cat .walk-tail { transform-box: fill-box; transform-origin: 100% 100%; animation: tailSway .7s ease-in-out infinite alternate; }
+.napf-cat.eating .leg { animation: none; }
+.napf-cat.eating svg { transform-origin: 30% 90%; animation: napfEat .5s ease-in-out infinite alternate; }
+.napf-cat.eating .walk-tail { animation-duration: 1.4s; }
+@keyframes napfEat { from { transform: rotate(9deg); } to { transform: rotate(13deg) translateY(1px); } }
+@media (prefers-reduced-motion: reduce) { .napf-cat { display: none; } }
 .ph-pin { position: absolute; top: -14px; left: 50%; margin-left: -11px; overflow: visible; }
 .ph-plan { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 20px 18px 14px; margin-bottom: 22px; background: #fff; border-radius: 4px;
   transform: rotate(-1.2deg); box-shadow: 0 8px 18px rgba(31,42,68,.2); }
