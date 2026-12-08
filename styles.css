@@ -542,6 +542,31 @@ body[data-theme="pinnwand"] .check.on { color: #fff; }
 .ph-line > span:last-child { justify-self: start; }
 .ph-circle { padding: 0 8px; border: 2.5px solid #E53935; border-radius: 40% 60% 55% 45%; }
 .ph-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 14px; }
+/* Essen-Zettel als Spiralblock (Annas Startseite) */
+.ph-pad { padding: 28px 16px 12px; transform: rotate(-1deg); gap: 2px; }
+.ph-pad a { color: inherit; text-decoration: none; }
+.ph-spiral { position: absolute; top: -10px; left: 16px; right: 16px; display: flex; justify-content: space-between; pointer-events: none; }
+.ph-spiral i { width: 9px; height: 21px; border-radius: 5px; border: 2.5px solid #8A94A6; background: linear-gradient(var(--bg) 50%, transparent 50%); }
+.ph-pad .ph-plan-head { margin-bottom: 6px; }
+.ph-pad-lines { display: flex; flex-direction: column; margin-left: 30px; border-left: 2px solid #F3A7A5; }
+.ph-ln { position: relative; display: flex; align-items: center; min-height: 32px; padding-left: 10px; border-bottom: 1px solid #B9D3EE; }
+.ph-ln.free { min-height: 30px; }
+.ph-dd { position: absolute; left: -34px; width: 28px; text-align: center; font-size: 19px; color: #3D5A80; }
+.ph-dish { font-size: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ph-flag { font-size: 15px; margin-right: 6px; }
+.ph-ln.past .ph-dish { color: #8A94A6; text-decoration: line-through; text-decoration-color: #E53935; }
+.ph-ring { position: absolute; left: -12px; top: -7px; width: 52px; height: 36px; pointer-events: none; }
+.ph-plus { width: 26px; height: 26px; border-radius: 50%; border: 1.5px solid #C2CEDC; background: none; color: #8A94A6; font-size: 17px; line-height: 1; display: grid; place-items: center; padding: 0; }
+.ph-plus:active { background: #FFE1E0; color: #E53935; border-color: #E53935; }
+.ph-pad-foot { display: flex; gap: 8px; margin-top: 12px; }
+.ph-chip { font-family: "Patrick Hand", cursive; font-size: 17px; padding: 4px 12px; border-radius: 2px; box-shadow: 0 1px 2px rgba(31,42,68,.15); }
+.ph-chip.green { background: #A8E6A1; transform: rotate(-1.5deg); }
+.ph-chip.pink { background: #FFB3D9; transform: rotate(1.5deg); }
+/* Wochenplan bei Anna: freie Tage nur mit kleinem + */
+body[data-theme="pinnwand"] .day-row.free { min-height: 0; padding-top: 6px; padding-bottom: 6px; }
+body[data-theme="pinnwand"] .day-row.free .main { visibility: hidden; }
+body[data-theme="pinnwand"] .day-row.free .day-badge:not(.today) { opacity: .6; }
+body[data-theme="pinnwand"] .day-row.free .del { width: 30px; height: 30px; border-radius: 50%; border: 1.5px solid #C2CEDC; display: grid; place-items: center; color: #8A94A6; font-size: 16px; }
 .ph-note { position: relative; display: flex; flex-direction: column; gap: 6px; min-height: 112px; padding: 18px 14px 12px; border-radius: 4px; color: #1F2A44;
   box-shadow: 0 6px 14px rgba(31,42,68,.18); transition: transform .15s; }
 .ph-tname { font-family: "Bricolage Grotesque", sans-serif; font-size: 22px; font-weight: 800; letter-spacing: -.02em; line-height: 1; }

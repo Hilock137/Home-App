@@ -325,12 +325,22 @@ function viewHomeMiami() {
 function viewHomePinnwand() {
   const p = homeParts(), e = essenInfo();
   const pin = c => `<svg class="ph-pin" width="26" height="34" viewBox="0 0 26 34" aria-hidden="true"><ellipse cx="17" cy="30" rx="5" ry="1.6" fill="rgba(31,42,68,0.25)"/><path d="M12 18 L15.5 30" stroke="#9AA3AE" stroke-width="1.6" stroke-linecap="round"/><path d="M8 14 C8 11 18 11 18 14 L17 19 C15 20.5 11 20.5 9 19 Z" fill="${c}"/><path d="M8 14 C8 11 18 11 18 14 L17 19 C15 20.5 11 20.5 9 19 Z" fill="rgba(0,0,0,0.18)"/><rect x="10" y="8" width="6" height="6" rx="1.5" fill="${c}"/><ellipse cx="13" cy="7" rx="8" ry="5.5" fill="${c}"/><ellipse cx="10.5" cy="5.2" rx="3" ry="1.6" fill="rgba(255,255,255,0.65)"/></svg>`;
-  const essen = !e.days.length
-    ? `<a class="ph-plan" href="#/essen">${pin("#FF7A3D")}<span class="ph-plan-head"><span class="ph-title">Essen</span></span><span class="ph-hand">Glücksrad, Liste, Rezepte</span></a>`
-    : `<a class="ph-plan" href="#/essen/woche">${pin("#FF7A3D")}
-        <span class="ph-plan-head"><span class="ph-title">Essen</span><span class="ph-hand ph-red">${e.isThis ? "" : "Nächste Woche: "}${e.wk ? esc(e.wk.theme) : ""}</span></span>
-        <span class="ph-lines">${e.days.map(d => `<span class="ph-line"><span>${shortDay(d.i)}</span><span class="${d.today ? "ph-circle" : ""}">${esc(d.dish)}</span></span>`).join("")}</span>
-      </a>`;
+  // Essen als Spiralblock: ganze Woche, Vergangenes durchgestrichen, heute eingekreist, freie Tage mit kleinem +
+  const essenKey = e.isThis || !e.days.length ? weekInfo().key : nextWeekInfo().key;
+  const essenThis = essenKey === weekInfo().key, essenPlan = mealPlan(essenKey), essenWk = store.get("weeks", essenKey);
+  const shopOpen = store.list("shopping").filter(i => !i.done).length;
+  const essen = `<div class="ph-plan ph-pad">
+      <span class="ph-spiral" aria-hidden="true">${"<i></i>".repeat(11)}</span>
+      <a class="ph-plan-head" href="#/essen/woche"><span class="ph-title">Essen</span><span class="ph-hand ph-red">${essenThis ? "" : "Nächste Woche: "}${essenWk ? `${esc(essenWk.emoji || "")} ${esc(essenWk.theme)}` : "Noch kein Thema"}</span></a>
+      <div class="ph-pad-lines">${DAY_NAMES.map((name, i) => {
+        const m = essenPlan[i], past = essenThis && i < todayIdx(), today = essenThis && i === todayIdx();
+        const r = m?.dish && recipeFor(m);
+        const day = `<span class="ph-hand ph-dd">${name.slice(0, 2)}${today ? `<svg class="ph-ring" viewBox="0 0 60 40" aria-hidden="true"><path d="M8 22 C6 8 50 4 54 18 C58 32 14 38 9 24 C7 17 20 9 34 9" fill="none" stroke="#E53935" stroke-width="2.6" stroke-linecap="round"/></svg>` : ""}</span>`;
+        if (m?.dish) return `<a class="ph-ln ${past ? "past" : ""}" href="#/essen/woche">${day}<span class="ph-hand ph-dish">${r?.flag ? `<span class="ph-flag">${esc(r.flag)}</span>` : ""}${esc(m.dish)}</span></a>`;
+        return `<div class="ph-ln free">${day}${past ? "" : `<button class="ph-plus" data-act="homeMeal" data-val="${i}" data-week="${essenThis ? "this" : "next"}" aria-label="${name}: Gericht eintragen">+</button>`}</div>`;
+      }).join("")}</div>
+      <div class="ph-pad-foot"><a class="ph-chip green" href="#/essen/einkauf">🛒 ${shopOpen ? `${shopOpen} einkaufen` : "Liste leer"}</a><a class="ph-chip pink" href="#/essen/rezepte">Rezepte</a></div>
+    </div>`;
   const note = (href, area, k, name, sub, mag) => `<a class="ph-note ph-${area}" href="${href}">${pin(mag)}${ticon(k, 28)}<span class="ph-tname">${name}</span><span class="ph-hand">${sub}</span></a>`;
   return `
     <div class="ph-head"><div><div class="ph-hand ph-date">${p.date}</div><h1 class="ph-hello">Hallo ${p.name}</h1></div>
@@ -2057,6 +2067,7 @@ const actions = {
   planWeek(ds) { planWeek = ds.val; render(); },
   goPlanNext() { planWeek = "next"; location.hash = "#/essen/woche"; },
   editMeal: ds => mealSheet(Number(ds.val)),
+  homeMeal: ds => { planWeek = ds.week; mealSheet(Number(ds.val)); },
   pickDish(ds) { setMeal(planKey().key, mealSheet.day, ds.val); closeSheet(); },
   clearMeal(ds) { setMeal(planKey().key, Number(ds.val), ""); closeSheet(); },
   cookMode: ds => cookSheet(store.get("recipes", ds.id), 0),
