@@ -530,9 +530,11 @@ body[data-theme="pinnwand"] .check.on { color: #fff; }
 .ph-cloud { position: absolute; left: 0; bottom: 0; }
 .ph-cats { position: absolute; left: 22px; bottom: 26px; display: flex; align-items: flex-end; gap: 2px; }
 .ph-catrow { position: relative; }
-.ph-napf { position: relative; z-index: 4; flex: none; padding: 0 0 2px; margin: 0 0 0 auto; border: 0; background: none; cursor: pointer; line-height: 0; -webkit-tap-highlight-color: transparent; }
-.ph-napf svg { display: block; overflow: visible; }
-.ph-napf:active svg { transform: scale(.95); }
+.ph-napf { position: relative; width: 78px; height: 36px; flex: none; padding: 0; margin: 0 0 0 auto; border: 0; background: none; cursor: pointer; line-height: 0; -webkit-tap-highlight-color: transparent; }
+.ph-napf svg { display: block; overflow: visible; position: absolute; left: 0; top: 0; }
+.ph-napf .napf-back { z-index: 2; }
+.ph-napf .napf-front { z-index: 4; }
+
 .napf-cat { position: absolute; width: 60px; height: 39px; z-index: 3; pointer-events: none; will-change: transform; }
 .napf-cat svg { display: block; width: 60px; height: 39px; overflow: visible; filter: drop-shadow(0 3px 3px rgba(31,42,68,.25)); }
 .napf-cat .leg { transform-box: fill-box; transform-origin: 50% 0; animation: legSwing .32s ease-in-out infinite alternate; }

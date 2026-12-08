@@ -2340,18 +2340,24 @@ scheduleCatWalk(5000);
 //  läuft zum Napf, frisst/trinkt und geht wieder zurück
 // ============================================================
 function napfSvg() {
+  // zwei Ebenen: hinten Napfinneres (Futter/Wasser), vorne die Napfwand – dazwischen taucht die Katze mit dem Gesicht ein
+  const kib = [[13, 13.5, 2.4, "#8A5A3B"], [18, 12.6, 2.4, "#9C6644"], [23, 13.6, 2.4, "#8A5A3B"], [27.5, 12.8, 2.2, "#9C6644"], [16, 15.2, 2, "#7A4E33"], [21.5, 15.4, 2, "#9C6644"], [10, 15, 1.8, "#9C6644"], [26, 15.3, 1.9, "#7A4E33"]];
   return `<button type="button" class="ph-napf" data-act="napfTap" aria-label="Katzennapf: eine Katze zum Essen schicken">
-    <svg width="78" height="34" viewBox="0 0 78 34" aria-hidden="true">
+    <svg class="napf-back" width="78" height="34" viewBox="0 0 78 34" aria-hidden="true">
       <ellipse cx="39" cy="30" rx="37" ry="4" fill="#1F2A44" opacity=".12"/>
-      <path d="M4 14 H36 L32 29 Q31 31 28 31 H12 Q9 31 8 29 Z" fill="#E5574F"/>
-      <ellipse cx="20" cy="14" rx="16" ry="4" fill="#C9403A"/>
-      <g class="napf-food">${[[13, 13.5, 2.4, "#8A5A3B"], [18, 12.6, 2.4, "#9C6644"], [23, 13.6, 2.4, "#8A5A3B"], [27.5, 12.8, 2.2, "#9C6644"], [16, 15.2, 2, "#7A4E33"], [21.5, 15.4, 2, "#9C6644"], [10, 15, 1.8, "#9C6644"], [26, 15.3, 1.9, "#7A4E33"]].map(([x, y, r, c]) => `<circle class="kib" cx="${x}" cy="${y}" r="${r}" fill="${c}"/>`).join("")}</g>
-      <path d="M42 14 H74 L70 29 Q69 31 66 31 H50 Q47 31 46 29 Z" fill="#4F86C6"/>
-      <ellipse cx="58" cy="14" rx="16" ry="4" fill="#9FD3F5"/>
-      <path d="M52 13.4 Q56 12.4 60 13.4" stroke="#fff" stroke-width="1" fill="none" opacity=".8"/>
-      <ellipse class="napf-ripple r1" cx="60" cy="14" rx="4" ry="1.1" fill="none" stroke="#fff" stroke-width=".8"/>
-      <ellipse class="napf-ripple r2" cx="60" cy="14" rx="4" ry="1.1" fill="none" stroke="#fff" stroke-width=".8"/>
-      <text x="20" y="25.5" text-anchor="middle" font-family="Patrick Hand, cursive" font-size="8" fill="#fff">Mjam</text>
+      <ellipse cx="20" cy="14" rx="16" ry="4" fill="#E5574F"/><ellipse cx="20" cy="14.4" rx="14.2" ry="3.3" fill="#A8322D"/>
+      <g class="napf-food">${kib.map(([x, y, r, c]) => `<circle class="kib" cx="${x}" cy="${y}" r="${r}" fill="${c}"/>`).join("")}</g>
+      <ellipse cx="58" cy="14" rx="16" ry="4" fill="#4F86C6"/><ellipse cx="58" cy="14.4" rx="14.2" ry="3.3" fill="#9FD3F5"/>
+      <path d="M52 13.6 Q56 12.6 60 13.6" stroke="#fff" stroke-width="1" fill="none" opacity=".8"/>
+      <ellipse class="napf-ripple r1" cx="61" cy="14.6" rx="4" ry="1.1" fill="none" stroke="#fff" stroke-width=".8"/>
+      <ellipse class="napf-ripple r2" cx="61" cy="14.6" rx="4" ry="1.1" fill="none" stroke="#fff" stroke-width=".8"/>
+    </svg>
+    <svg class="napf-front" width="78" height="34" viewBox="0 0 78 34" aria-hidden="true">
+      <path d="M4 14 A16 4 0 0 0 36 14 L32 29 Q31 31 28 31 H12 Q9 31 8 29 Z" fill="#E5574F"/>
+      <path d="M5.8 14 A14.2 3.3 0 0 0 34.2 14" fill="none" stroke="#F27B73" stroke-width="1.2"/>
+      <path d="M42 14 A16 4 0 0 0 74 14 L70 29 Q69 31 66 31 H50 Q47 31 46 29 Z" fill="#4F86C6"/>
+      <path d="M43.8 14 A14.2 3.3 0 0 0 72.2 14" fill="none" stroke="#7AA6DA" stroke-width="1.2"/>
+      <text x="20" y="26" text-anchor="middle" font-family="Patrick Hand, cursive" font-size="8" fill="#fff">Mjam</text>
     </svg></button>`;
 }
 let napfTimer = null, napfBusy = false;
@@ -2370,7 +2376,7 @@ function napfVisit(which) {
   const gy = r0.height - H - 1;                       // Boden neben der Wolke
   const drink = Math.random() < .45;
   const ex = rn.left - r0.left + (drink ? 57 : 20) - W * .83; // Maul über Wasser oder Futter
-  const ey = gy - 6;                                   // steht hinter dem Napf
+  const ey = gy - 8;                                   // steht hinter dem Napf
   const el = document.createElement("div");
   el.className = "napf-cat";
   el.innerHTML = sideCat(OUR_CATS[i]);
