@@ -1,0 +1,2445 @@
+import { store, safeLS, newId } from "./store.js?v=39";
+import { DISH_RECIPES, CATEGORIES } from "./recipes-data.js?v=39";
+
+// ============================================================
+//  Hilfsfunktionen
+// ============================================================
+const $ = sel => document.querySelector(sel);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const euro = n => new Intl.NumberFormat("de-DE", { style: "currency", currency: "EUR" }).format(n || 0);
+const parseNum = v => { const n = parseFloat(String(v ?? "").replace(",", ".")); return isNaN(n) ? 0 : n; };
+const pad = n => String(n).padStart(2, "0");
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+const parseDate = s => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
+const fmtDate = (s, opts = { day: "numeric", month: "short" }) => s ? parseDate(s).toLocaleDateString("de-DE", opts) : "";
+const daysUntil = s => Math.round((parseDate(s) - parseDate(today())) / 86400000);
+function weekInfo(date = new Date()) {
+  const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+  const day = d.getUTCDay() || 7;
+  d.setUTCDate(d.getUTCDate() + 4 - day);
+  const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+  const week = Math.ceil(((d - yearStart) / 86400000 + 1) / 7);
+  return { key: `${d.getUTCFullYear()}-W${pad(week)}`, week, year: d.getUTCFullYear() };
+}
+
+const nextWeekInfo = () => weekInfo(new Date(Date.now() + 7 * 86400000));
+const isSunday = () => new Date().getDay() === 0;
+const weekRange = date => {
+  const d = new Date(date); const day = d.getDay() || 7;
+  const mon = new Date(d); mon.setDate(d.getDate() - day + 1);
+  const sun = new Date(mon); sun.setDate(mon.getDate() + 6);
+  const f = x => x.toLocaleDateString("de-DE", { day: "numeric", month: "short" });
+  return `${f(mon)} – ${f(sun)}`;
+};
+
+function toast(msg) {
+  const t = $("#toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => t.classList.remove("show"), 2200);
+}
+
+// ---------- Personen ----------
+const settings = () => store.get("settings", "main") || {};
+const names = () => ({ a: settings().nameA || "Ich", b: settings().nameB || "Partner/in" });
+const me = () => safeLS.get("zuhause-ich") || "a";
+const other = p => (p === "a" ? "b" : "a");
+const nameOf = p => names()[p];
+
+// ============================================================
+//  Bottom Sheet (Eingabe-Fenster von unten)
+// ============================================================
+let sheetHandlers = null;
+function openSheet(title, body, handlers = {}) {
+  sheetHandlers = handlers;
+  $("#sheet-root").innerHTML = `
+    <div class="sheet-bg" data-act="closeSheet"></div>
+    <form class="sheet" id="sheet-form" autocomplete="off">
+      <div class="grab"></div>
+      <h3>${title}</h3>
+      ${body}
+    </form>`;
+  const form = $("#sheet-form");
+  form.addEventListener("submit", e => {
+    e.preventDefault();
+    const data = Object.fromEntries(new FormData(form).entries());
+    if (handlers.onSubmit && handlers.onSubmit(data, form) !== false) closeSheet();
+  });
+  handlers.onMount && handlers.onMount(form);
+}
+function closeSheet() { $("#sheet-root").innerHTML = ""; sheetHandlers = null; cookRelease(); }
+
+
+// Eigenes Bestätigungsfenster (schöner als das System-Popup)
+function ask(question, yesLabel, onYes) {
+  openSheet(question, `
+    <div class="row2"><button type="button" class="btn" data-act="closeSheet">Abbrechen</button>
+    <button class="btn primary">${yesLabel}</button></div>`, { onSubmit() { onYes(); } });
+}
+
+const seg = (name, options, value) => `
+  <input type="hidden" name="${name}" value="${esc(value)}">
+  <div class="seg" data-seg="${name}">
+    ${options.map(([v, label]) => `<button type="button" data-val="${esc(v)}" class="${v === value ? "on" : ""}">${label}</button>`).join("")}
+  </div>`;
+
+// ============================================================
+//  Konstanten
+// ============================================================
+const EXPENSE_CATS = [["🛒", "Einkauf"], ["🍽️", "Essen gehen"], ["🏠", "Wohnen"], ["🚗", "Mobilität"], ["🎉", "Freizeit"], ["✈️", "Urlaub"], ["🎁", "Geschenke"], ["📦", "Sonstiges"]];
+const IDEA_CATS = [["🌳", "Ausflug"], ["🍽️", "Restaurant"], ["🎬", "Film/Serie"], ["💕", "Date"], ["🏠", "Zuhause"], ["✨", "Sonstiges"]];
+const WHEEL_COLORS = ["#ff6b6b", "#ff9f43", "#feca57", "#1dd1a1", "#48dbfb", "#5f7cff", "#a55eea", "#f368e0", "#ff7f50", "#10ac84"];
+const MACHINES = ["Beinpresse", "Brustpresse", "Latzug", "Rudern sitzend", "Schulterpresse", "Bizepscurl", "Trizepsdrücken", "Beinstrecker", "Beinbeuger", "Bankdrücken", "Kniebeugen", "Kreuzheben", "Butterfly", "Bauchmaschine"];
+
+// ============================================================
+//  Bildschirme
+// ============================================================
+function header(title, back = "#/", right = "") {
+  return `<div class="top"><a class="back" href="${back}">‹</a><h1>${title}</h1>${right}</div>`;
+}
+// Reiter: Symbol oben, Text darunter
+const tabs = (base, list, active) => `<div class="tabs">${list.map(([k, l]) => {
+  const sp = l.indexOf(" "), icon = sp > 0 ? l.slice(0, sp) : "", text = sp > 0 ? l.slice(sp + 1) : l;
+  return `<a href="${base}/${k}" class="${k === active ? "on" : ""}">${icon ? `<span class="tab-i">${icon}</span>` : ""}<span class="tab-t">${text}</span></a>`;
+}).join("")}</div>`;
+const empty = (e, text) => `<div class="empty"><span class="e">${e}</span>${text}</div>`;
+const fab = (act, area) => `<button class="fab" style="background:var(--${area})" data-act="${act}">＋</button>`;
+
+function syncPill() {
+  if (store.mode === "local" && cloudBackup.db && cloudBackup.status === "ok") return `<span class="sync-pill ok"><span class="dot"></span>Automatisch gesichert</span>`;
+  if (store.mode === "local") return `<span class="sync-pill"><span class="dot"></span>Nur auf diesem Handy</span>`;
+  const cls = store.status === "synchronisiert" ? "ok" : store.status === "Sync-Fehler" ? "err" : "";
+  return `<span class="sync-pill ${cls}"><span class="dot"></span>${esc(store.status)}</span>`;
+}
+
+// ---------- Start: Haushalt verbinden (nur mit Firebase) ----------
+function viewHousehold() {
+  return `
+    <div class="top"><h1>Willkommen 👋</h1></div>
+    <div class="card">
+      <h2>Gemeinsamer Haushalt</h2>
+      <p>Damit eure beiden Handys dieselben Daten sehen, braucht ihr einen gemeinsamen Code.</p>
+      <button class="btn primary full" data-act="newHousehold">Neuen Haushalt anlegen</button>
+    </div>
+    <div class="card">
+      <h2>Ich habe schon einen Code</h2>
+      <div class="addline"><input class="input" id="hh-code" placeholder="Code vom Partner"></div>
+      <button class="btn full" data-act="joinHousehold">Beitreten</button>
+    </div>`;
+}
+
+// ---------- Start: Namen ----------
+function viewSetup() {
+  return `
+    <div class="top"><h1>Hallo! 💕</h1></div>
+    <p class="note">Kurz einrichten, dann kann's losgehen.</p>
+    <form id="setup-form" class="card">
+      <label class="field"><span>Dein Name</span><input class="input" name="nameA" required placeholder="z.B. Cedi"></label>
+      <label class="field"><span>Name deiner Freundin</span><input class="input" name="nameB" required placeholder="Name"></label>
+      <button class="btn primary full">Los geht's</button>
+    </form>`;
+}
+
+// ---------- Hauptmenü ----------
+// Unsere 4 Katzen für die Startseite (nach Cedis Fotos; Schwanz, Blinzeln, Ohren/Kopf animiert)
+function catSvg(o, i) {
+  const f = o.fur, w = "#fbfbfd";
+  return `<svg class="cat cat${i}" viewBox="0 0 120 124" aria-hidden="true">
+  <path class="cat-tail" d="M84 98 C112 96 116 66 100 58 C94 55 90 60 95 64 C104 70 100 88 82 90 Z" fill="${f}" ${o.stroke ? `stroke="${o.stroke}" stroke-width="1.5"` : ""}/>
+  <ellipse cx="60" cy="92" rx="30" ry="26" fill="${f}" ${o.stroke ? `stroke="${o.stroke}" stroke-width="1.5"` : ""}/>
+  ${o.bib === "v" ? `<path d="M48 70 L60 96 L72 70 Z" fill="${w}"/>` : ""}
+  ${o.bib === "big" ? `<ellipse cx="60" cy="94" rx="17" ry="20" fill="${w}"/>` : ""}
+  ${o.bib === "belly" ? `<ellipse cx="60" cy="98" rx="17" ry="18" fill="#fff"/>` : ""}
+  <g class="cat-head">
+    <g class="ear-l"><path d="M33 34 L38 6 L54 24 Z" fill="${f}"/><path d="M38 28 L40 14 L49 24 Z" fill="${o.ear}"/></g>
+    <g class="ear-r"><path d="M87 34 L82 6 L66 24 Z" fill="${f}"/><path d="M82 28 L80 14 L71 24 Z" fill="${o.ear}"/></g>
+    <ellipse cx="60" cy="46" rx="30" ry="26" fill="${f}" ${o.stroke ? `stroke="${o.stroke}" stroke-width="1.5"` : ""}/>
+    ${o.muzzle ? `<ellipse cx="60" cy="60" rx="9" ry="6" fill="${o.muzzle}"/>` : ""}
+    <g class="cat-eyes"><ellipse cx="48" cy="44" rx="5" ry="6" fill="${o.eye}"/><ellipse cx="72" cy="44" rx="5" ry="6" fill="${o.eye}"/>
+      <ellipse cx="48" cy="44" rx="1.8" ry="5" fill="#111"/><ellipse cx="72" cy="44" rx="1.8" ry="5" fill="#111"/>
+      <circle cx="49.5" cy="41.5" r="1.4" fill="#fff"/><circle cx="73.5" cy="41.5" r="1.4" fill="#fff"/></g>
+    <path d="M56 52 h8 l-4 4 z" fill="${o.nose}"/>
+    <path d="M60 56 q-3 4 -7 2 M60 56 q3 4 7 2" stroke="${o.mouth}" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+    <path d="M42 54 l-16 -3 M42 58 l-16 2 M78 54 l16 -3 M78 58 l16 2" stroke="${o.whisker}" stroke-width="1.2" opacity=".85" stroke-linecap="round"/>
+  </g>
+  <ellipse cx="48" cy="117" rx="9" ry="6" fill="${o.paw}"/><ellipse cx="72" cy="117" rx="9" ry="6" fill="${o.paw}"/>
+</svg>`;
+}
+const OUR_CATS = [
+  { name: "Mogli", fur: "#f4f4f7", stroke: "#d9dbe3", ear: "#f9a8b8", eye: "#b5c46a", nose: "#f4a3b4", mouth: "#c98a96", whisker: "#9aa0ad", paw: "#ffffff" },
+  { name: "Milky", fur: "#f7f7fa", stroke: "#d9dbe3", ear: "#f9a8b8", eye: "#8fb9a8", nose: "#f4a3b4", mouth: "#c98a96", whisker: "#9aa0ad", paw: "#ffffff" },
+  { name: "Pröppi", fur: "#17171c", stroke: "#4b4b5c", bib: "v", ear: "#3a2a30", eye: "#c3c25a", nose: "#2b2b30", mouth: "#555", whisker: "#e5e7eb", paw: "#fbfbfd" },
+  { name: "Alma", fur: "#141418", stroke: "#4b4b5c", bib: "big", muzzle: "#fbfbfd", ear: "#3a2a30", eye: "#e2c93f", nose: "#2b2b30", mouth: "#777", whisker: "#e5e7eb", paw: "#fbfbfd" }
+];
+const CAT_SVG = `<div class="cats">${OUR_CATS.map((c, i) => `<span class="cat-btn" data-act="catTap" data-val="${i}" role="button" aria-label="${c.name}">${catSvg(c, i)}<span class="cat-name">${c.name}</span></span>`).join("")}</div>`;
+
+// ============================================================
+//  Zwei Designs: Neon Miami (Cedi) und Kühlschranktür (Anna)
+//  Welches Design gilt, hängt davon ab, wer auf diesem Handy ausgewählt ist.
+// ============================================================
+const theme = () => /^anna\b/i.test((nameOf(me()) || "").trim()) ? "pinnwand" : "miami";
+function applyTheme() {
+  const t = theme();
+  if (document.body.dataset.theme !== t) {
+    document.body.dataset.theme = t;
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", t === "pinnwand" ? "#CFE6F5" : "#2B0A4A");
+  }
+}
+const TICON = {
+  sport: '<path d="M6 8v8M3 10v4M18 8v8M21 10v4M6 12h12"/>',
+  geld: '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>',
+  freizeit: '<path d="M3 20h18M12 20V9M12 9c-3-3-7-2-8 0M12 9c3-3 7-2 8 0M12 9c-1-3-4-5-6-4M12 9c1-3 4-5 6-4"/>',
+  wohnung: '<path d="M4 11l8-6 8 6v8a1 1 0 0 1-1 1h-4v-5h-6v5H5a1 1 0 0 1-1-1z"/>',
+  buch: '<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5M19 19v2H6"/><path d="M9 7h6M9 10h4"/>',
+  katze: '<path d="M5 20c0-5 2-8 7-8s7 3 7 8"/><path d="M7 12.5L6 4l4 3.5h4L18 4l-1 8.5"/><path d="M10 10.5h.01M14 10.5h.01"/><path d="M19 20c2 0 3-1.5 2.5-3"/>',
+  gear: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>'
+};
+const ticon = (k, size, cls = "") => `<svg class="${cls}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TICON[k]}</svg>`;
+
+// Naturgetreue Katzen in ihren echten Fellfarben
+function realCat(o, w, edge) {
+  const dark = !!o.bib, white = "#F6F3F0", sh = dark ? "#2A2A33" : "#D6D8E2", f = o.fur, h = Math.round(w * 80 / 60);
+  const g = ` stroke="${edge}" stroke-width="0.8"`;
+  const marks = o.bib === "v" ? `<path d="M25 33 L30 50 L35 33 C33 36 27 36 25 33 Z" fill="${white}"/>`
+    : o.bib === "big" ? `<path d="M22 33 C22 48 26 56 30 58 C34 56 38 48 38 33 C35 36 25 36 22 33 Z" fill="${white}"/>` : "";
+  const paw = dark ? white : f;
+  return `<svg class="rcat" width="${w}" height="${h}" viewBox="0 0 60 80" aria-hidden="true" style="overflow:visible">
+    <g class="rc-tail"><path d="M44 75 C58 76 60 60 52 52" fill="none" stroke="${f}" stroke-width="5.5" stroke-linecap="round"/></g>
+    <g class="rc-body">
+      <ellipse cx="16.5" cy="64" rx="8" ry="11" fill="${sh}"/><ellipse cx="43.5" cy="64" rx="8" ry="11" fill="${sh}"/>
+      <path d="M18 75 C11 75 10 64 14 52 C17 42 20 36 23 31 L37 31 C40 36 43 42 46 52 C50 64 49 75 42 75 Z" fill="${f}"${g}/>${marks}
+      <path d="M24 50 L24 73 M36 50 L36 73" stroke="${sh}" stroke-width="0.8"/>
+      <ellipse cx="25.5" cy="74.5" rx="4" ry="2.4" fill="${paw}"/><ellipse class="rc-paw" cx="34.5" cy="74.5" rx="4" ry="2.4" fill="${paw}"/>
+    </g>
+    <g class="rc-head">
+      <g class="rc-ear-l"><path d="M17.5 21 L19 5 L28 13 Z" fill="${f}"${g}/><path d="M20 17 L20.8 9 L25.5 13.5 Z" fill="${o.ear}"/></g>
+      <g class="rc-ear-r"><path d="M42.5 21 L41 5 L32 13 Z" fill="${f}"${g}/><path d="M40 17 L39.2 9 L34.5 13.5 Z" fill="${o.ear}"/></g>
+      <ellipse cx="30" cy="23" rx="12.5" ry="10.5" fill="${f}"${g}/>
+      ${o.muzzle ? `<ellipse cx="30" cy="29.5" rx="5.5" ry="3.6" fill="${white}"/>` : ""}
+      <g class="rc-eyes">
+        <ellipse cx="25" cy="22" rx="2.8" ry="2.3" fill="${o.eye}"/><ellipse cx="35" cy="22" rx="2.8" ry="2.3" fill="${o.eye}"/>
+        <ellipse cx="25" cy="22" rx="0.7" ry="1.9" fill="#111"/><ellipse cx="35" cy="22" rx="0.7" ry="1.9" fill="#111"/>
+        <circle cx="25.8" cy="21.2" r="0.5" fill="#fff"/><circle cx="35.8" cy="21.2" r="0.5" fill="#fff"/>
+      </g>
+      <path d="M28.6 26.2 h2.8 l-1.4 1.6 z" fill="#E88FA0"/>
+      <path d="M30 27.8 v1.2 M30 29 c-1 1 -2 1 -2.6 0.4 M30 29 c1 1 2 1 2.6 0.4" fill="none" stroke="#777" stroke-width="0.5"/>
+      <ellipse class="rc-yawn" cx="30" cy="30.5" rx="2.2" ry="2.4" fill="#8A3A4A"/>
+      <path d="M24 27 L13 25.5 M24 28.2 L13 29 M36 27 L47 25.5 M36 28.2 L47 29" stroke="${dark ? "#E5E7EB" : "#9AA0AD"}" stroke-width="0.45"/>
+    </g>
+  </svg>`;
+}
+// Die Katzen oben wechseln zufällig ihre Haltung: sitzen, liegen, strecken, umschauen, putzen, tippeln
+const CAT_POSES = [["sit", 4], ["lie", 3], ["stretch", 1], ["look-l", 2], ["look-r", 2], ["groom", 2], ["shift", 1]];
+function pickPose(prev) {
+  const list = CAT_POSES.filter(([p]) => p !== prev), total = list.reduce((s, [, w]) => s + w, 0);
+  let r = Math.random() * total;
+  for (const [p, w] of list) { if ((r -= w) < 0) return p; }
+  return "sit";
+}
+setInterval(() => {
+  if (document.hidden || (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches)) return;
+  const now = Date.now();
+  document.querySelectorAll(".rc-btn").forEach(b => {
+    if (+(b.dataset.until || 0) > now) return;
+    const pose = pickPose(b.dataset.pose || "sit");
+    b.dataset.pose = pose;
+    const ms = pose === "lie" ? 9000 + Math.random() * 12000 : pose === "sit" ? 4000 + Math.random() * 6000 : 2500 + Math.random() * 2500;
+    b.dataset.until = String(now + ms);
+  });
+}, 1500);
+const realCats = (w, edge, cls) => `<div class="${cls}">${OUR_CATS.map((c, i) => `<span class="cat-btn rc-btn" data-act="catTap" data-val="${i}" data-pose="sit" data-until="${Date.now() + 1500 + i * 1700}" style="--d:${(i * 1.3).toFixed(1)}s" role="button" aria-label="${c.name}">${realCat(c, w, edge)}<span class="cat-name">${c.name}</span></span>`).join("")}</div>`;
+
+function essenInfo() {
+  const thisKey = weekInfo().key, nk = nextWeekInfo().key;
+  const cur = plannedDays(thisKey).filter(([i]) => +i >= todayIdx());
+  const [key, days] = cur.length ? [thisKey, cur] : [nk, plannedDays(nk)];
+  const isThis = key === thisKey;
+  return { isThis, wk: store.get("weeks", key), days: days.map(([i, m]) => ({ i: +i, dish: m.dish, today: isThis && +i === todayIdx() })) };
+}
+const shortDay = i => DAY_NAMES[i].slice(0, 2);
+
+function homeParts() {
+  const n = names(), bal = balance();
+  const balText = Math.abs(bal) < 0.005 ? "Ihr seid quitt" :
+    bal > 0 ? `${esc(n.b)} schuldet ${esc(n.a)} ${euro(bal)}` : `${esc(n.a)} schuldet ${esc(n.b)} ${euro(-bal)}`;
+  const openShop = store.list("shopping").filter(i => !i.done).length;
+  const myOpenChores = chores().filter(c => mine(c) && !choreDone(c)).length;
+  const date = new Date().toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" });
+  const below = `
+    <div class="th-more">${eventsBox()}</div>
+    <div class="glance">
+      <a href="#/geld"><b>${Math.abs(bal) < 0.005 ? "Quitt" : euro(Math.abs(bal))}</b><span>${Math.abs(bal) < 0.005 ? "Geld" : (bal > 0) === (me() === "a") ? "bekommst du" : "schuldest du"}</span></a>
+      <a href="#/essen/einkauf"><b>${openShop || "✓"}</b><span>${openShop ? "einkaufen" : "Liste leer"}</span></a>
+      <a href="#/wohnung"><b>${myOpenChores || "✓"}</b><span>${myOpenChores === 1 ? "Aufgabe" : "Aufgaben"}</span></a>
+    </div>
+    ${todoOverview()}
+    <p style="text-align:center;margin-top:20px">${syncPill()}</p>`;
+  return { balText, date, below, name: esc(nameOf(me())) };
+}
+
+// ---------- Startseite Neon Miami ----------
+function viewHomeMiami() {
+  const p = homeParts(), e = essenInfo();
+  const palm = side => `<svg class="mh-palm mh-palm-${side}" width="96" height="160" viewBox="0 0 120 200" aria-hidden="true"><path d="M58 200 C60 150 66 100 78 60" fill="none" stroke="#170A26" stroke-width="7" stroke-linecap="round"/><path d="M78 60 C60 40 30 42 8 58 C34 50 56 54 78 60 Z M78 60 C70 34 52 18 30 14 C50 28 64 42 78 60 Z M78 60 C88 36 104 26 120 26 C104 38 92 48 78 60 Z M78 60 C98 56 112 66 118 84 C104 72 92 66 78 60 Z M78 60 C66 66 52 80 46 98 C58 82 68 72 78 60 Z" fill="#170A26"/></svg>`;
+  let essen;
+  if (!e.days.length) {
+    essen = `<a class="mh-essen" href="#/essen"><span class="mh-band"><span class="mh-band-top"><span class="mh-script">Essen</span></span><span class="mh-dish">Glücksrad, Liste, Rezepte</span></span></a>`;
+  } else {
+    const [first, ...rest] = e.days;
+    const label = first.today ? "Heute Abend" : e.isThis ? DAY_NAMES[first.i] : `Nächste Woche, ${DAY_NAMES[first.i]}`;
+    essen = `<a class="mh-essen" href="#/essen/woche">
+      <span class="mh-band"><span class="mh-band-top"><span class="mh-script">${label}</span>${e.wk ? `<span class="mh-theme">${esc(e.wk.emoji || "")} ${esc(e.wk.theme)}</span>` : ""}</span>
+        <span class="mh-dish">${esc(first.dish)}</span></span>
+      ${rest.length ? `<span class="mh-rest">${rest.map(d => `<span class="mh-row"><span class="mh-day">${shortDay(d.i)}</span><span>${esc(d.dish)}</span></span>`).join("")}</span>` : ""}
+    </a>`;
+  }
+  const tile = (href, area, k, name, sub, size) => `<a class="mh-tile mh-${area}" href="${href}">${ticon(k, size, "mh-bigicon")}<span class="mh-tname">${name}</span><span class="mh-tsub">${sub}</span></a>`;
+  return `
+    <div class="mh-hero">
+      <svg class="mh-sun" width="200" height="100" viewBox="0 0 200 100" aria-hidden="true"><defs><linearGradient id="mhsg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE45C"/><stop offset="1" stop-color="#FF3E8A"/></linearGradient><clipPath id="mhsc"><rect x="0" y="0" width="200" height="56"/><rect x="0" y="62" width="200" height="8"/><rect x="0" y="75" width="200" height="6"/><rect x="0" y="86" width="200" height="4"/><rect x="0" y="95" width="200" height="3"/></clipPath></defs><circle cx="100" cy="100" r="98" fill="url(#mhsg)" clip-path="url(#mhsc)"/></svg>
+      ${palm("l")}${palm("r")}<div class="mh-water"></div>
+      ${realCats(58, "#FF8FB8", "mh-cats")}
+      <div class="mh-head"><div><div class="mh-date">${p.date}</div><h1 class="mh-hello">Hallo ${p.name}</h1></div>
+        <button class="mh-gear" data-act="openSettings" aria-label="Einstellungen">${ticon("gear", 20)}</button></div>
+    </div>
+    ${essen}
+    <div class="mh-grid">
+      ${tile("#/sport", "sport", "sport", "Sport", "Fortschritte & Workout", 150)}
+      ${tile("#/geld", "geld", "geld", "Geld", p.balText, 80)}
+      ${tile("#/freizeit", "freizeit", "freizeit", "Freizeit", "Urlaub, Ideen, Termine", 80)}
+      ${tile("#/wohnung", "wohnung", "wohnung", "Wohnung", "Wochenplan", 90)}
+      ${tile("#/katzen", "katzen", "katze", "Katzen", katzenSub(), 90)}
+    </div>
+    ${p.below}`;
+}
+
+// ---------- Startseite Kühlschranktür ----------
+function viewHomePinnwand() {
+  const p = homeParts(), e = essenInfo();
+  const pin = c => `<svg class="ph-pin" width="26" height="34" viewBox="0 0 26 34" aria-hidden="true"><ellipse cx="17" cy="30" rx="5" ry="1.6" fill="rgba(31,42,68,0.25)"/><path d="M12 18 L15.5 30" stroke="#9AA3AE" stroke-width="1.6" stroke-linecap="round"/><path d="M8 14 C8 11 18 11 18 14 L17 19 C15 20.5 11 20.5 9 19 Z" fill="${c}"/><path d="M8 14 C8 11 18 11 18 14 L17 19 C15 20.5 11 20.5 9 19 Z" fill="rgba(0,0,0,0.18)"/><rect x="10" y="8" width="6" height="6" rx="1.5" fill="${c}"/><ellipse cx="13" cy="7" rx="8" ry="5.5" fill="${c}"/><ellipse cx="10.5" cy="5.2" rx="3" ry="1.6" fill="rgba(255,255,255,0.65)"/></svg>`;
+  const essen = !e.days.length
+    ? `<a class="ph-plan" href="#/essen">${pin("#FF7A3D")}<span class="ph-plan-head"><span class="ph-title">Essen</span></span><span class="ph-hand">Glücksrad, Liste, Rezepte</span></a>`
+    : `<a class="ph-plan" href="#/essen/woche">${pin("#FF7A3D")}
+        <span class="ph-plan-head"><span class="ph-title">Essen</span><span class="ph-hand ph-red">${e.isThis ? "" : "Nächste Woche: "}${e.wk ? esc(e.wk.theme) : ""}</span></span>
+        <span class="ph-lines">${e.days.map(d => `<span class="ph-line"><span>${shortDay(d.i)}</span><span class="${d.today ? "ph-circle" : ""}">${esc(d.dish)}</span></span>`).join("")}</span>
+      </a>`;
+  const note = (href, area, k, name, sub, mag) => `<a class="ph-note ph-${area}" href="${href}">${pin(mag)}${ticon(k, 28)}<span class="ph-tname">${name}</span><span class="ph-hand">${sub}</span></a>`;
+  return `
+    <div class="ph-head"><div><div class="ph-hand ph-date">${p.date}</div><h1 class="ph-hello">Hallo ${p.name}</h1></div>
+      <button class="ph-gear" data-act="openSettings" aria-label="Einstellungen">${ticon("gear", 20)}</button></div>
+    <div class="ph-catrow"><div class="ph-cloudbox"><svg class="ph-cloud" width="250" height="56" viewBox="0 0 250 56" aria-hidden="true"><path d="M18 52 C2 52 0 30 18 28 C16 12 40 6 52 18 C60 2 92 2 100 18 C110 6 136 8 140 22 C150 8 178 10 182 24 C196 12 222 18 220 32 C240 30 248 52 230 52 Z" fill="#FFFFFF"/><path d="M18 52 C8 52 4 44 8 38 C14 48 30 50 60 50 L200 50 C220 50 236 46 242 40 C246 48 240 52 230 52 Z" fill="#E3EEF7"/></svg>${realCats(50, "#1F2A44", "ph-cats")}</div><span class="ph-hand">sagen hallo</span></div>
+    ${essen}
+    <div class="ph-grid">
+      ${note("#/sport", "sport", "sport", "Sport", "Fortschritte & Workout", "#1F2A44")}
+      ${note("#/geld", "geld", "geld", "Geld", p.balText, "#E53935")}
+      ${note("#/freizeit", "freizeit", "freizeit", "Freizeit", "Urlaub, Ideen, Termine", "#FFD23F")}
+      ${note("#/wohnung", "wohnung", "wohnung", "Wohnung", "Wochenplan & Aufgaben", "#2E7D5B")}
+      ${note("#/katzen", "katzen", "katze", "Katzen", katzenSub(), "#FF7A3D")}
+      ${note("#/ausbildung", "ausbildung", "buch", "Ausbildung", (() => { const c = lernWeek().length, t = lernTimer(); return t.running ? "Timer läuft gerade" : c >= LERN_ZIEL ? "Wochenziel geschafft" : `${c} von ${LERN_ZIEL} Einheiten diese Woche`; })(), "#7C4DFF")}
+    </div>
+    ${p.below}`;
+}
+
+function viewHome() {
+  ensureThemes();
+  seedChores();
+  seedWeeks();
+  return theme() === "pinnwand" ? viewHomePinnwand() : viewHomeMiami();
+}
+
+// ============================================================
+//  GELD
+// ============================================================
+function shareOf(e) { return e.split === "half" ? e.amount / 2 : e.split === "other" ? e.amount : 0; }
+// positiv = b schuldet a
+function balance() {
+  return store.list("expenses").reduce((sum, e) => sum + (e.paidBy === "a" ? 1 : -1) * shareOf(e), 0);
+}
+
+function viewGeld() {
+  const n = names();
+  const bal = balance();
+  const list = store.list("expenses", "date").sort((x, y) => (y.date || "").localeCompare(x.date || "") || y.createdAt - x.createdAt);
+  const month = today().slice(0, 7);
+  const monthTotal = list.filter(e => e.kind !== "settle" && (e.date || "").startsWith(month)).reduce((s, e) => s + e.amount, 0);
+  const debtor = bal > 0 ? "b" : "a";
+  const quitt = Math.abs(bal) < 0.005;
+
+  // nach Monat gruppieren
+  let lastMonth = "", rows = "";
+  list.forEach(e => {
+    const m = (e.date || "").slice(0, 7);
+    if (m !== lastMonth) {
+      if (rows) rows += `</div>`;
+      rows += `<div class="section-title">${fmtDate(e.date, { month: "long", year: "numeric" })}</div><div class="list">`;
+      lastMonth = m;
+    }
+    const isSettle = e.kind === "settle";
+    const splitText = isSettle ? `${esc(nameOf(e.paidBy))} → ${esc(nameOf(other(e.paidBy)))}` :
+      `${esc(nameOf(e.paidBy))} hat bezahlt · ${e.split === "half" ? "geteilt" : e.split === "other" ? `nur für ${esc(nameOf(other(e.paidBy)))}` : "privat"}`;
+    rows += `
+      <div class="item" data-act="editExpense" data-id="${e.id}">
+        <div class="ic">${isSettle ? "🤝" : esc(e.cat || "📦")}</div>
+        <div class="main"><div class="t">${esc(e.title)}</div><div class="s">${fmtDate(e.date)} · ${splitText}</div></div>
+        <div class="r">${euro(e.amount)}${!isSettle && e.split === "half" ? `<small>je ${euro(e.amount / 2)}</small>` : ""}</div>
+      </div>`;
+  });
+  if (rows) rows += `</div>`;
+
+  return `
+    ${header("Geld")}
+    <div class="hero" style="background:var(--geld)">
+      <div class="label">Aktueller Stand</div>
+      <div class="big">${quitt ? "Quitt 🎉" : euro(Math.abs(bal))}</div>
+      <div class="small">${quitt ? "Niemand schuldet niemandem etwas." : `${esc(nameOf(debtor))} schuldet ${esc(nameOf(other(debtor)))}`}</div>
+      <div class="row">
+        ${quitt ? "" : `<button class="btn small" data-act="settleUp">🤝 Ausgleichen</button>`}
+        <span class="btn small" style="pointer-events:none">Diesen Monat: ${euro(monthTotal)}</span>
+      </div>
+    </div>
+    ${rows || empty("💸", "Noch keine Ausgaben. Tippe auf ＋, um die erste einzutragen.")}
+    ${fab("addExpense", "geld")}`;
+}
+
+function expenseSheet(e) {
+  const isNew = !e;
+  e = e || { title: "", amount: "", paidBy: me(), split: "half", cat: "🛒", date: today() };
+  const n = names();
+  openSheet(isNew ? "Neue Ausgabe" : e.kind === "settle" ? "Ausgleich" : "Ausgabe bearbeiten", `
+    <label class="field"><span>Wofür?</span><input class="input" name="title" value="${esc(e.title)}" placeholder="z.B. Wocheneinkauf" required></label>
+    <div class="row2">
+      <label class="field"><span>Betrag (€)</span><input class="input" name="amount" inputmode="decimal" value="${e.amount ? String(e.amount).replace(".", ",") : ""}" placeholder="0,00" required></label>
+      <label class="field"><span>Datum</span><input class="input" type="date" name="date" value="${esc(e.date)}"></label>
+    </div>
+    <div class="field"><span>Wer hat bezahlt?</span>${seg("paidBy", [["a", esc(n.a)], ["b", esc(n.b)]], e.paidBy)}</div>
+    ${e.kind === "settle" ? "" : `
+    <div class="field"><span>Aufteilung</span>${seg("split", [["half", "50 / 50"], ["other", "Komplett für den anderen"], ["self", "Privat"]], e.split)}</div>
+    <div class="field"><span>Kategorie</span>${seg("cat", EXPENSE_CATS.map(([em, l]) => [em, `${em} ${l}`]), e.cat)}</div>`}
+    <button class="btn primary full">${isNew ? "Speichern" : "Änderungen speichern"}</button>
+    ${isNew ? "" : `<button type="button" class="btn full danger" style="margin-top:8px" data-act="deleteExpense" data-id="${e.id}">Löschen</button>`}
+  `, {
+    onSubmit(d) {
+      const amount = parseNum(d.amount);
+      if (amount <= 0) { toast("Bitte einen Betrag eingeben"); return false; }
+      const obj = { title: d.title.trim(), amount, paidBy: d.paidBy, date: d.date || today() };
+      if (e.kind !== "settle") Object.assign(obj, { split: d.split, cat: d.cat, kind: "expense" });
+      if (isNew) store.add("expenses", obj); else store.update("expenses", e.id, obj);
+      toast("Gespeichert ✓");
+    }
+  });
+}
+
+// ============================================================
+//  ESSEN
+// ============================================================
+let wheelRotation = 0;
+let spinning = false;
+
+function viewEssen(tab = "rad", id) {
+  if (tab === "rezept" && id) return viewRecipe(id);
+  ensureThemes();
+  seedWeeks();
+  if (tab === "flyer" && id) return viewFlyer(id);
+  let body = "";
+  if (tab === "rad") body = viewWheel();
+  else if (tab === "woche") body = viewPlan();
+  else if (tab === "einkauf") body = viewShopping();
+  else body = viewRecipes();
+  return `
+    ${header("Essen")}
+    ${tabs("#/essen", [["rad", "🎡 Rad"], ["woche", "🗓️ Woche"], ["einkauf", "🛒 Einkauf"], ["rezepte", "📖 Rezepte"]], tab)}
+    ${body}`;
+}
+
+function themes() { return store.list("themes", "createdAt", false); }
+const GROUPS = { A: "Länderküchen", B: "Deutschland & Nachbarn" };
+const themeByName = name => themes().find(t => t.name === name);
+const wheelSkip = () => settings().wheelSkip !== false;
+// Themen, die gerade auf dem Rad sind: angeschaltet und (bei "nicht nochmal ziehen") noch nicht gezogen
+function wheelPool() {
+  const drawn = wheelSkip() ? store.list("weeks").filter(w => w.counted !== false).map(w => w.theme) : [];
+  return themes().filter(t => t.active !== false && !drawn.includes(t.name));
+}
+
+function seedWeeks() {
+  const fixed = window.APP_CONFIG.festeWochen || {};
+  const done = settings().seededWeeks || [];
+  const todo = Object.keys(fixed).filter(k => !done.includes(k));
+  if (!todo.length || !settings().nameA) return;
+  store.update("settings", "main", { seededWeeks: [...done, ...todo] });
+  todo.forEach(k => {
+    const { meals, ...w } = fixed[k];
+    if (!store.get("weeks", k)) store.add("weeks", { key: k, ...w, by: "a", counted: true }, k);
+    if (meals && !store.get("meals", k)) Object.entries(meals).forEach(([d, dish]) => setMeal(k, Number(d), dish, true));
+  });
+}
+
+const THEMES_VERSION = 3; // 3 = eure Themen + Skandinavisch-Gerichte aus dem Flyer
+function ensureThemes() {
+  if (!settings().nameA) return;
+  // Skandinavisch: nur die 4 Gerichte, die wirklich gekocht werden (Cedis Wunsch)
+  if (settings().themesVersion === THEMES_VERSION && !settings().skandiFix) {
+    const t = themes().find(x => x.name === "Skandinavisch");
+    if (t) store.update("themes", t.id, { dishes: (t.dishes || []).filter(d => !["Smørrebrød", "Zimtschnecken"].includes(d)) });
+    store.update("settings", "main", { skandiFix: true });
+  }
+  if (settings().themesVersion === THEMES_VERSION) return;
+  themes().forEach(t => store.remove("themes", t.id));
+  (window.APP_CONFIG.startThemen || []).forEach((t, i) => store.add("themes", { ...t, active: true, createdAt: Date.now() + i }));
+  store.update("settings", "main", { themesVersion: THEMES_VERSION, skandiFix: true });
+}
+
+function weekCard(label, w, cls = "") {
+  const t = w && themeByName(w.theme);
+  return `<div class="week-box ${cls}">
+    <div class="lbl">${label}</div>
+    ${w ? `<div class="e">${esc(w.emoji)}</div><div class="n">${esc(w.theme)}</div>${t?.group ? `<div class="grp">${esc(GROUPS[t.group] || "")}</div>` : ""}`
+      : `<div class="e">${cls ? "🎡" : "🤷"}</div><div class="n muted">${cls ? (isSunday() ? "Heute drehen!" : "Am Sonntag drehen") : "Kein Thema"}</div>`}
+  </div>`;
+}
+function dishesCard(title, w) {
+  const t = w && themeByName(w.theme);
+  if (!t?.dishes?.length) return "";
+  const recipes = store.list("recipes").filter(r => r.theme === w.theme);
+  return `<div class="card">
+    <h2>${title}: ${esc(w.emoji)} ${esc(w.theme)}</h2>
+    ${t.dishes.map(d => `<div class="dish">• ${esc(d)}</div>`).join("")}
+    ${recipes.length ? `<div class="list" style="margin-top:12px">${recipes.map(recipeRow).join("")}</div>` : ""}
+  </div>`;
+}
+
+function viewWheel() {
+  const wk = weekInfo(), nx = nextWeekInfo();
+  const current = store.get("weeks", wk.key);
+  const next = store.get("weeks", nx.key);
+  const pool = wheelPool();
+  const all = themes();
+  const history = store.list("weeks", "key").filter(w => w.counted !== false);
+  return `
+    <div class="week-pair">
+      ${weekCard(`Diese Woche · KW ${wk.week}`, current)}
+      ${weekCard(`Nächste Woche · KW ${nx.week}`, next, "next")}
+    </div>
+    ${isSunday() && !next ? `<p class="note warn">🎡 Heute ist Sonntag: Zeit, das Thema für nächste Woche (${weekRange(Date.now() + 7 * 86400000)}) zu drehen!</p>` : ""}
+    ${pool.length ? `
+    <div class="wheel-wrap">
+      <div class="wheel-pointer"></div>
+      <canvas id="wheel" width="680" height="680" style="transform:rotate(${wheelRotation}deg)"></canvas>
+      <button class="wheel-center" data-act="spin" aria-label="Rad drehen">Los!</button>
+    </div>` : `<p class="note warn">Alle Themen sind gezogen oder abgewählt. Leert unten den Verlauf oder schaltet Themen an.</p>`}
+    <button class="btn primary full" style="background:var(--essen)" data-act="spin" ${pool.length ? "" : "disabled"}>${next ? "Nächste Woche neu drehen" : "Für nächste Woche drehen!"}</button>
+    <p class="note" style="text-align:center">${pool.length} Themen auf dem Rad · gedreht wird sonntags für die Woche ab Montag</p>
+
+    ${next ? `<button class="btn full" style="margin:4px 0 14px" data-act="goPlanNext">🗓️ Abendessen für KW ${nx.week} planen</button>` : ""}
+    ${dishesCard("Diese Woche", current)}
+    ${dishesCard("Nächste Woche", next)}
+
+    <div class="section-title">Was darf aufs Rad? <button data-act="editThemes">Bearbeiten</button></div>
+    ${Object.entries(GROUPS).map(([g, label]) => `
+      <div class="grp-label">${label}</div>
+      <div class="theme-chips">${all.filter(t => (t.group || "A") === g).map(t => `
+        <button class="tchip ${t.active === false ? "off" : ""}" data-act="toggleTheme" data-id="${t.id}">${esc(t.emoji)} ${esc(t.name)}</button>`).join("")}
+      </div>`).join("")}
+    <div class="seg" style="margin-top:10px">
+      <button data-act="themePreset" data-val="all">Alle an</button>
+      <button data-act="themePreset" data-val="A">Nur Länder</button>
+      <button data-act="themePreset" data-val="B">Nur Deutschland & Nachbarn</button>
+    </div>
+
+    <div class="section-title">Schon gekocht</div>
+    <button class="toggle-row" data-act="toggleSkip"><span class="check ${wheelSkip() ? "on" : ""}">${wheelSkip() ? "✓" : ""}</span> Gezogene Themen nicht nochmal ziehen</button>
+    ${history.length ? `<div class="list">${history.map(w => `<div class="item"><div class="ic">${esc(w.emoji)}</div><div class="main"><div class="t">${esc(w.theme)}</div><div class="s">KW ${esc(w.key.split("-W")[1])} · ${weekRangeFromKey(w.key)}</div></div></div>`).join("")}</div>
+      <div class="row2" style="margin-top:10px"><button class="btn small" data-act="undoWeek">Letzten Eintrag löschen</button><button class="btn small" data-act="resetHistory">Verlauf leeren</button></div>`
+      : `<div class="empty" style="padding:16px">Noch nichts gezogen.</div>`}`;
+}
+function weekRangeFromKey(key) {
+  const [y, w] = key.split("-W").map(Number);
+  const jan4 = new Date(y, 0, 4);
+  const mon = new Date(jan4); mon.setDate(jan4.getDate() - ((jan4.getDay() || 7) - 1) + (w - 1) * 7);
+  return weekRange(mon);
+}
+
+let wheelList = [];
+function drawWheel() {
+  const c = $("#wheel");
+  if (!c) return;
+  const th = wheelList = wheelPool();
+  const ctx = c.getContext("2d");
+  const size = c.width, r = size / 2;
+  const segA = (Math.PI * 2) / th.length;
+  ctx.clearRect(0, 0, size, size);
+  th.forEach((t, i) => {
+    const start = -Math.PI / 2 + i * segA;
+    ctx.beginPath();
+    ctx.moveTo(r, r);
+    ctx.arc(r, r, r, start, start + segA);
+    ctx.closePath();
+    ctx.fillStyle = WHEEL_COLORS[i % WHEEL_COLORS.length];
+    ctx.fill();
+    ctx.strokeStyle = "rgba(255,255,255,.6)";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.save();
+    ctx.translate(r, r);
+    ctx.rotate(start + segA / 2);
+    ctx.textAlign = "right";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "#fff";
+    const fs = th.length > 14 ? 22 : th.length > 8 ? 26 : 30;
+    ctx.font = `700 ${fs}px -apple-system, sans-serif`;
+    ctx.shadowColor = "rgba(0,0,0,.35)";
+    ctx.shadowBlur = 4;
+    const label = t.name.length > 16 ? t.name.slice(0, 15) + "…" : t.name;
+    ctx.fillText(`${label} ${t.emoji || ""}`, r - 22, 0);
+    ctx.restore();
+  });
+}
+
+function spin(ds, el, confirmed) {
+  const th = wheelList.length ? wheelList : wheelPool();
+  if (spinning || !th.length) return;
+  const existing = store.get("weeks", nextWeekInfo().key);
+  if (existing && !confirmed) return ask(`${esc(existing.emoji)} ${esc(existing.theme)} für nächste Woche ersetzen?`, "Neu drehen", () => setTimeout(() => spin(null, null, true), 350));
+  const targetWeek = nextWeekInfo();
+  const idx = Math.floor(Math.random() * th.length);
+  const segDeg = 360 / th.length;
+  const jitter = (Math.random() - 0.5) * segDeg * 0.7;
+  const target = (360 - (idx * segDeg + segDeg / 2 + jitter) + 360) % 360;
+  const cur = ((wheelRotation % 360) + 360) % 360;
+  wheelRotation += 360 * (5 + Math.floor(Math.random() * 3)) + ((target - cur + 360) % 360);
+  spinning = true;
+  const c = $("#wheel");
+  c.style.transform = `rotate(${wheelRotation}deg)`;
+  if (navigator.vibrate) navigator.vibrate(30);
+  const t = th[idx];
+  setTimeout(() => {
+    toast(`Nächste Woche: ${t.emoji || ""} ${t.name}!`);
+    if (navigator.vibrate) navigator.vibrate([40, 60, 40]);
+    // kurz stehen lassen, dann Rad ohne das gezogene Thema neu zeichnen
+    setTimeout(() => {
+      wheelRotation = 0;
+      spinning = false;
+      store.add("weeks", { key: targetWeek.key, theme: t.name, emoji: t.emoji || "🍽️", by: me(), counted: true }, targetWeek.key);
+    }, 1600);
+  }, 5200);
+}
+
+function themesSheet() {
+  const list = () => Object.entries(GROUPS).map(([g, label]) => `
+    <div class="section-title">${label}</div>
+    <div class="list">${themes().filter(t => (t.group || "A") === g).map(t => `
+      <div class="item"><div class="ic">${esc(t.emoji)}</div>
+      <div class="main" data-act="editTheme" data-id="${t.id}"><div class="t">${esc(t.name)}</div><div class="s">${(t.dishes || []).length} Gerichte · antippen zum Bearbeiten</div></div>
+      <button type="button" class="del" data-act="deleteTheme" data-id="${t.id}">✕</button></div>`).join("")}</div>`).join("");
+  openSheet("Themen fürs Glücksrad", `
+    <div class="addline">
+      <input class="input" name="emoji" placeholder="🍕" style="flex:0 0 64px;text-align:center">
+      <input class="input" name="name" placeholder="Neues Thema">
+      <button class="btn primary">＋</button>
+    </div>
+    <div class="field"><span>Gruppe für neues Thema</span>${seg("group", [["A", "Länderküche"], ["B", "Deutschland & Nachbarn"]], "A")}</div>
+    <div id="theme-list">${list()}</div>
+  `, {
+    onSubmit(d, form) {
+      if (!d.name.trim()) return false;
+      store.add("themes", { name: d.name.trim(), emoji: d.emoji.trim() || "🍽️", group: d.group, dishes: [], active: true });
+      form.name.value = ""; form.emoji.value = "";
+      $("#theme-list").innerHTML = list();
+      return false;
+    }
+  });
+  themesSheet.refresh = () => { const el = $("#theme-list"); if (el) el.innerHTML = list(); };
+}
+function themeEditSheet(t) {
+  themesSheet.refresh = null;
+  openSheet(`${esc(t.emoji)} ${esc(t.name)}`, `
+    <div class="addline">
+      <input class="input" name="emoji" value="${esc(t.emoji)}" style="flex:0 0 64px;text-align:center">
+      <input class="input" name="name" value="${esc(t.name)}" required>
+    </div>
+    <div class="field"><span>Gruppe</span>${seg("group", [["A", "Länderküche"], ["B", "Deutschland & Nachbarn"]], t.group || "A")}</div>
+    <label class="field"><span>Gerichte (eins pro Zeile)</span><textarea class="input" name="dishes" style="min-height:150px">${esc((t.dishes || []).join("\n"))}</textarea></label>
+    <button class="btn primary full" style="background:var(--essen)">Speichern</button>
+  `, {
+    onSubmit(d) {
+      store.update("themes", t.id, { emoji: d.emoji.trim() || "🍽️", name: d.name.trim(), group: d.group,
+        dishes: d.dishes.split("\n").map(s => s.trim()).filter(Boolean) });
+      toast("Thema gespeichert ✓");
+    }
+  });
+}
+
+// ---------- Einkaufsliste ----------
+function viewShopping() {
+  const items = store.list("shopping", "createdAt", false);
+  const open = items.filter(i => !i.done), done = items.filter(i => i.done);
+  const row = i => `
+    <div class="item ${i.done ? "done" : ""}">
+      <button class="check ${i.done ? "on" : ""}" data-act="toggleShop" data-id="${i.id}">${i.done ? "✓" : ""}</button>
+      <div class="main" data-act="toggleShop" data-id="${i.id}"><div class="t">${esc(i.text)}</div>${i.from ? `<div class="s">${esc(i.from)}</div>` : ""}</div>
+      <button class="del" data-act="deleteShop" data-id="${i.id}">✕</button>
+    </div>`;
+  const groups = Object.keys(CATEGORIES).map(c => [c, open.filter(i => (i.cat || "sonst") === c)]).filter(([, l]) => l.length);
+  return `
+    <form class="addline" id="shop-form">
+      <input class="input" id="shop-input" name="text" placeholder="Was brauchen wir?" enterkeyhint="done">
+      <button class="btn primary" style="background:var(--essen)">＋</button>
+    </form>
+    ${open.length ? groups.map(([c, l]) => `<div class="section-title">${CATEGORIES[c]} (${l.length})</div><div class="list">${l.map(row).join("")}</div>`).join("") : empty("🛒", "Die Einkaufsliste ist leer.")}
+    ${done.length ? `<div class="section-title">Erledigt (${done.length}) <button data-act="clearShop">Aufräumen</button></div><div class="list">${done.map(row).join("")}</div>` : ""}`;
+}
+
+// ---------- Rezepte ----------
+let recipeFilter = "";
+function recipeRow(r) {
+  const th = themes().find(t => t.name === r.theme);
+  return `<a class="item" href="#/essen/rezept/${r.id}">
+    <div class="ic">${esc(th?.emoji || "📖")}</div>
+    <div class="main"><div class="t">${r.flag ? esc(r.flag) + " " : ""}${esc(r.title)}</div><div class="s">${esc(r.subtitle || r.theme || "Ohne Thema")}${r.duration ? ` · ${esc(r.duration)}` : ""}</div></div>
+    <div class="r" style="color:var(--muted)">›</div></a>`;
+}
+function viewRecipes() {
+  const all = store.list("recipes", "title", false);
+  const usedThemes = [...new Set(all.map(r => r.theme).filter(Boolean))];
+  const list = recipeFilter ? all.filter(r => r.theme === recipeFilter) : all;
+  return `
+    ${usedThemes.length ? `<div class="seg" style="margin-bottom:14px">
+      <button data-act="recipeFilter" data-val="" class="${!recipeFilter ? "on" : ""}">Alle</button>
+      ${usedThemes.map(t => `<button data-act="recipeFilter" data-val="${esc(t)}" class="${recipeFilter === t ? "on" : ""}">${esc(t)}</button>`).join("")}
+    </div>` : ""}
+    ${list.length ? `<div class="list">${list.map(recipeRow).join("")}</div>` : empty("📖", "Noch keine Rezepte. Tippe auf ＋.")}
+    ${fab("addRecipe", "essen")}`;
+}
+// Rezept-Inhalte aus beiden Formaten (strukturiert wie im Flyer, oder einfache Liste/Text)
+const bold = s => esc(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
+function recipeGroups(r) {
+  if (r.groups?.length) return r.groups;
+  return r.ingredients?.length ? [{ title: "Zutaten", items: r.ingredients }] : [];
+}
+function recipeSteps(r) {
+  if (r.stepList?.length) return r.stepList;
+  return String(r.steps || "").split("\n").map(s => s.replace(/^\s*\d+[.)]\s*/, "").trim()).filter(Boolean).map(s => {
+    const m = s.match(/^([^:]{2,28}):\s*(.+)$/);
+    return m ? [m[1], m[2]] : ["", s];
+  });
+}
+const flatIngredients = r => recipeGroups(r).flatMap(g => g.items);
+function viewRecipe(id) {
+  const r = store.get("recipes", id);
+  if (!r) return `${header("Rezept", "#/essen/rezepte")}${empty("🤷", "Rezept nicht gefunden.")}`;
+  const steps = recipeSteps(r);
+  return `
+    ${header(esc(r.title), "#/essen/rezepte", `<button class="icon-btn" data-act="editRecipe" data-id="${r.id}">✏️</button>`)}
+    <div class="rec-hero" style="--c:${esc(r.color || "#ff7a52")}">
+      ${r.country ? `<div class="rec-country">${esc(r.flag || "")} ${esc(r.country)}</div>` : ""}
+      ${r.subtitle ? `<div class="rec-sub">${esc(r.subtitle)}</div>` : ""}
+      <div class="rec-chips">
+        ${r.theme ? `<span class="chip">${esc(r.theme)}</span>` : ""}
+        ${r.duration ? `<span class="chip">⏱ ${esc(r.duration)}</span>` : ""}
+        <span class="chip">👥 2 Personen</span>
+      </div>
+      ${r.kcal ? `<div class="nutri"><div><b>${r.kcal}</b><span>kcal</span></div><div><b>${r.protein} g</b><span>Eiweiß</span></div><div><b>${r.fat} g</b><span>Fett</span></div><div><b>${r.carbs} g</b><span>KH</span></div></div>` : ""}
+      ${r.tools?.length ? `<div class="rec-tools">${r.tools.map(t => `<span>${esc(t)}</span>`).join("")}</div>` : ""}
+    </div>
+    ${steps.length ? `<button class="btn primary full" style="background:var(--essen);margin-bottom:14px" data-act="cookMode" data-id="${r.id}">👩‍🍳 Schritt für Schritt kochen</button>` : ""}
+    <div class="card">
+      ${recipeGroups(r).map(g => `<h2>${esc(g.title)}</h2>${g.items.map(i => `<div class="ing">${esc(i)}</div>`).join("")}`).join('<div style="height:10px"></div>') || `<span class="note">Keine Zutaten eingetragen</span>`}
+      ${r.pantry ? `<p class="note" style="padding:0;margin:10px 0 0">Außerdem (meist vorrätig): ${esc(r.pantry)}</p>` : ""}
+      ${flatIngredients(r).length ? `<button class="btn full" style="margin-top:12px" data-act="recipeToShop" data-id="${r.id}">🛒 Alles auf die Einkaufsliste</button>` : ""}
+    </div>
+    ${steps.length ? `<div class="card"><h2>So wird's gemacht</h2><ol class="steps">${steps.map(([k, t]) => `<li>${k ? `<b>${esc(k)}:</b> ` : ""}${timerize(bold(t), esc(k || "Timer"))}</li>`).join("")}</ol></div>` : ""}
+    ${r.link ? `<a class="btn full" href="${esc(r.link)}" target="_blank" rel="noopener">🔗 Original-Rezept öffnen</a>` : ""}`;
+}
+// ---------- Kochmodus: Timer + Bildschirm bleibt an ----------
+const cook = { timers: [], tick: null, lock: null, audio: null, open: false };
+// Zeitangaben wie "25 Min.", "12–14 Min.", "20 Sek." antippbar machen (bei Spannen zählt die kürzere Zeit)
+const TIME_RE = /(\d+(?:[.,]\d+)?)(?:\s*[–-]\s*(\d+(?:[.,]\d+)?))?\s*(Min\.?|Minuten|Sek\.?|Sekunden|Std\.?|Stunden?)(?![a-zäöü])/g;
+function timerize(html, label) {
+  return html.replace(TIME_RE, (m, a) => {
+    const unit = /^S(ek|ekunden)/.test(m.replace(/[\d.,\s–-]/g, "")) ? 1 : /Std|Stunde/.test(m) ? 3600 : 60;
+    const secs = Math.round(parseFloat(a.replace(",", ".")) * unit);
+    return `<button type="button" class="cook-time" data-act="cookTimer" data-val="${secs}" data-label="${label}">⏱ ${m}</button>`;
+  });
+}
+const mmss = s => s >= 3600 ? `${Math.floor(s / 3600)}:${pad(Math.floor(s % 3600 / 60))}:${pad(s % 60)}` : `${pad(Math.floor(s / 60))}:${pad(s % 60)}`;
+function cookBeep() {
+  try {
+    const ctx = cook.audio; if (!ctx) return;
+    [0, .35, .7].forEach(t0 => { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = 880; o.connect(g); g.connect(ctx.destination);
+      g.gain.setValueAtTime(.0001, ctx.currentTime + t0); g.gain.exponentialRampToValueAtTime(.4, ctx.currentTime + t0 + .02);
+      g.gain.exponentialRampToValueAtTime(.0001, ctx.currentTime + t0 + .3); o.start(ctx.currentTime + t0); o.stop(ctx.currentTime + t0 + .32); });
+  } catch { }
+  try { navigator.vibrate && navigator.vibrate([300, 150, 300]); } catch { }
+}
+function cookTimersHtml() {
+  const now = Date.now();
+  return cook.timers.map((t, i) => { const left = Math.max(0, Math.ceil((t.end - now) / 1000));
+    return `<button type="button" class="ct-chip ${left ? "" : "done"}" data-act="cookTimerStop" data-val="${i}" aria-label="Timer ${esc(t.label)} ${left ? "abbrechen" : "schließen"}">
+      <span>${esc(t.label)}</span><b>${left ? mmss(left) : "Fertig!"}</b><i>✕</i></button>`; }).join("");
+}
+function cookUpdate() {
+  const now = Date.now();
+  cook.timers.forEach(t => { if (!t.rang && t.end <= now) { t.rang = true; cookBeep(); toast(`⏰ ${t.label} ist fertig`); } });
+  let fl = document.getElementById("cook-float");
+  if (!cook.timers.length) { if (fl) fl.remove(); clearInterval(cook.tick); cook.tick = null; if (!cook.open) cookRelease(); return; }
+  if (!fl) { fl = document.createElement("div"); fl.id = "cook-float"; document.body.appendChild(fl); }
+  fl.innerHTML = cookTimersHtml();
+}
+async function cookKeepAwake() {
+  try { if ("wakeLock" in navigator && !cook.lock) { cook.lock = await navigator.wakeLock.request("screen"); cook.lock.addEventListener("release", () => { cook.lock = null; }); } } catch { cook.lock = null; }
+}
+function cookRelease() {
+  cook.open = false;
+  if (cook.timers.length) return; // läuft noch ein Timer, bleibt der Bildschirm an
+  try { cook.lock && cook.lock.release(); } catch { } cook.lock = null;
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden && (cook.open || cook.timers.length)) { cookKeepAwake(); cookUpdate(); } });
+
+// Kochmodus: ein Schritt pro Bildschirm, große Schrift
+function cookSheet(r, i = 0) {
+  const steps = recipeSteps(r);
+  const [k, t] = steps[i];
+  const label = esc(k || `Schritt ${i + 1}`);
+  openSheet(`${esc(r.title)}`, `
+    <div class="cook-progress">${steps.map((_, j) => `<i class="${j <= i ? "on" : ""}"></i>`).join("")}</div>
+    <div class="cook-num">Schritt ${i + 1} von ${steps.length}</div>
+    ${k ? `<div class="cook-key">${esc(k)}</div>` : ""}
+    <div class="cook-text">${timerize(bold(t), label)}</div>
+    <p class="note" style="padding:0">Tippe auf eine Zeit, um einen Timer zu starten. Wischen geht zum nächsten Schritt.</p>
+    <div class="row2" style="margin-top:14px">
+      <button type="button" class="btn" data-act="cookStep" data-id="${r.id}" data-val="${i - 1}" ${i === 0 ? "disabled" : ""}>‹ Zurück</button>
+      ${i < steps.length - 1 ? `<button type="button" class="btn primary" style="background:var(--essen)" data-act="cookStep" data-id="${r.id}" data-val="${i + 1}">Weiter ›</button>`
+      : `<button class="btn primary" style="background:var(--essen)">Fertig 🎉</button>`}
+    </div>`, {
+      onSubmit() { toast("Guten Appetit! 💕"); },
+      onMount(form) {
+        cook.open = true; cookKeepAwake();
+        let x0 = null, y0 = null;
+        form.addEventListener("touchstart", e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
+        form.addEventListener("touchend", e => {
+          if (x0 === null) return;
+          const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; x0 = null;
+          if (Math.abs(dx) < 70 || Math.abs(dy) > Math.abs(dx)) return;
+          const next = i + (dx < 0 ? 1 : -1);
+          if (next >= 0 && next < steps.length) cookSheet(r, next);
+        }, { passive: true });
+      }
+    });
+}
+function recipeSheet(r) {
+  const isNew = !r;
+  r = r || { title: "", theme: store.get("weeks", weekInfo().key)?.theme || "", ingredients: [], steps: "", link: "", duration: "" };
+  openSheet(isNew ? "Neues Rezept" : "Rezept bearbeiten", `
+    <label class="field"><span>Name</span><input class="input" name="title" value="${esc(r.title)}" required placeholder="z.B. Spaghetti Carbonara"></label>
+    <div class="row2">
+      <label class="field"><span>Thema</span><select class="input" name="theme">
+        <option value="">Ohne Thema</option>
+        ${themes().map(t => `<option ${t.name === r.theme ? "selected" : ""}>${esc(t.name)}</option>`).join("")}
+      </select></label>
+      <label class="field"><span>Dauer</span><input class="input" name="duration" value="${esc(r.duration)}" placeholder="30 Min"></label>
+    </div>
+    <label class="field"><span>Zutaten (eine pro Zeile)</span><textarea class="input" name="ingredients" placeholder="200 g Spaghetti&#10;2 Eier">${esc(flatIngredients(r).join("\n"))}</textarea></label>
+    <label class="field"><span>Zubereitung (ein Schritt pro Zeile, z. B. „Sauce: …“)</span><textarea class="input" name="steps" style="min-height:160px">${esc(recipeSteps(r).map(([k, t], i) => `${i + 1}. ${k ? k + ": " : ""}${t}`).join("\n"))}</textarea></label>
+    <label class="field"><span>Link (optional)</span><input class="input" name="link" type="url" value="${esc(r.link)}" placeholder="https://…"></label>
+    <button class="btn primary full">Speichern</button>
+    ${isNew ? "" : `<button type="button" class="btn full danger" style="margin-top:8px" data-act="deleteRecipe" data-id="${r.id}">Löschen</button>`}
+  `, {
+    onSubmit(d) {
+      const obj = { title: d.title.trim(), theme: d.theme, duration: d.duration.trim(), steps: d.steps.trim(), link: d.link.trim(),
+        ingredients: d.ingredients.split("\n").map(s => s.trim()).filter(Boolean), groups: null, stepList: null };
+      if (isNew) { const id = store.add("recipes", obj); location.hash = `#/essen/rezept/${id}`; }
+      else store.update("recipes", r.id, obj);
+      toast("Rezept gespeichert ✓");
+    }
+  });
+}
+
+// ============================================================
+//  ABENDESSEN-WOCHENPLAN, Einkaufsliste & Flyer
+// ============================================================
+const DAY_NAMES = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"];
+let planWeek = null; // "this" | "next"
+function mondayOfKey(key) {
+  const [y, w] = key.split("-W").map(Number);
+  const jan4 = new Date(y, 0, 4);
+  const mon = new Date(jan4); mon.setDate(jan4.getDate() - ((jan4.getDay() || 7) - 1) + (w - 1) * 7);
+  return mon;
+}
+const dayDate = (key, i) => { const d = mondayOfKey(key); d.setDate(d.getDate() + i); return d; };
+const shortDate = d => d.toLocaleDateString("de-DE", { day: "numeric", month: "short" });
+function planKey() {
+  const which = planWeek || (isSunday() || store.get("weeks", nextWeekInfo().key) && !store.get("weeks", weekInfo().key) ? "next" : "this");
+  return which === "next" ? nextWeekInfo() : weekInfo();
+}
+const mealPlan = key => store.get("meals", key)?.days || {};
+const plannedDays = key => Object.entries(mealPlan(key)).filter(([, m]) => m && m.dish).sort((a, b) => a[0] - b[0]);
+const recipeFor = m => m && (store.get("recipes", m.recipeId) || store.list("recipes").find(r => r.title.toLowerCase() === (m.dish || "").toLowerCase()));
+
+// Startseite: eingetragene Abendessen (diese Woche, sonst schon die nächste)
+const todayIdx = () => (new Date().getDay() + 6) % 7;
+function essenTile() {
+  const thisKey = weekInfo().key, nk = nextWeekInfo().key;
+  const cur = plannedDays(thisKey).filter(([i]) => +i >= todayIdx());
+  const [key, days] = cur.length ? [thisKey, cur] : [nk, plannedDays(nk)];
+  if (!days.length) return `<a class="tile t-essen" href="#/essen"><span class="emoji">🍽️</span><div><div class="name">Essen</div><div class="sub">Glücksrad, Liste, Rezepte</div></div></a>`;
+  const isThis = key === thisKey, wk = store.get("weeks", key);
+  return `<a class="tile t-essen essen-wide" href="#/essen/woche">
+    <div class="ew-head"><span class="emoji">🍽️</span><div><div class="name">Essen</div>
+      <div class="sub">${isThis ? "Diese Woche" : "Nächste Woche"}${wk ? ` · ${esc(wk.emoji)} ${esc(wk.theme)}` : ""}</div></div></div>
+    <div class="meal-days">${days.map(([i, m]) => { const t = isThis && +i === todayIdx();
+      return `<div class="${t ? "today" : ""}"><em>${t ? "Heute" : DAY_NAMES[i]}</em><b>${esc(m.dish)}</b></div>`; }).join("")}</div>
+  </a>`;
+}
+
+function viewPlan() {
+  const wk = planKey();
+  const isNext = wk.key === nextWeekInfo().key;
+  const theme = store.get("weeks", wk.key);
+  const plan = mealPlan(wk.key);
+  const count = plannedDays(wk.key).length;
+  const autoItems = store.list("shopping").filter(i => i.auto === wk.key && !i.done).length;
+  return `
+    <div class="seg" style="margin-bottom:14px">
+      <button data-act="planWeek" data-val="this" class="${!isNext ? "on" : ""}">Diese Woche · KW ${weekInfo().week}</button>
+      <button data-act="planWeek" data-val="next" class="${isNext ? "on" : ""}">Nächste Woche · KW ${nextWeekInfo().week}</button>
+    </div>
+    <div class="hero" style="background:var(--essen)">
+      <div class="label">Abendessen · ${shortDate(dayDate(wk.key, 0))} – ${shortDate(dayDate(wk.key, 6))}</div>
+      <div class="big">${theme ? `${esc(theme.emoji)} ${esc(theme.theme)}` : "Noch kein Thema"}</div>
+      <div class="small">${count ? `${count} Abend${count > 1 ? "e" : ""} geplant · ${autoItems} ${autoItems === 1 ? "Sache" : "Sachen"} auf der Einkaufsliste` : "Tippe auf einen Tag, um ein Gericht einzutragen. Tage ohne Eintrag = kein Kochen."}</div>
+    </div>
+    ${!theme ? `<p class="note warn">Für diese Woche wurde noch nicht gedreht. <a href="#/essen/rad" style="text-decoration:underline">Zum Glücksrad</a></p>` : ""}
+    <div class="list">
+      ${DAY_NAMES.map((name, i) => {
+        const m = plan[i];
+        const r = recipeFor(m);
+        const today = dayDate(wk.key, i).toDateString() === new Date().toDateString();
+        return `<div class="item day-row ${m?.dish ? "" : "free"}" data-act="editMeal" data-val="${i}">
+          <div class="day-badge ${today ? "today" : ""}"><b>${name.slice(0, 2)}</b><span>${dayDate(wk.key, i).getDate()}.</span></div>
+          <div class="main"><div class="t">${m?.dish ? esc(m.dish) : "Kein Kochen"}</div>
+            <div class="s">${m?.dish ? (r ? "📖 Rezept vorhanden" : "Ohne Rezept") : "Tippen zum Eintragen"}</div></div>
+          ${r ? `<a class="del" href="#/essen/rezept/${r.id}" onclick="event.stopPropagation()">📖</a>` : `<span class="del">＋</span>`}
+        </div>`;
+      }).join("")}
+    </div>
+    <div class="row2" style="margin-top:14px">
+      <a class="btn" href="#/essen/einkauf">🛒 Einkaufsliste</a>
+      <a class="btn primary" style="background:var(--essen)" href="#/essen/flyer/${wk.key}">🖨️ Flyer (A4)</a>
+    </div>
+    <p class="note">Sobald ihr ein Gericht eintragt oder ändert, wird die Einkaufsliste automatisch aktualisiert. Abgehakte Sachen bleiben erhalten.</p>`;
+}
+
+function mealSheet(dayIdx) {
+  mealSheet.day = dayIdx;
+  const wk = planKey();
+  const theme = store.get("weeks", wk.key);
+  const t = theme && themeByName(theme.theme);
+  const cur = mealPlan(wk.key)[dayIdx] || {};
+  const dishes = t?.dishes || [];
+  const ownRecipes = store.list("recipes", "title", false).filter(r => !dishes.includes(r.title));
+  const chip = (name, hasRecipe) => `<button type="button" class="tchip ${cur.dish === name ? "sel" : ""}" data-act="pickDish" data-val="${esc(name)}">${hasRecipe ? "📖 " : ""}${esc(name)}</button>`;
+  openSheet(`${DAY_NAMES[dayIdx]}, ${shortDate(dayDate(wk.key, dayIdx))}`, `
+    ${dishes.length ? `<div class="field"><span>${esc(theme.emoji)} Gerichte der Themenwoche</span>
+      <div class="theme-chips">${dishes.map(d => chip(d, !!DISH_RECIPES[d] || store.list("recipes").some(r => r.title === d))).join("")}</div></div>` : ""}
+    ${ownRecipes.length ? `<div class="field"><span>Eure Rezepte</span><div class="theme-chips">${ownRecipes.map(r => chip(r.title, true)).join("")}</div></div>` : ""}
+    <label class="field"><span>Oder selbst eintragen</span><input class="input" name="dish" id="meal-input" value="${esc(cur.dish || "")}" placeholder="z. B. Reste-Essen"></label>
+    <button class="btn primary full" style="background:var(--essen)">Speichern</button>
+    <button type="button" class="btn full" style="margin-top:8px" data-act="clearMeal" data-val="${dayIdx}">🚫 An diesem Tag kein Kochen</button>
+  `, {
+    onSubmit(d) { setMeal(wk.key, dayIdx, d.dish.trim()); }
+  });
+}
+
+function ensureRecipe(dish, themeName) {
+  let r = store.list("recipes").find(x => x.title.toLowerCase() === dish.toLowerCase());
+  if (r) return r.id;
+  const b = DISH_RECIPES[dish];
+  if (!b) return null;
+  const { steps, ...rest } = b;
+  return store.add("recipes", { ...rest, title: dish, theme: themeName || "", stepList: steps, pantry: (b.vorrat || []).join(", "), link: "" });
+}
+function setMeal(key, dayIdx, dish, quiet) {
+  const plan = { ...mealPlan(key) };
+  if (!dish) delete plan[dayIdx];
+  else {
+    const themeName = store.get("weeks", key)?.theme;
+    plan[dayIdx] = { dish, recipeId: ensureRecipe(dish, themeName) };
+  }
+  store.add("meals", { key, days: plan }, key);
+  syncShopping(key, quiet);
+}
+// Mengen schön schreiben: 1400 g → 1,4 kg
+function fmtShop([qty, unit, name]) {
+  if (!qty) return name;
+  let q = qty, u = unit;
+  if (u === "g" && q >= 1000) { q = q / 1000; u = "kg"; }
+  if (u === "ml" && q >= 1000) { q = q / 1000; u = "l"; }
+  const n = String(Math.round(q * 100) / 100).replace(".", ",");
+  return `${n}${u ? " " + u : ""} ${name}`;
+}
+// Zutaten aller geplanten Gerichte einer Woche zusammenrechnen
+function weekShopping(key) {
+  const sum = {}, vorrat = new Set(), loose = [];
+  plannedDays(key).forEach(([, m]) => {
+    const r = recipeFor(m);
+    if (!r) return;
+    (r.vorrat || (r.pantry ? r.pantry.split(",").map(x => x.trim()) : [])).forEach(v => v && vorrat.add(v));
+    if (r.shop?.length) r.shop.forEach(([qty, unit, name, cat, shared]) => {
+      const id = `${name}|${unit}`;
+      const e = sum[id] || (sum[id] = { qty: 0, unit, name, cat, from: [] });
+      e.qty = shared ? Math.max(e.qty, qty) : e.qty + qty;
+      if (!e.from.includes(m.dish)) e.from.push(m.dish);
+    });
+    else flatIngredients(r).forEach(text => loose.push({ text, cat: "sonst", from: [m.dish] }));
+  });
+  const items = Object.values(sum).map(e => ({ text: fmtShop([e.qty, e.unit, e.name]), key: `${e.name}|${e.unit}`, cat: e.cat, from: e.from }));
+  loose.forEach(l => items.push({ ...l, key: l.text }));
+  return { items, vorrat: [...vorrat] };
+}
+// Einkaufsliste aus dem Wochenplan neu aufbauen (nur die automatisch erzeugten, noch offenen Einträge)
+function syncShopping(key, quiet) {
+  const old = store.list("shopping").filter(i => i.auto === key);
+  const doneKeys = new Set(old.filter(i => i.done).map(i => i.key));
+  old.filter(i => !i.done).forEach(i => store.remove("shopping", i.id));
+  const { items } = weekShopping(key);
+  let added = 0;
+  items.forEach((it, i) => {
+    if (doneKeys.has(it.key)) return;
+    store.add("shopping", { text: it.text, key: it.key, cat: it.cat, from: it.from.join(", "), auto: key, done: false, createdAt: Date.now() + i });
+    added++;
+  });
+  if (!quiet) toast(added ? `Einkaufsliste aktualisiert (${added}) 🛒` : "Gespeichert ✓");
+}
+
+// ---------- Flyer (DIN A4), Aufbau wie euer PDF „Skandinavische Woche“ ----------
+function viewFlyer(key) {
+  const theme = store.get("weeks", key);
+  const t = theme && themeByName(theme.theme);
+  const days = plannedDays(key);
+  const dishes = days.map(([d, m]) => ({ day: Number(d), m, r: recipeFor(m) }));
+  const { vorrat } = weekShopping(key);
+  const shop = store.list("shopping", "createdAt", false).filter(i => i.auto === key || !i.done);
+  const byCat = {};
+  shop.forEach(i => (byCat[i.cat || "sonst"] = byCat[i.cat || "sonst"] || []).push(i));
+  const countries = [...new Set(dishes.map(x => x.r?.country).filter(Boolean))];
+  const flags = [...new Set(dishes.map(x => x.r?.flag).filter(Boolean))];
+  const title = t?.title || (theme ? `Themenwoche ${theme.theme}` : "Unser Essensplan");
+  const greeting = t?.greeting || "Guten Appetit!";
+  const sub = `${dishes.length} Gericht${dishes.length === 1 ? "" : "e"}${countries.length ? ` aus ${countries.length > 1 ? countries.slice(0, -1).join(", ") + " & " + countries.at(-1) : countries[0]}` : ""} · für 2 Personen`;
+  const pad2 = n => String(n).padStart(2, "0");
+  const withRecipe = dishes.filter(x => x.r && recipeSteps(x.r).length);
+  const pages = [];
+  for (let i = 0; i < withRecipe.length; i += 2) pages.push(withRecipe.slice(i, i + 2));
+  const card = (x, i) => `
+    <div class="fc" style="--c:${esc(x.r?.color || "#ff7a52")}">
+      <div class="fc-top"><span class="fc-country">${x.r?.flag ? `<span class="fc-flag">${esc(x.r.flag)}</span>` : ""}${esc(x.r?.country || DAY_NAMES[x.day])}</span><span class="fc-num">${pad2(i + 1)}</span></div>
+      <div class="fc-day">${DAY_NAMES[x.day]} · ${shortDate(dayDate(key, x.day))}</div>
+      <div class="fc-name">${esc(x.m.dish)}</div>
+      ${x.r?.subtitle ? `<div class="fc-sub">${esc(x.r.subtitle)}</div>` : ""}
+      ${x.r?.kcal ? `<div class="fc-nut"><div><b>${x.r.kcal}</b>kcal</div><div><b>${x.r.protein} g</b>Eiweiß</div><div><b>${x.r.fat} g</b>Fett</div><div><b>${x.r.carbs} g</b>KH</div></div>` : ""}
+    </div>`;
+  const catCol = c => byCat[c]?.length ? `<div><div class="fs-cat fs-${c}">${CATEGORIES[c]}</div>${byCat[c].map(i => `<div class="fs-item"><span class="box ${i.done ? "on" : ""}"></span>${esc(i.text)}</div>`).join("")}</div>` : "";
+  return `
+    <div class="no-print">
+      ${header("Flyer", "#/essen/woche")}
+      <div class="row2" style="margin-bottom:12px">
+        <button class="btn primary" style="background:var(--essen)" data-act="printFlyer">🖨️ Drucken / PDF</button>
+        <a class="btn" href="#/essen/woche">Plan bearbeiten</a>
+      </div>
+      <p class="note">Auf dem iPhone: Drucken → in der Vorschau oben rechts teilen, um es als PDF zu sichern oder an einen Drucker zu schicken.</p>
+    </div>
+    <div class="flyer-wrap">
+      <div class="page">
+        <div class="fl-band">
+          <div class="fl-flags">${flags.map(f => `<span>${esc(f)}</span>`).join("") || `<span>${theme ? esc(theme.emoji) : "🍽️"}</span>`}<em>Themenwoche · KW ${esc(key.split("-W")[1])} · ${shortDate(dayDate(key, 0))} – ${shortDate(dayDate(key, 6))}</em></div>
+          <div class="fl-h1">${esc(title)}</div>
+          <div class="fl-sub">${esc(sub)}</div>
+        </div>
+        <div class="fl-body">
+          ${dishes.length ? `<div class="fc-grid">${dishes.map(card).join("")}</div>` : `<p>Noch keine Gerichte geplant.</p>`}
+          <div class="fs">
+            <div class="fs-head"><b>🛒 Einkaufsliste</b><span>für 2 Personen · alle ${dishes.length} Gerichte</span></div>
+            <div class="fs-cols">
+              ${catCol("obst")}${catCol("kuehl")}
+              <div>${catCol("trocken")}${catCol("sonst")}${vorrat.length ? `<div class="fs-cat fs-vorrat">Vorrat prüfen</div><div class="fs-vor">${esc(vorrat.join(", "))}</div>` : ""}</div>
+            </div>
+          </div>
+          <div class="fl-foot"><span>Nährwerte: grobe Schätzung pro Portion · KH = Kohlenhydrate</span><b>${esc(greeting)}</b></div>
+        </div>
+      </div>
+      ${pages.map((pg, pi) => `
+      <div class="page">
+        <div class="fl-band small">
+          <div class="fl-kick">${esc(title)} · Rezepte ${pi + 1}/${pages.length}</div>
+          <div class="fl-h2">So wird’s gemacht</div>
+          <div class="fl-bandflags">${[...new Set(pg.map(x => x.r.flag).filter(Boolean))].join(" ")}</div>
+        </div>
+        <div class="fl-body">
+          ${pg.map(x => {
+            const n = dishes.indexOf(x) + 1;
+            return `<div class="rc" style="--c:${esc(x.r.color || "#ff7a52")}">
+              <div class="rc-head"><b>${x.r.flag ? esc(x.r.flag) + " " : ""}${pad2(n)} · ${esc(x.m.dish)}</b><span>${esc(x.r.duration || "")}</span></div>
+              ${x.r.tools?.length ? `<div class="rc-tools">${x.r.tools.map(tl => `<span>${esc(tl)}</span>`).join("")}</div>` : ""}
+              <div class="rc-cols">
+                <div class="rc-ing">${recipeGroups(x.r).map(g => `<div class="rc-gt">${esc(g.title)}</div>${g.items.map(i => `<div>${esc(i)}</div>`).join("")}`).join("")}</div>
+                <ol class="rc-steps">${recipeSteps(x.r).map(([k, tx]) => `<li>${k ? `<b>${esc(k)}:</b> ` : ""}${bold(tx)}</li>`).join("")}</ol>
+              </div>
+            </div>`;
+          }).join("")}
+          <div class="fl-foot"><span>Alle Mengen für 2 Personen · TM6-Zeiten bei Bedarf anpassen</span><b>${esc(greeting)}</b></div>
+        </div>
+      </div>`).join("")}
+    </div>`;
+}
+
+// ============================================================
+//  SPORT
+// ============================================================
+let sportPerson = null;
+function viewSport(tab = "uebersicht") {
+  seedSportPlans();
+  const body = tab === "workout" ? viewWorkout() : tab === "fortschritt" ? viewProgress() : viewPlans();
+  return `
+    ${header("Sport")}
+    ${tabs("#/sport", [["uebersicht", "📋 Übersicht"], ["fortschritt", "📈 Fortschritt"], ["workout", "🏋️ Workout"]], tab)}
+    ${body}`;
+}
+
+// ---------- Trainingspläne (Übersicht) ----------
+// Cedis Fitnessraum-Einheiten aus der Trainings-App (gleiche Übungen, Sätze, Startgewichte)
+const GYM_EX = {
+  legpress: ["Beinpresse", 40, 5], legext: ["Beinstrecker", 25, 5], legcurl: ["Beinbeuger", 20, 5],
+  chestpress: ["Brustpresse (Multi Press)", 30, 5], inclinepress: ["Schrägdrücken (Multi Press)", 25, 5],
+  shoulderpress_m: ["Schulterpresse (Multi Press)", 20, 5], latpull: ["Latzug", 40, 5], seatedrow: ["Rudern sitzend", 35, 5],
+  dbshoulder: ["Schulterdrücken", 10, 2, "je Hand"], dbbench: ["Kurzhantel-Bankdrücken", 16, 2, "je Hand"],
+  dbrow: ["Einarmiges Rudern", 18, 2, "je Seite"], dbrdl: ["Rumänisches Kreuzheben", 16, 2, "je Hand"],
+  dblunge: ["Ausfallschritt rückwärts", 8, 2, "je Hand"], gobletsquat: ["Goblet Squat", 16, 4], kbswing: ["Kettlebell Swing", 16, 4],
+  tricepsrope: ["Trizepsdrücken (Seil)", 15, 2.5], facepull: ["Face Pulls (Seil)", 12.5, 2.5], pallof: ["Pallof-Press", 5, 2.5, "je Seite"],
+  woodchop: ["Holzhacker (Kabel)", 10, 2.5, "je Seite"], cablecrunch: ["Kabel-Crunch (kniend)", 25, 5], szcurl: ["SZ-Curls", 20, 2.5, "inkl. Stange"],
+  hangknee: ["Hängendes Knieheben", null, 0, "Körpergewicht"], plank: ["Unterarmstütz", null, 0, "Sekunden"]
+};
+const GYM_PLANS = [
+  { id: "gymA", name: "Einheit A · Drücken & Beine", cardio: "Rudern 5 Min · StairMaster-Intervalle 6 Min",
+    ex: [["legpress", 3, "10–12"], ["chestpress", 3, "10–12"], ["latpull", 3, "10–12"], ["dbshoulder", 3, "10–12"], ["legcurl", 2, "12–15"], ["tricepsrope", 2, "12–15"], ["pallof", 2, "10–12"], ["plank", 2, "30–45 s"]] },
+  { id: "gymB", name: "Einheit B · Ziehen & Core", cardio: "Crosstrainer 5 Min · Rudern-Intervalle 5 Min",
+    ex: [["gobletsquat", 3, "10–12"], ["seatedrow", 3, "10–12"], ["dbbench", 3, "8–12"], ["dbrdl", 3, "10–12"], ["shoulderpress_m", 2, "10–12"], ["facepull", 2, "12–15"], ["szcurl", 2, "10–12"], ["hangknee", 2, "8–12"], ["cablecrunch", 2, "12–15"]] },
+  { id: "gymC", name: "Einheit C · Kraft-Ausdauer-Zirkel", cardio: "Ergometer 6 Min · Steigungsgehen 10 Min",
+    ex: [["legext", 2, "12–15"], ["kbswing", "3 R.", "12–15"], ["dblunge", "3 R.", "8–10"], ["dbrow", "3 R.", "10–12"], ["woodchop", "3 R.", "10–12"], ["plank", "3 R.", "30–45 s"], ["latpull", 3, "12–15"], ["inclinepress", 2, "12–15"]] }
+];
+const gymPerson = () => settings().gymPerson || "a";
+const fmtKg = v => String(Math.round(v * 100) / 100).replace(".", ",");
+
+// Stand aus der Trainings-App lesen (liegt auf dem Handy, auf dem trainiert wird) und für das andere Handy mitsyncen
+function gymStatus() {
+  let log = [];
+  try { log = JSON.parse(localStorage.getItem("tapp_gymlog") || "[]"); } catch { }
+  if (!log.length) return store.get("settings", "gym")?.ex || {};
+  const ex = {};
+  log.forEach(e => (e.sets || []).forEach(s => {
+    if (!ex[s.ex] || ex[s.ex].t !== e.t) ex[s.ex] = { t: e.t, sets: [] };
+    ex[s.ex].sets.push({ kg: s.kg || 0, reps: s.reps || 0, hi: s.hi, lo: s.lo });
+  }));
+  for (const k in ex) {
+    const ss = ex[k].sets, kg = Math.max(...ss.map(s => s.kg)), inc = GYM_EX[k]?.[2] || 0;
+    const allTop = ss.every(s => s.hi && s.reps >= s.hi);
+    ex[k] = { t: ex[k].t, kg, reps: ss.map(s => s.reps), next: allTop && inc ? kg + inc : kg };
+  }
+  const old = store.get("settings", "gym");
+  if (JSON.stringify(old?.ex) !== JSON.stringify(ex)) setTimeout(() => store.add("settings", { ex }, "gym"), 0);
+  return ex;
+}
+
+// Annas Pläne aus ihren Bildern (einmalig anlegen)
+function seedSportPlans() {
+  if (!settings().nameA || settings().sportPlansSeeded) return;
+  const n = names(), anna = /anna/i.test(n.a) ? "a" : "b";
+  const ex = (name, weight = null) => ({ id: newId(), name, sets: 3, reps: "", weight });
+  [["Push", [ex("Brustpresse"), ex("Trizeps"), ex("Seitheben"), ex("Beinpresse")]],
+   ["Pull", [ex("Latziehen", 17.5), ex("Bizepscurls", 8.75), ex("Rudern", 30), ex("RDL"), ex("Beinpresse")]],
+   ["Beine", [ex("Beinpresse"), ex("Hip Thrust"), ex("Abduktion"), ex("Beinstrecker"), ex("Beinbeuger")]]]
+    .forEach(([name, exercises], i) => store.add("sportplans", { person: anna, name, order: i, cardio: "Kardio", exercises }));
+  store.update("settings", "main", { sportPlansSeeded: true, gymPerson: anna === "a" ? "b" : "a" });
+}
+
+function planTable(rows) {
+  return `<div class="plan-rows">
+    <div class="plan-row head"><span>Übung</span><span>Sätze × Wdh.</span><span>Gewicht</span></div>
+    ${rows.join("")}</div>`;
+}
+function viewPlans() {
+  const p = sportPerson || me();
+  const n = names();
+  const plans = store.list("sportplans", "order", false).filter(x => x.person === p);
+  let gymHtml = "";
+  if (p === gymPerson()) {
+    const st = gymStatus();
+    gymHtml = GYM_PLANS.map(plan => `
+      <div class="card plan-card">
+        <div class="plan-h"><b>${esc(plan.name)}</b><span class="tag">Trainings-App</span></div>
+        ${planTable(plan.ex.map(([k, sets, reps]) => {
+          const [name, start, , note] = GYM_EX[k], s = st[k];
+          let w;
+          if (start === null) w = `<span class="mut">${note}</span>`;
+          else if (s) w = `<b>${fmtKg(s.kg)} kg</b>${s.next > s.kg ? `<small class="delta up">▲ nächstes Mal ${fmtKg(s.next)}</small>` : ""}${note ? `<small class="mut">${note}</small>` : ""}`;
+          else w = `<span class="mut">Start ${fmtKg(start)} kg</span>${note ? `<small class="mut">${note}</small>` : ""}`;
+          const last = s && start !== null ? `<small class="mut">zuletzt ${s.reps.join("/")} · ${new Date(s.t).toLocaleDateString("de-DE", { day: "numeric", month: "short" })}</small>` : "";
+          return `<div class="plan-row"><span>${esc(name)}</span><span>${typeof sets === "number" ? sets + " ×" : sets} ${reps}${last}</span><span>${w}</span></div>`;
+        }))}
+        <div class="plan-cardio">🏃 ${esc(plan.cardio)}</div>
+      </div>`).join("") + `<p class="note">Gewichte kommen automatisch aus der Trainings-App, sobald dort eine Einheit gespeichert ist. „Start“ heißt: noch nicht trainiert.</p>`;
+  }
+  const own = plans.map(plan => `
+    <div class="card plan-card">
+      <div class="plan-h"><b>${esc(plan.name)}</b><button type="button" class="link" data-act="editPlan" data-id="${plan.id}">Bearbeiten</button></div>
+      ${planTable((plan.exercises || []).map(e => `
+        <div class="plan-row tap" data-act="editPlanEx" data-id="${plan.id}" data-val="${e.id}">
+          <span>${esc(e.name)}</span>
+          <span>${e.sets || "–"} × ${e.reps ? esc(e.reps) : "Wdh."}</span>
+          <span>${e.weight != null ? `<b>${fmtKg(e.weight)} kg</b>` : `<span class="mut">eintragen</span>`}</span>
+        </div>`))}
+      ${plan.cardio ? `<div class="plan-cardio">🏃 ${esc(plan.cardio)}</div>` : ""}
+      <button type="button" class="btn full small-btn" data-act="addPlanEx" data-id="${plan.id}">＋ Übung</button>
+    </div>`).join("");
+  return `
+    <div class="person-switch">
+      <button class="${p === "a" ? "on" : ""}" data-act="sportPerson" data-val="a">${esc(n.a)}</button>
+      <button class="${p === "b" ? "on" : ""}" data-act="sportPerson" data-val="b">${esc(n.b)}</button>
+    </div>
+    ${gymHtml}
+    ${own}
+    ${!gymHtml && !own ? empty("📋", `Noch kein Trainingsplan für ${esc(nameOf(p))}.`) : ""}
+    ${plans.length ? `<p class="note">Tippe auf eine Übung, um Gewicht, Sätze oder Wiederholungen zu ändern. Neue Gewichte landen auch im Fortschritt.</p>` : ""}
+    <button type="button" class="btn full" data-act="addPlan">＋ Neuer Trainingsplan</button>`;
+}
+function planSheet(plan) {
+  const p = plan?.person || sportPerson || me();
+  openSheet(plan ? "Plan bearbeiten" : "Neuer Trainingsplan", `
+    <label class="field"><span>Name</span><input class="input" name="name" value="${esc(plan?.name || "")}" required placeholder="z.B. Push"></label>
+    <label class="field"><span>Kardio / Notiz (optional)</span><input class="input" name="cardio" value="${esc(plan?.cardio || "")}" placeholder="z.B. 15 Min Laufband"></label>
+    <button class="btn primary full" style="background:var(--sport)">Speichern</button>
+    ${plan ? `<button type="button" class="btn full" style="margin-top:8px;color:var(--bad)" data-act="deletePlan" data-id="${plan.id}">Plan löschen</button>` : ""}
+  `, {
+    onSubmit(d) {
+      if (plan) store.update("sportplans", plan.id, { name: d.name.trim(), cardio: d.cardio.trim() });
+      else store.add("sportplans", { person: p, name: d.name.trim(), cardio: d.cardio.trim(), order: Date.now(), exercises: [] });
+    }
+  });
+}
+function planExSheet(planId, exId) {
+  const plan = store.get("sportplans", planId);
+  const e = (plan.exercises || []).find(x => x.id === exId);
+  openSheet(e ? esc(e.name) : "Neue Übung", `
+    <label class="field"><span>Übung</span><input class="input" name="name" value="${esc(e?.name || "")}" required placeholder="z.B. Seitheben"></label>
+    <div class="row2" style="grid-template-columns:1fr 1fr 1fr">
+      <label class="field"><span>Gewicht (kg)</span><input class="input" name="weight" inputmode="decimal" value="${e?.weight != null ? fmtKg(e.weight) : ""}" placeholder="–"></label>
+      <label class="field"><span>Sätze</span><input class="input" name="sets" inputmode="numeric" value="${e?.sets || 3}"></label>
+      <label class="field"><span>Wdh.</span><input class="input" name="reps" value="${esc(e?.reps || "")}" placeholder="z.B. 12"></label>
+    </div>
+    <button class="btn primary full" style="background:var(--sport)">Speichern</button>
+    ${e ? `<button type="button" class="btn full" style="margin-top:8px;color:var(--bad)" data-act="deletePlanEx" data-id="${planId}" data-val="${exId}">Übung entfernen</button>` : ""}
+  `, {
+    onSubmit(d) {
+      const weight = d.weight.trim() ? parseNum(d.weight) : null;
+      const item = { id: e?.id || newId(), name: d.name.trim(), sets: parseInt(d.sets) || 0, reps: d.reps.trim(), weight };
+      const list = plan.exercises || [];
+      store.update("sportplans", planId, { exercises: e ? list.map(x => x.id === e.id ? item : x) : [...list, item] });
+      // neues Gewicht auch im Fortschritt festhalten
+      if (weight != null && weight !== e?.weight)
+        store.add("workouts", { person: plan.person, machine: item.name, weight, sets: item.sets, reps: parseInt(item.reps) || 0, date: today(), note: plan.name });
+      toast("Gespeichert 💪");
+    }
+  });
+}
+// Cedis Trainings-App liegt unter training/ (eigene App, speichert auf diesem Handy)
+function viewWorkout() {
+  let hist = [];
+  try { hist = JSON.parse(localStorage.getItem("tapp_hist") || "[]"); } catch { }
+  const d = new Date(); const monday = new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7)).getTime();
+  const week = hist.filter(r => r.t >= monday).length;
+  const last = hist.length ? hist[hist.length - 1] : null;
+  return `
+    <a class="workout-card" href="training/index.html">
+      <div class="wk-label">Cedis Trainings-App</div>
+      <div class="wk-title">Bereit für dein Workout?</div>
+      <div class="wk-sub">Zu Hause (10 Min) oder Fitnessraum (3 Einheiten) · Timer, Animationen, Gewichte</div>
+      <div class="wk-stats">
+        <div><b>${week}/5</b><span>diese Woche</span></div>
+        <div><b>${hist.length}</b><span>gesamt</span></div>
+        <div><b>${last ? new Date(last.t).toLocaleDateString("de-DE", { day: "numeric", month: "short" }) : "–"}</b><span>zuletzt</span></div>
+      </div>
+      <div class="wk-btn">▶ Training öffnen</div>
+    </a>
+    <p class="note">Die Trainings-App speichert ihre Daten auf dem Handy, auf dem trainiert wird. Oben links in der App kommst du mit „‹ Zuhause“ zurück.</p>
+    <p class="note">Deine bisherigen Trainings übernimmst du so: In der alten Trainings-App unten bei „Daten sichern“ auf <b>Backup kopieren</b> tippen, dann hier in der App <b>Backup einfügen</b> → Wiederherstellen.</p>`;
+}
+
+function viewProgress() {
+  const p = sportPerson || me();
+  const n = names();
+  const entries = store.list("workouts", "date").filter(w => w.person === p)
+    .sort((x, y) => (y.date || "").localeCompare(x.date || "") || y.createdAt - x.createdAt);
+  const byMachine = {};
+  entries.forEach(e => (byMachine[e.machine] = byMachine[e.machine] || []).push(e));
+  const machines = Object.keys(byMachine).sort((a, b) => (byMachine[b][0].date || "").localeCompare(byMachine[a][0].date || ""));
+  const weekAgo = new Date(Date.now() - 7 * 86400000);
+  const thisWeek = new Set(entries.filter(e => parseDate(e.date) >= weekAgo).map(e => e.date)).size;
+  const last = entries[0];
+  return `
+    <div class="person-switch">
+      <button class="${p === "a" ? "on" : ""}" data-act="sportPerson" data-val="a">${esc(n.a)}</button>
+      <button class="${p === "b" ? "on" : ""}" data-act="sportPerson" data-val="b">${esc(n.b)}</button>
+    </div>
+    <div class="stats3">
+      <div><b>${machines.length}</b><span>Geräte</span></div>
+      <div><b>${thisWeek}</b><span>Trainingstage (7 T.)</span></div>
+      <div><b>${last ? fmtDate(last.date) : "–"}</b><span>Zuletzt</span></div>
+    </div>
+    ${machines.length ? `<div class="list">${machines.map(m => {
+      const [cur, prev] = byMachine[m];
+      const diff = prev ? cur.weight - prev.weight : 0;
+      return `<div class="item" data-act="machineHistory" data-val="${esc(m)}">
+        <div class="ic">🏋️</div>
+        <div class="main"><div class="t">${esc(m)}</div><div class="s">${cur.sets}×${cur.reps} · ${fmtDate(cur.date)}</div></div>
+        <div class="r">${String(cur.weight).replace(".", ",")} kg${diff ? `<small class="delta ${diff > 0 ? "up" : "down"}">${diff > 0 ? "▲" : "▼"} ${String(Math.abs(diff)).replace(".", ",")} kg</small>` : ""}</div>
+      </div>`;
+    }).join("")}</div>` : empty("📈", `Noch keine Einträge für ${esc(nameOf(p))}. Tippe auf ＋.`)}
+    ${fab("addWorkout", "sport")}`;
+}
+function workoutSheet(prefill = {}) {
+  const n = names();
+  const p = prefill.person || sportPerson || me();
+  const known = [...new Set([...store.list("workouts").map(w => w.machine), ...MACHINES])];
+  openSheet("Neuer Eintrag", `
+    <div class="field"><span>Wer?</span>${seg("person", [["a", esc(n.a)], ["b", esc(n.b)]], p)}</div>
+    <label class="field"><span>Gerät / Übung</span><input class="input" name="machine" list="machine-list" value="${esc(prefill.machine || "")}" required placeholder="z.B. Beinpresse">
+      <datalist id="machine-list">${known.map(m => `<option value="${esc(m)}">`).join("")}</datalist></label>
+    <div class="row2" style="grid-template-columns:1fr 1fr 1fr">
+      <label class="field"><span>Gewicht (kg)</span><input class="input" name="weight" inputmode="decimal" value="${prefill.weight ? String(prefill.weight).replace(".", ",") : ""}" required></label>
+      <label class="field"><span>Sätze</span><input class="input" name="sets" inputmode="numeric" value="${prefill.sets || 3}"></label>
+      <label class="field"><span>Wdh.</span><input class="input" name="reps" inputmode="numeric" value="${prefill.reps || 10}"></label>
+    </div>
+    <label class="field"><span>Datum</span><input class="input" type="date" name="date" value="${today()}"></label>
+    <label class="field"><span>Notiz (optional)</span><input class="input" name="note" placeholder="z.B. Sitz auf Stufe 4"></label>
+    <button class="btn primary full" style="background:var(--sport)">Speichern</button>
+  `, {
+    onSubmit(d) {
+      store.add("workouts", { person: d.person, machine: d.machine.trim(), weight: parseNum(d.weight), sets: parseInt(d.sets) || 0,
+        reps: parseInt(d.reps) || 0, date: d.date || today(), note: d.note.trim() });
+      sportPerson = d.person;
+      toast("Stark! 💪");
+    }
+  });
+}
+function machineHistory(machine) {
+  const p = sportPerson || me();
+  const entries = store.list("workouts", "date").filter(w => w.person === p && w.machine === machine)
+    .sort((x, y) => (y.date || "").localeCompare(x.date || "") || y.createdAt - x.createdAt);
+  const max = Math.max(...entries.map(e => e.weight), 1);
+  openSheet(`${esc(machine)} · ${esc(nameOf(p))}`, `
+    <div class="card" style="display:flex;align-items:flex-end;gap:4px;height:120px;padding:12px">
+      ${entries.slice(0, 14).reverse().map(e => `<div title="${e.weight} kg" style="flex:1;background:var(--sport);border-radius:6px 6px 2px 2px;height:${Math.max(8, (e.weight / max) * 100)}%"></div>`).join("")}
+    </div>
+    <div class="list" style="margin-bottom:14px">
+      ${entries.map(e => `<div class="item"><div class="main"><div class="t">${String(e.weight).replace(".", ",")} kg · ${e.sets}×${e.reps}</div><div class="s">${fmtDate(e.date, { weekday: "short", day: "numeric", month: "short" })}${e.note ? ` · ${esc(e.note)}` : ""}</div></div>
+        <button type="button" class="del" data-act="deleteWorkout" data-id="${e.id}">✕</button></div>`).join("")}
+    </div>
+    <button type="button" class="btn primary full" style="background:var(--sport)" data-act="addWorkoutFor" data-val="${esc(machine)}">＋ Neuer Eintrag</button>
+  `);
+}
+
+// ============================================================
+//  FREIZEIT
+// ============================================================
+let ideaFilter = "";
+function viewFreizeit(tab = "urlaub", id) {
+  if (tab === "reise" && id) return viewTrip(id);
+  let body = tab === "ideen" ? viewIdeas() : tab === "termine" ? viewEvents() : viewTrips();
+  return `
+    ${header("Freizeit")}
+    ${tabs("#/freizeit", [["urlaub", "✈️ Urlaub"], ["ideen", "💡 Ideen"], ["termine", "🗓️ Termine"]], tab)}
+    ${body}`;
+}
+
+// ---------- Urlaub ----------
+function viewTrips() {
+  const trips = store.list("trips", "from", false);
+  const upcoming = trips.filter(t => !t.to || daysUntil(t.to) >= 0), past = trips.filter(t => t.to && daysUntil(t.to) < 0);
+  const card = t => {
+    const pack = t.packing || [];
+    const done = pack.filter(p => p.done).length;
+    const d = t.from ? daysUntil(t.from) : null;
+    return `<a class="trip-card" href="#/freizeit/reise/${t.id}" style="display:block">
+      <div class="head">
+        <div><div class="dest">${esc(t.emoji || "✈️")} ${esc(t.title)}</div>
+        <div class="note" style="margin:2px 0 0;padding:0">${t.from ? `${fmtDate(t.from)} – ${fmtDate(t.to, { day: "numeric", month: "short", year: "numeric" })}` : "Datum offen"}</div></div>
+        ${d !== null && d >= 0 ? `<div class="countdown"><div class="days"><b>${d}</b><span>Tage</span></div></div>` : d !== null && daysUntil(t.to) >= 0 ? `<span class="chip">Gerade unterwegs 🌞</span>` : ""}
+      </div>
+      ${pack.length ? `<div class="progress"><div style="width:${(done / pack.length) * 100}%"></div></div><div class="note" style="margin:0;padding:0">Packliste ${done}/${pack.length}</div>` : ""}
+    </a>`;
+  };
+  return `
+    ${upcoming.length ? upcoming.map(card).join("") : empty("🏝️", "Noch kein Urlaub geplant. Wohin soll's gehen?")}
+    ${past.length ? `<div class="section-title">Vergangene Reisen</div>${past.map(card).join("")}` : ""}
+    ${fab("addTrip", "freizeit")}`;
+}
+function viewTrip(id) {
+  const t = store.get("trips", id);
+  if (!t) return `${header("Reise", "#/freizeit/urlaub")}${empty("🤷", "Reise nicht gefunden.")}`;
+  const pack = t.packing || [];
+  const d = t.from ? daysUntil(t.from) : null;
+  return `
+    ${header(`${esc(t.emoji || "✈️")} ${esc(t.title)}`, "#/freizeit/urlaub", `<button class="icon-btn" data-act="editTrip" data-id="${t.id}">✏️</button>`)}
+    <div class="hero" style="background:var(--freizeit)">
+      <div class="label">${t.from ? `${fmtDate(t.from, { weekday: "short", day: "numeric", month: "long" })} – ${fmtDate(t.to, { weekday: "short", day: "numeric", month: "long" })}` : "Datum noch offen"}</div>
+      <div class="big">${d === null ? "Bald 🌍" : d > 0 ? `Noch ${d} Tage` : daysUntil(t.to) >= 0 ? "Gute Reise! 🌞" : "War schön 💕"}</div>
+      ${t.budget ? `<div class="small">Budget: ${euro(t.budget)}</div>` : ""}
+    </div>
+    ${t.notes ? `<div class="card"><h2>Notizen</h2><div style="white-space:pre-wrap">${esc(t.notes)}</div></div>` : ""}
+    <div class="section-title">Packliste ${pack.length ? `(${pack.filter(p => p.done).length}/${pack.length})` : ""}</div>
+    <form class="addline" id="pack-form" data-id="${t.id}">
+      <input class="input" id="pack-input" name="text" placeholder="z.B. Sonnencreme">
+      <button class="btn primary" style="background:var(--freizeit)">＋</button>
+    </form>
+    ${pack.length ? `<div class="list">${pack.map(p => `
+      <div class="item ${p.done ? "done" : ""}">
+        <button class="check ${p.done ? "on" : ""}" data-act="togglePack" data-id="${t.id}" data-val="${p.id}">${p.done ? "✓" : ""}</button>
+        <div class="main" data-act="togglePack" data-id="${t.id}" data-val="${p.id}"><div class="t">${esc(p.text)}</div></div>
+        <button class="del" data-act="deletePack" data-id="${t.id}" data-val="${p.id}">✕</button>
+      </div>`).join("")}</div>` : ""}`;
+}
+function tripSheet(t) {
+  const isNew = !t;
+  t = t || { title: "", emoji: "✈️", from: "", to: "", budget: "", notes: "" };
+  openSheet(isNew ? "Neue Reise" : "Reise bearbeiten", `
+    <div class="addline">
+      <input class="input" name="emoji" value="${esc(t.emoji)}" style="flex:0 0 64px;text-align:center">
+      <input class="input" name="title" value="${esc(t.title)}" placeholder="Wohin?" required>
+    </div>
+    <div class="row2">
+      <label class="field"><span>Von</span><input class="input" type="date" name="from" value="${esc(t.from)}"></label>
+      <label class="field"><span>Bis</span><input class="input" type="date" name="to" value="${esc(t.to)}"></label>
+    </div>
+    <label class="field"><span>Budget (€, optional)</span><input class="input" name="budget" inputmode="decimal" value="${t.budget ? String(t.budget).replace(".", ",") : ""}"></label>
+    <label class="field"><span>Notizen (Unterkunft, Flüge, Ideen…)</span><textarea class="input" name="notes">${esc(t.notes)}</textarea></label>
+    <button class="btn primary full" style="background:var(--freizeit)">Speichern</button>
+    ${isNew ? "" : `<button type="button" class="btn full danger" style="margin-top:8px" data-act="deleteTrip" data-id="${t.id}">Löschen</button>`}
+  `, {
+    onSubmit(d) {
+      const obj = { title: d.title.trim(), emoji: d.emoji.trim() || "✈️", from: d.from, to: d.to || d.from, budget: parseNum(d.budget), notes: d.notes.trim() };
+      if (isNew) { obj.packing = []; const id = store.add("trips", obj); location.hash = `#/freizeit/reise/${id}`; }
+      else store.update("trips", t.id, obj);
+      toast("Gespeichert ✓");
+    }
+  });
+}
+
+// ---------- Ideen ----------
+function viewIdeas() {
+  const all = store.list("ideas");
+  const list = ideaFilter ? all.filter(i => i.cat === ideaFilter) : all;
+  const open = list.filter(i => !i.done), done = list.filter(i => i.done);
+  const row = i => `
+    <div class="item ${i.done ? "done" : ""}">
+      <button class="check ${i.done ? "on" : ""}" data-act="toggleIdea" data-id="${i.id}">${i.done ? "✓" : ""}</button>
+      <div class="main"><div class="t">${esc(i.cat)} ${esc(i.text)}</div><div class="s">von ${esc(nameOf(i.by))}</div></div>
+      <button class="del" data-act="deleteIdea" data-id="${i.id}">✕</button>
+    </div>`;
+  return `
+    <div class="seg" style="margin-bottom:14px">
+      <button data-act="ideaFilter" data-val="" class="${!ideaFilter ? "on" : ""}">Alle</button>
+      ${IDEA_CATS.map(([e, l]) => `<button data-act="ideaFilter" data-val="${e}" class="${ideaFilter === e ? "on" : ""}">${e} ${l}</button>`).join("")}
+    </div>
+    ${open.length > 1 ? `<button class="btn full" style="margin-bottom:14px" data-act="randomIdea">🎲 Was machen wir? Zufallsidee!</button>` : ""}
+    ${open.length ? `<div class="list">${open.map(row).join("")}</div>` : empty("💡", "Noch keine Ideen. Sammelt hier alles, was ihr mal machen wollt.")}
+    ${done.length ? `<div class="section-title">Schon gemacht (${done.length})</div><div class="list">${done.map(row).join("")}</div>` : ""}
+    ${fab("addIdea", "freizeit")}`;
+}
+function ideaSheet() {
+  openSheet("Neue Idee", `
+    <label class="field"><span>Idee</span><input class="input" name="text" required placeholder="z.B. Picknick am See"></label>
+    <div class="field"><span>Kategorie</span>${seg("cat", IDEA_CATS.map(([e, l]) => [e, `${e} ${l}`]), ideaFilter || "🌳")}</div>
+    <button class="btn primary full" style="background:var(--freizeit)">Speichern</button>
+  `, {
+    onSubmit(d) { store.add("ideas", { text: d.text.trim(), cat: d.cat, by: me(), done: false }); toast("Idee gespeichert 💡"); }
+  });
+}
+
+// ---------- Termine & Countdowns (Extra) ----------
+const REPEATS = [["none", "Einmalig"], ["daily", "Täglich"], ["weekly", "Wöchentlich"], ["biweekly", "Alle 2 Wochen"],
+  ["monthly", "Monatlich"], ["quarterly", "Alle 3 Monate"], ["halfyear", "Halbjährlich"], ["yearly", "Jährlich"]];
+const repeatOf = e => e.repeat || (e.yearly ? "yearly" : "none");
+const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+function nthOccurrence(start, rep, n) {
+  const d = parseDate(start);
+  if (rep === "daily") d.setDate(d.getDate() + n);
+  else if (rep === "weekly") d.setDate(d.getDate() + 7 * n);
+  else if (rep === "biweekly") d.setDate(d.getDate() + 14 * n);
+  else {
+    const months = { monthly: 1, quarterly: 3, halfyear: 6, yearly: 12 }[rep] * n;
+    const day = d.getDate(); d.setDate(1); d.setMonth(d.getMonth() + months);
+    d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate())); // z.B. 31. → Monatsende
+  }
+  return ymd(d);
+}
+function nextOccurrence(e) {
+  const rep = repeatOf(e);
+  if (rep === "none" || daysUntil(e.date) >= 0) return e.date;
+  const days = -daysUntil(e.date);
+  const per = { daily: 1, weekly: 7, biweekly: 14, monthly: 30.44, quarterly: 91.3, halfyear: 182.6, yearly: 365.25 }[rep];
+  let n = Math.max(1, Math.floor(days / per) - 1);
+  while (daysUntil(nthOccurrence(e.date, rep, n)) < 0) n++;
+  return nthOccurrence(e.date, rep, n);
+}
+function viewEvents() {
+  const list = store.list("events").map(e => ({ ...e, next: nextOccurrence(e) }))
+    .filter(e => daysUntil(e.next) >= 0).sort((a, b) => a.next.localeCompare(b.next));
+  return `
+    <p class="note">Jahrestag, Geburtstage, Konzerte, feste Termine: alles mit Countdown. Tippe auf einen Termin, um ihn zu ändern.</p>
+    ${list.length ? `<div class="list">${list.map(e => {
+      const d = daysUntil(e.next), rep = repeatOf(e);
+      return `<div class="item" data-act="editEvent" data-id="${e.id}">
+        <div class="countdown"><div class="days"><b>${d === 0 ? "🎉" : d}</b><span>${d === 0 ? "Heute" : d === 1 ? "Tag" : "Tage"}</span></div></div>
+        <div class="main"><div class="t">${esc(e.emoji)} ${esc(e.title)}</div><div class="s">${fmtDate(e.next, { weekday: "short", day: "numeric", month: "long", year: "numeric" })}${rep !== "none" ? ` · 🔁 ${REPEATS.find(r => r[0] === rep)[1]}` : ""}</div></div>
+        <button class="del" data-act="deleteEvent" data-id="${e.id}">✕</button>
+      </div>`;
+    }).join("")}</div>` : empty("🗓️", "Keine Termine. Tragt z.B. euren Jahrestag ein.")}
+    ${fab("addEvent", "freizeit")}`;
+}
+function eventSheet(ev) {
+  const rep = ev ? repeatOf(ev) : "yearly";
+  openSheet(ev ? "Termin bearbeiten" : "Neuer Termin", `
+    <div class="addline">
+      <input class="input" name="emoji" value="${esc(ev?.emoji || "💕")}" style="flex:0 0 64px;text-align:center">
+      <input class="input" name="title" placeholder="z.B. Jahrestag" value="${esc(ev?.title || "")}" required>
+    </div>
+    <label class="field"><span>Datum${ev ? " (erster Termin)" : ""}</span><input class="input" type="date" name="date" value="${ev?.date || today()}" required></label>
+    <label class="field"><span>Wiederholen</span><select class="input" name="repeat">
+      ${REPEATS.map(([v, l]) => `<option value="${v}" ${v === rep ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+    <button class="btn primary full" style="background:var(--freizeit)">Speichern</button>
+  `, {
+    onSubmit(d) {
+      const data = { title: d.title.trim(), emoji: d.emoji.trim() || "🗓️", date: d.date, repeat: d.repeat, yearly: d.repeat === "yearly" };
+      if (ev) store.update("events", ev.id, data); else store.add("events", data);
+      toast("Termin gespeichert 🗓️");
+    }
+  });
+}
+function upcoming() {
+  const evRaw = store.list("events").map(e => {
+    const date = nextOccurrence(e), rep = repeatOf(e);
+    const years = rep === "yearly" ? parseDate(date).getFullYear() - parseDate(e.date).getFullYear() : 0;
+    return { title: e.title, emoji: e.emoji, date, rep, years, origin: e.date, href: "#/freizeit/termine" };
+  });
+  // Monatstag am selben Tag wie ein Jahrestag (gleiches Startdatum) nicht doppelt zeigen
+  const ev = evRaw.filter(x => !(x.rep === "monthly" && evRaw.some(y => y.rep === "yearly" && y.date === x.date && y.origin === x.origin)));
+  const tr = store.list("trips").filter(t => t.from).map(t => ({ title: t.title, emoji: t.emoji || "✈️", date: t.from, href: `#/freizeit/reise/${t.id}` }));
+  return [...ev, ...tr].map(x => ({ ...x, days: daysUntil(x.date) })).filter(x => x.days >= 0).sort((a, b) => a.days - b.days);
+}
+// To-do-Kategorien verwalten: anlegen und löschen (auch die vorgegebenen)
+function todoCatSheet() {
+  const cats = todoCats(), hidden = settings().hiddenTodoCats || [];
+  openSheet("Kategorien", `
+    <div class="addline">
+      <input class="input" name="emoji" value="📌" style="flex:0 0 64px;text-align:center">
+      <input class="input" name="name" placeholder="Neue Kategorie, z.B. Familie" required>
+    </div>
+    <button class="btn primary full">＋ Kategorie anlegen</button>
+    <div class="section-title">Deine Kategorien · mit ▲▼ sortieren</div>
+    ${cats.length ? `<div class="list">${cats.map((c, i) => `
+      <div class="item"><div class="main"><div class="t">${esc(c.emoji)} ${esc(c.name)}</div></div>
+      <button type="button" class="move-btn" data-act="moveTodoCat" data-id="${esc(c.id)}" data-val="-1" ${i === 0 ? "disabled" : ""} aria-label="nach oben">▲</button>
+      <button type="button" class="move-btn" data-act="moveTodoCat" data-id="${esc(c.id)}" data-val="1" ${i === cats.length - 1 ? "disabled" : ""} aria-label="nach unten">▼</button>
+      <button type="button" class="del" data-act="deleteTodoCat" data-id="${esc(c.id)}" aria-label="${esc(c.name)} löschen">✕</button></div>`).join("")}</div>`
+      : `<p class="note">Keine Kategorien.</p>`}
+    ${hidden.length ? `<button type="button" class="btn full small" style="margin-top:10px" data-act="restoreTodoCats">Gelöschte Standard-Kategorien zurückholen</button>` : ""}
+    <p class="note">To-dos einer gelöschten Kategorie bleiben erhalten und stehen dann unter „Ohne Kategorie“.</p>
+  `, {
+    onSubmit(d) {
+      const id = store.add("todoCats", { name: d.name.trim(), emoji: d.emoji.trim() || "📌" });
+      todoCat = id; render(); toast("Kategorie angelegt ✓");
+    }
+  });
+}
+
+// Startseite: Kasten mit den nächsten Terminen
+function eventsBox() {
+  const list = upcoming().slice(0, 4);
+  const when = d => d === 0 ? "Heute" : d === 1 ? "Morgen" : `in ${d} Tagen`;
+  const badge = (date, big) => { const d = parseDate(date);
+    return `<span class="evb-date${big ? " big" : ""}"><b>${d.getDate()}</b><i>${d.toLocaleDateString("de-DE", { month: "short" }).replace(".", "")}</i></span>`; };
+  const title = x => `${esc(x.emoji)} ${esc(x.title)}${x.years > 0 ? ` · ${x.years} Jahr${x.years > 1 ? "e" : ""}` : ""}`;
+  if (!list.length) return `<a class="evb" href="#/freizeit/termine"><span class="evb-head">Termine</span><span class="evb-empty">Noch nichts geplant. Tippe hier, um euren ersten Termin einzutragen.</span></a>`;
+  const [first, ...rest] = list;
+  return `<a class="evb" href="#/freizeit/termine">
+    <span class="evb-head">Termine</span>
+    <span class="evb-first ${first.days === 0 ? "today" : ""}">${badge(first.date, true)}<span class="evb-main"><b>${title(first)}</b>
+      <span>${when(first.days)}${first.days > 1 ? `, am ${parseDate(first.date).toLocaleDateString("de-DE", { weekday: "long" })}` : ""}</span></span></span>
+    ${rest.map(x => `<span class="evb-row">${badge(x.date)}<b>${title(x)}</b><i>${x.days === 1 ? "Morgen" : `${x.days} Tage`}</i></span>`).join("")}
+  </a>`;
+}
+function nextCountdown() {
+  const ev = store.list("events").map(e => ({ title: e.title, emoji: e.emoji, date: nextOccurrence(e), href: "#/freizeit/termine" }));
+  const tr = store.list("trips").filter(t => t.from).map(t => ({ title: t.title, emoji: t.emoji || "✈️", date: t.from, href: `#/freizeit/reise/${t.id}` }));
+  const all = [...ev, ...tr].map(x => ({ ...x, days: daysUntil(x.date) })).filter(x => x.days >= 0).sort((a, b) => a.days - b.days);
+  return all[0];
+}
+
+
+// ============================================================
+//  KATZEN: Gesundheit, Vorrat, Katzen-Aufgaben aus der Wohnung
+// ============================================================
+const PFLEGE_PRESETS = [["💉", "Impfung", 12], ["🪱", "Wurmkur", 3], ["🐜", "Flohmittel", 1], ["🩺", "Tierarzt-Check", 12], ["✂️", "Krallen schneiden", 1]];
+const VORRAT_PRESETS = [["🥫", "Nassfutter", 14], ["🥣", "Trockenfutter", 30], ["🪣", "Katzenstreu", 21], ["🍬", "Leckerlis", 30]];
+const PFLEGE_EVERY = [[0, "einmalig"], [1, "jeden Monat"], [3, "alle 3 Monate"], [6, "alle 6 Monate"], [12, "jedes Jahr"]];
+const addDays = (s, n) => { const d = parseDate(s); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+const addMonths = (s, n) => { const d = parseDate(s), day = d.getDate(); d.setDate(1); d.setMonth(d.getMonth() + n); d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate())); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+const catChores = () => chores().filter(c => c.emoji === "🐈" || /katz|trinkbrunnen|futter|streu/i.test(c.name));
+const vorratLeft = v => v.days - (daysUntil(today()) - daysUntil(v.since)) ; // Tage, die der Vorrat noch reicht
+function pflegeDue() { return store.list("katzenpflege").filter(p => daysUntil(p.next) <= 7); }
+function katzenSub() {
+  const due = pflegeDue().length, low = store.list("katzenvorrat").filter(v => vorratLeft(v) <= 3).length;
+  if (due) return `${due} × Pflege bald fällig`;
+  if (low) return `${low} × Vorrat fast leer`;
+  return "Pflege & Vorrat";
+}
+// Vorrat fast leer → einmal automatisch auf die Einkaufsliste
+function vorratToShop() {
+  store.list("katzenvorrat").forEach(v => {
+    if (vorratLeft(v) <= 3 && v.shopFor !== v.since) {
+      store.add("shopping", { text: v.name, key: `katze|${v.name}`, cat: "sonst", from: "Katzen-Vorrat", done: false });
+      store.update("katzenvorrat", v.id, { shopFor: v.since });
+    }
+  });
+}
+function viewKatzen() {
+  seedChores();
+  vorratToShop();
+  const pflege = store.list("katzenpflege").sort((a, b) => a.next.localeCompare(b.next));
+  const vorrat = store.list("katzenvorrat", "createdAt", false);
+  const cc = catChores();
+  const when = d => d < 0 ? `seit ${-d} Tag${d === -1 ? "" : "en"} fällig` : d === 0 ? "heute fällig" : d === 1 ? "morgen" : `in ${d} Tagen`;
+  const due = pflegeDue().length;
+  return `
+    ${header("Katzen")}
+    <div class="hero kz-hero" style="background:var(--katzen)">
+      ${realCats(46, theme() === "pinnwand" ? "#1F2A44" : "#170A26", "kz-cats")}
+      <div class="small">${due ? `${due} Pflege-Termin${due > 1 ? "e" : ""} in den nächsten 7 Tagen` : vorrat.some(v => vorratLeft(v) <= 3) ? `${esc(vorrat.filter(v => vorratLeft(v) <= 3).map(v => v.name).join(", "))} wird knapp` : "Alles im grünen Bereich"}</div>
+    </div>
+
+    <div class="section-title">Gesundheit & Pflege <button type="button" data-act="addPflege">＋ Neu</button></div>
+    ${pflege.length ? `<div class="list">${pflege.map(p => { const d = daysUntil(p.next);
+      return `<div class="item ${d <= 0 ? "kz-due" : ""}">
+        <button class="check" data-act="donePflege" data-id="${p.id}" aria-label="${esc(p.name)} erledigt"></button>
+        <div class="main" data-act="editPflege" data-id="${p.id}"><div class="t">${esc(p.emoji)} ${esc(p.name)}</div>
+          <div class="s">${esc(p.who || "Alle vier")} · ${fmtDate(p.next, { day: "numeric", month: "short", year: "numeric" })} · ${when(d)}</div></div>
+        <span class="r mini">${p.every ? PFLEGE_EVERY.find(x => x[0] === p.every)?.[1] || "" : ""}</span></div>`; }).join("")}</div>`
+      : `<div class="card kz-empty"><p class="note" style="padding:0;margin:0 0 10px">Noch keine Termine. Schnell anlegen:</p>
+        <div class="seg">${PFLEGE_PRESETS.map(([e, n, m]) => `<button type="button" data-act="addPflege" data-val="${esc(n)}" data-emoji="${e}" data-every="${m}">${e} ${n}</button>`).join("")}</div></div>`}
+
+    <div class="section-title">Vorrat <button type="button" data-act="addVorrat">＋ Neu</button></div>
+    ${vorrat.length ? `<div class="list">${vorrat.map(v => { const left = Math.max(0, vorratLeft(v)), pct = Math.max(0, Math.min(100, left / v.days * 100));
+      return `<div class="item kz-vorrat">
+        <div class="main" data-act="editVorrat" data-id="${v.id}"><div class="t">${esc(v.emoji)} ${esc(v.name)}</div>
+          <div class="kz-bar ${left <= 3 ? "low" : ""}"><i style="width:${pct}%"></i></div>
+          <div class="s">${left ? `reicht noch etwa ${left} Tag${left === 1 ? "" : "e"}` : "leer"}${left <= 3 ? " · steht auf der Einkaufsliste" : ""}</div></div>
+        <button class="btn small" data-act="refillVorrat" data-id="${v.id}">Aufgefüllt</button></div>`; }).join("")}</div>`
+      : `<div class="card kz-empty"><p class="note" style="padding:0;margin:0 0 10px">Trag ein, wie lange eine Packung reicht. Wird es knapp, landet sie automatisch auf der Einkaufsliste.</p>
+        <div class="seg">${VORRAT_PRESETS.map(([e, n, d]) => `<button type="button" data-act="addVorrat" data-val="${esc(n)}" data-emoji="${e}" data-days="${d}">${e} ${n}</button>`).join("")}</div></div>`}
+
+    ${cc.length ? `<div class="section-title">Aus dem Wohnungsplan</div><div class="list">${cc.map(c => { const d = choreDone(c), who = whoLabel(c.assignee);
+      return `<div class="item ${d ? "done" : ""}"><button class="check ${d ? "on" : ""}" data-act="toggleChore" data-id="${c.id}">${d ? "✓" : ""}</button>
+        <a class="main" href="#/wohnung"><div class="t">${esc(c.emoji)} ${esc(c.name)}</div><div class="s">${d ? `erledigt von ${esc(nameOf(d.by))}` : c.freq === "monthly" ? "diesen Monat" : "diese Woche"}${who ? ` · ${esc(who)}` : ""}</div></a></div>`; }).join("")}</div>` : ""}
+    <p class="note">Tippe auf einen Eintrag, um ihn zu ändern oder zu löschen. Wiederkehrende Pflege rückt nach dem Abhaken automatisch auf den nächsten Termin.</p>`;
+}
+function pflegeSheet(p) {
+  const isNew = !p || !p.id;
+  p = { emoji: "💉", name: "", who: "", every: 12, next: today(), ...(p || {}) };
+  const whoOpts = ["Alle vier", ...OUR_CATS.map(c => c.name)];
+  openSheet(isNew ? "Neuer Pflege-Termin" : `${esc(p.emoji)} ${esc(p.name)}`, `
+    <div class="addline"><input class="input" name="emoji" value="${esc(p.emoji)}" style="flex:0 0 64px;text-align:center"><input class="input" name="name" value="${esc(p.name)}" placeholder="z.B. Impfung" required></div>
+    <label class="field"><span>Für wen?</span><select class="input" name="who">${whoOpts.map(o => `<option ${o === (p.who || "Alle vier") ? "selected" : ""}>${esc(o)}</option>`).join("")}</select></label>
+    <div class="row2">
+      <label class="field"><span>Nächster Termin</span><input class="input" type="date" name="next" value="${esc(p.next)}" required></label>
+      <label class="field"><span>Wiederholen</span><select class="input" name="every">${PFLEGE_EVERY.map(([m, l]) => `<option value="${m}" ${m === Number(p.every) ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+    </div>
+    <button class="btn primary full">Speichern</button>
+    ${isNew ? "" : `<button type="button" class="btn full small" style="margin-top:8px" data-act="deletePflege" data-id="${p.id}">Löschen</button>`}
+  `, { onSubmit(d) {
+      const obj = { emoji: d.emoji.trim() || "🐾", name: d.name.trim(), who: d.who === "Alle vier" ? "" : d.who, every: Number(d.every), next: d.next };
+      if (isNew) store.add("katzenpflege", obj); else store.update("katzenpflege", p.id, obj);
+      toast("Gespeichert 🐾");
+  } });
+}
+function vorratSheet(v) {
+  const isNew = !v || !v.id;
+  v = { emoji: "🥫", name: "", days: 14, since: today(), ...(v || {}) };
+  openSheet(isNew ? "Neuer Vorrat" : `${esc(v.emoji)} ${esc(v.name)}`, `
+    <div class="addline"><input class="input" name="emoji" value="${esc(v.emoji)}" style="flex:0 0 64px;text-align:center"><input class="input" name="name" value="${esc(v.name)}" placeholder="z.B. Nassfutter" required></div>
+    <div class="row2">
+      <label class="field"><span>Reicht etwa (Tage)</span><input class="input" type="number" inputmode="numeric" min="1" name="days" value="${esc(v.days)}" required></label>
+      <label class="field"><span>Zuletzt aufgefüllt</span><input class="input" type="date" name="since" value="${esc(v.since)}" required></label>
+    </div>
+    <button class="btn primary full">Speichern</button>
+    ${isNew ? "" : `<button type="button" class="btn full small" style="margin-top:8px" data-act="deleteVorrat" data-id="${v.id}">Löschen</button>`}
+  `, { onSubmit(d) {
+      const obj = { emoji: d.emoji.trim() || "📦", name: d.name.trim(), days: Math.max(1, parseInt(d.days, 10) || 14), since: d.since };
+      if (isNew) store.add("katzenvorrat", obj); else store.update("katzenvorrat", v.id, obj);
+      toast("Gespeichert 🐾");
+  } });
+}
+
+// ============================================================
+//  WOHNUNG (Wochenplan)
+// ============================================================
+const DEFAULT_CHORES = [
+  ["🛁", "Badezimmer", "weekly"], ["🍳", "Küche", "weekly"], ["🛋️", "Wohnzimmer", "weekly"],
+  ["🛏️", "Schlafzimmer", "weekly"], ["🚪", "Flur", "weekly"], ["💻", "Büro", "weekly"], ["🛒", "Wocheneinkauf", "weekly"], ["🚰", "Trinkbrunnen Wasserwechsel", "weekly"],
+  ["🐈", "Katzenklo tauschen", "monthly"], ["💧", "Trinkbrunnen reinigen", "monthly"]
+];
+let choreFilter = "all";
+const monthKey = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
+const periodKey = c => c.freq === "monthly" ? monthKey() : weekInfo().key;
+const choreDone = c => store.get("choreDone", `${c.id}_${periodKey(c)}`);
+const chores = () => store.list("chores", "createdAt", false);
+const whoLabel = w => w === "both" ? "Beide" : w ? nameOf(w) : null;
+const mine = c => c.assignee === me() || c.assignee === "both";
+
+function seedChores() {
+  // später ergänzte Standardaufgaben auch in bestehende Pläne übernehmen
+  if (settings().choresSeeded && !settings().choresV2) {
+    if (!chores().some(c => c.name === "Trinkbrunnen Wasserwechsel"))
+      store.add("chores", { emoji: "🚰", name: "Trinkbrunnen Wasserwechsel", freq: "weekly", assignee: null, createdAt: Date.now() });
+    store.update("settings", "main", { choresV2: true });
+    return;
+  }
+  if (settings().choresSeeded || chores().length) return;
+  DEFAULT_CHORES.forEach(([emoji, name, freq], i) => store.add("chores", { emoji, name, freq, assignee: null, createdAt: Date.now() + i }));
+  store.update("settings", "main", { choresSeeded: true, choresV2: true });
+}
+function choreSummary() {
+  const list = chores();
+  if (!list.length) return "";
+  const open = list.filter(c => !choreDone(c));
+  const myOpen = open.filter(mine).length;
+  return `<a class="card" href="#/wohnung"><div class="e">🏡</div><div><b>${open.length ? `${open.length} Aufgabe${open.length > 1 ? "n" : ""} offen` : "Wohnung erledigt ✨"}</b><span>${open.length ? `davon ${myOpen} für dich` : "Wochenplan"}</span></div></a>`;
+}
+
+function viewWohnung() {
+  seedChores();
+  const wk = weekInfo();
+  const all = chores();
+  const list = choreFilter === "mine" ? all.filter(mine) : all;
+  const doneCount = all.filter(choreDone).length;
+  const weekly = list.filter(c => c.freq !== "monthly"), monthly = list.filter(c => c.freq === "monthly");
+  const monthName = new Date().toLocaleDateString("de-DE", { month: "long" });
+  const n = names();
+  const count = p => all.filter(c => c.assignee === p).length;
+  const row = c => {
+    const d = choreDone(c);
+    const who = whoLabel(c.assignee);
+    return `<div class="item ${d ? "done" : ""}">
+      <button class="check ${d ? "on" : ""}" data-act="toggleChore" data-id="${c.id}">${d ? "✓" : ""}</button>
+      <div class="main" data-act="toggleChore" data-id="${c.id}"><div class="t">${esc(c.emoji)} ${esc(c.name)}</div>
+        <div class="s">${d ? `erledigt von ${esc(nameOf(d.by))}` : c.freq === "monthly" ? `am 1. ${monthName} fällig` : "diese Woche"}</div></div>
+      <button class="who ${who ? "" : "unset"}" data-act="assignChore" data-id="${c.id}">${who ? esc(who) : "Wer?"}</button>
+    </div>`;
+  };
+  const unassigned = all.filter(c => !c.assignee).length;
+  return `
+    ${header("Wohnung")}
+    <div class="hero" style="background:var(--wohnung)">
+      <div class="label">Wochenplan KW ${wk.week}</div>
+      ${all.length ? `<div class="big">${doneCount} / ${all.length} erledigt</div>
+      <div class="progress" style="background:rgba(255,255,255,.25)"><div style="width:${(doneCount / all.length) * 100}%;background:#fff"></div></div>
+      <div class="small">${esc(n.a)}: ${count("a")} Aufgabe${count("a") === 1 ? "" : "n"} · ${esc(n.b)}: ${count("b")} · Beide: ${count("both")}</div>`
+      : `<div class="big">Noch keine Aufgaben</div><div class="small">Tippe unten rechts auf ＋, um eure erste Aufgabe anzulegen.</div>`}
+    </div>
+    ${unassigned ? `<p class="note warn">Bei ${unassigned} Aufgabe${unassigned > 1 ? "n" : ""} steht noch nicht fest, wer sie übernimmt. Tippe rechts auf „Wer?“.</p>` : ""}
+    <div class="seg" style="margin-bottom:6px">
+      <button data-act="choreFilter" data-val="all" class="${choreFilter === "all" ? "on" : ""}">Alle</button>
+      <button data-act="choreFilter" data-val="mine" class="${choreFilter === "mine" ? "on" : ""}">Nur meine</button>
+    </div>
+    <div class="section-title">Jede Woche</div>
+    ${weekly.length ? `<div class="list">${weekly.map(row).join("")}</div>` : empty("🧹", "Keine wöchentlichen Aufgaben.")}
+    <div class="section-title">Jeden Monat (am 1.)</div>
+    ${monthly.length ? `<div class="list">${monthly.map(row).join("")}</div>` : empty("🗓️", "Keine monatlichen Aufgaben.")}
+    <p class="note">Jeden Montag werden die Wochenaufgaben wieder frei, die Monatsaufgaben am 1. des Monats. Zum Ändern oder Löschen einfach auf den Namen rechts tippen.</p>
+    ${fab("addChore", "wohnung")}`;
+}
+
+function choreSheet(c) {
+  const isNew = !c;
+  c = c || { emoji: "🧽", name: "", freq: "weekly", assignee: me() };
+  const n = names();
+  openSheet(isNew ? "Neue Aufgabe" : `${esc(c.emoji)} ${esc(c.name)}`, `
+    ${isNew ? "" : `<p class="note" style="margin-top:-8px">Wer übernimmt diese Aufgabe? Das gilt dauerhaft, bis ihr es ändert.</p>`}
+    <div class="field"><span>Wer übernimmt sie?</span>${seg("assignee", [["a", esc(n.a)], ["b", esc(n.b)], ["both", "Beide"]], c.assignee || "")}</div>
+    <div class="addline">
+      <input class="input" name="emoji" value="${esc(c.emoji)}" style="flex:0 0 64px;text-align:center">
+      <input class="input" name="name" value="${esc(c.name)}" placeholder="Aufgabe" required>
+    </div>
+    <div class="field"><span>Wie oft?</span>${seg("freq", [["weekly", "Jede Woche"], ["monthly", "Jeden Monat (am 1.)"]], c.freq)}</div>
+    <button class="btn primary full" style="background:var(--wohnung)">Speichern</button>
+    ${isNew ? "" : `<button type="button" class="btn full danger" style="margin-top:8px" data-act="deleteChore" data-id="${c.id}">Aufgabe löschen</button>`}
+  `, {
+    onSubmit(d) {
+      if (!d.assignee) { toast("Bitte auswählen, wer sie übernimmt"); return false; }
+      const obj = { emoji: d.emoji.trim() || "🧽", name: d.name.trim(), freq: d.freq, assignee: d.assignee };
+      if (isNew) store.add("chores", obj); else store.update("chores", c.id, obj);
+      toast("Gespeichert ✓");
+    }
+  });
+}
+
+
+// ============================================================
+//  Persönliche To-do-Übersicht (Startseite)
+// ============================================================
+let todoPerson = null;
+let todoShowAll = false;
+let todoCat = "privat";
+let todoFilter = "";
+const TODO_CATS = [["uni", "🎓", "Uni"], ["schule", "🏫", "Schule"], ["arbeit", "💼", "Arbeit"], ["privat", "🏠", "Privat"],
+  ["erledigungen", "📬", "Erledigungen"], ["gesundheit", "❤️", "Gesundheit"]];
+function todoCats() {
+  const hidden = settings().hiddenTodoCats || [];
+  const list = [...TODO_CATS.filter(([id]) => !hidden.includes(id)).map(([id, emoji, name]) => ({ id, emoji, name })),
+    ...store.list("todoCats", "createdAt", false)];
+  const order = settings().todoCatOrder || [];
+  const pos = c => { const i = order.indexOf(c.id); return i < 0 ? 1000 + list.indexOf(c) : i; };
+  return list.sort((x, y) => pos(x) - pos(y));
+}
+const catOf = id => todoCats().find(c => c.id === id);
+function todoOverview() {
+  const p = todoPerson || me();
+  const isMe = p === me();
+  const n = names();
+  const items = [];
+  // eigene To-dos
+  const myTodos = store.list("todos", "createdAt", false).filter(t => t.person === p && !t.done);
+  const usedCats = todoCats().filter(c => myTodos.some(t => t.cat === c.id));
+  if (todoCat && !todoCats().some(c => c.id === todoCat)) todoCat = todoCats()[0]?.id || "";
+  if (todoFilter && !usedCats.some(c => c.id === todoFilter) && todoFilter !== "wohnung") todoFilter = "";
+  myTodos.filter(t => !todoFilter || t.cat === todoFilter).forEach(t => {
+    const c = catOf(t.cat);
+    items.push(`<div class="item"><button class="check" data-act="doneTodo" data-id="${t.id}"></button>
+      <div class="main"><div class="t">${esc(t.text)}</div><div class="s">${c ? `${esc(c.emoji)} ${esc(c.name)}` : "Ohne Kategorie"}${t.by && t.by !== p ? ` · von ${esc(nameOf(t.by))}` : ""}</div></div>
+      <button class="del" data-act="deleteTodo" data-id="${t.id}">✕</button></div>`);
+  });
+  // Wohnungsaufgaben
+  if (!todoFilter || todoFilter === "wohnung") chores().filter(c => (c.assignee === p || c.assignee === "both") && !choreDone(c)).forEach(c =>
+    items.push(`<div class="item"><button class="check" data-act="toggleChore" data-id="${c.id}"></button>
+      <a class="main" href="#/wohnung"><div class="t">${esc(c.emoji)} ${esc(c.name)}</div><div class="s">Wohnung · ${c.freq === "monthly" ? "diesen Monat" : "diese Woche"}${c.assignee === "both" ? " · zusammen" : ""}</div></a></div>`));
+  // Schulden
+  const bal = balance();
+  const owes = bal > 0.005 ? "b" : bal < -0.005 ? "a" : null;
+  if (owes === p && !todoFilter) items.push(`<a class="item" href="#/geld"><div class="check" style="border-style:dashed">€</div>
+    <div class="main"><div class="t">${euro(Math.abs(bal))} an ${esc(nameOf(other(p)))} zurückzahlen</div><div class="s">Geld</div></div></a>`);
+  if (isSunday() && !store.get("weeks", nextWeekInfo().key) && !todoFilter)
+    items.unshift(`<a class="item" href="#/essen/rad"><div class="check" style="border-style:dashed">🎡</div>
+      <div class="main"><div class="t">Glücksrad für nächste Woche drehen</div><div class="s">Essen · jeden Sonntag</div></div></a>`);
+  const LIMIT = 5;
+  const shown = todoShowAll ? items : items.slice(0, LIMIT);
+  return `
+    <div class="todo-card">
+      <div class="todo-head">
+        <h2>${isMe ? "Meine To-dos" : `To-dos von ${esc(nameOf(p))}`}</h2>
+        <div class="seg mini">
+          <button data-act="todoPerson" data-val="a" class="${p === "a" ? "on" : ""}">${esc(n.a)}</button>
+          <button data-act="todoPerson" data-val="b" class="${p === "b" ? "on" : ""}">${esc(n.b)}</button>
+        </div>
+      </div>
+      <form id="todo-form" data-person="${p}">
+        <div class="addline">
+          <input class="input" id="todo-input" name="text" placeholder="${isMe ? "Neues To-do…" : `To-do für ${esc(nameOf(p))}…`}" enterkeyhint="done">
+          <button class="btn primary">＋</button>
+        </div>
+        <input type="hidden" name="cat" value="${esc(todoCat)}">
+        <div class="seg mini scroll-row" data-seg="todoCat">
+          ${todoCats().map(c => `<button type="button" data-val="${esc(c.id)}" class="${c.id === todoCat ? "on" : ""}">${esc(c.emoji)} ${esc(c.name)}</button>`).join("")}
+          <button type="button" class="add-cat" data-act="addTodoCat">✎ Kategorien</button>
+        </div>
+      </form>
+      ${usedCats.length ? `<div class="filter-row">
+        <span>Zeigen:</span>
+        <button data-act="todoFilter" data-val="" class="${!todoFilter ? "on" : ""}">Alles</button>
+        ${usedCats.map(c => `<button data-act="todoFilter" data-val="${esc(c.id)}" class="${todoFilter === c.id ? "on" : ""}">${esc(c.emoji)} ${esc(c.name)}</button>`).join("")}
+        <button data-act="todoFilter" data-val="wohnung" class="${todoFilter === "wohnung" ? "on" : ""}">🏡 Wohnung</button>
+      </div>` : ""}
+      ${items.length ? `<div class="list">${shown.join("")}</div>
+        ${items.length > LIMIT ? `<button class="btn small full" style="margin-top:8px" data-act="todoShowAll">${todoShowAll ? "Weniger anzeigen" : `${items.length - LIMIT} weitere anzeigen`}</button>` : ""}`
+      : `<div class="empty" style="padding:14px">Nichts zu tun 🎉</div>`}
+    </div>`;
+}
+
+// ============================================================
+//  Einstellungen
+// ============================================================
+function settingsSheet() {
+  const s = settings(), n = names();
+  const invite = store.household ? `${location.origin}${location.pathname}?haushalt=${store.household}` : "";
+  openSheet("Einstellungen", `
+    <label class="field"><span>Dein Name</span><input class="input" name="nameA" value="${esc(s.nameA || "")}"></label>
+    <label class="field"><span>Name deiner Freundin</span><input class="input" name="nameB" value="${esc(s.nameB || "")}"></label>
+    <div class="field"><span>Wer benutzt dieses Handy?</span>${seg("me", [["a", esc(n.a)], ["b", esc(n.b)]], me())}</div>
+    <button class="btn primary full">Speichern</button>
+
+    <div class="section-title">Synchronisation</div>
+    <div class="card">
+      ${syncPill()}
+      ${backupLine()}
+      ${store.mode === "local" ? `<p class="note" style="padding:0">Die Daten liegen nur auf diesem Handy. Für den Sync mit dem zweiten Handy einmal Firebase einrichten (siehe Anleitung).</p>` : `
+        <p class="note" style="padding:0">Haushalts-Code: <b style="color:var(--text)">${esc(store.household || "")}</b></p>
+        <button type="button" class="btn full" data-act="shareInvite" data-val="${esc(invite)}">📨 Einladungslink teilen</button>`}
+    </div>
+
+    <div class="section-title">Backup</div>
+    <div class="row2">
+      <button type="button" class="btn" data-act="exportData">⬇️ Sichern</button>
+      <button type="button" class="btn" data-act="importData">⬆️ Laden</button>
+    </div>
+    <input type="file" id="import-file" accept="application/json" hidden>
+  `, {
+    onSubmit(d) {
+      store.add("settings", { ...settings(), nameA: d.nameA.trim() || n.a, nameB: d.nameB.trim() || n.b }, "main");
+      safeLS.set("zuhause-ich", d.me);
+      toast("Gespeichert ✓");
+    }
+  });
+}
+
+// ============================================================
+//  Aktionen (Klicks)
+// ============================================================
+const actions = {
+  closeSheet,
+  openSettings: settingsSheet,
+  // Haushalt
+  async newHousehold() { await store.setHousehold(store.createHouseholdCode()); render(); },
+  async joinHousehold() {
+    const code = $("#hh-code").value.trim();
+    if (code.length < 6) return toast("Bitte gültigen Code eingeben");
+    safeLS.set("zuhause-ich", "b");
+    await store.setHousehold(code); render();
+  },
+  shareInvite(ds) {
+    if (navigator.share) navigator.share({ title: "Unser Zuhause", text: "Tritt unserem Haushalt bei 💕", url: ds.val }).catch(() => { });
+    else navigator.clipboard?.writeText(ds.val).then(() => toast("Link kopiert ✓"));
+  },
+  exportData() {
+    const blob = new Blob([store.exportJSON()], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `zuhause-backup-${today()}.json`;
+    a.click();
+  },
+  importData() {
+    const input = $("#import-file");
+    input.onchange = async () => {
+      const f = input.files[0];
+      if (!f) return;
+      try { store.importJSON(await f.text()); toast("Backup geladen ✓"); closeSheet(); }
+      catch { toast("Datei konnte nicht gelesen werden"); }
+    };
+    input.click();
+  },
+  // Geld
+  addExpense: () => expenseSheet(),
+  editExpense: ds => expenseSheet(store.get("expenses", ds.id)),
+  deleteExpense(ds) { ask("Ausgabe löschen?", "Löschen", () => { store.remove("expenses", ds.id); toast("Gelöscht"); }); },
+  settleUp() {
+    const bal = balance();
+    const debtor = bal > 0 ? "b" : "a";
+    ask(`${esc(nameOf(debtor))} zahlt ${euro(Math.abs(bal))} an ${esc(nameOf(other(debtor)))}?`, "Ja, ausgleichen", () => {
+      store.add("expenses", { title: "Ausgleich", amount: Math.round(Math.abs(bal) * 100) / 100, paidBy: debtor, split: "other", kind: "settle", date: today() });
+      toast("Ausgeglichen 🤝");
+    });
+  },
+  // Essen
+  spin,
+  editThemes: themesSheet,
+  deleteTheme(ds) { store.remove("themes", ds.id); themesSheet.refresh && themesSheet.refresh(); },
+  editTheme: ds => themeEditSheet(store.get("themes", ds.id)),
+  toggleTheme(ds) { const t = store.get("themes", ds.id); store.update("themes", t.id, { active: t.active === false }); },
+  themePreset(ds) { themes().forEach(t => store.update("themes", t.id, { active: ds.val === "all" || (t.group || "A") === ds.val })); },
+  toggleSkip() { store.update("settings", "main", { wheelSkip: !wheelSkip() }); },
+  undoWeek() {
+    const last = store.list("weeks", "key").filter(w => w.counted !== false)[0];
+    if (last) ask(`„${esc(last.theme)}“ (KW ${esc(last.key.split("-W")[1])}) löschen?`, "Löschen", () => store.remove("weeks", last.id));
+  },
+  resetHistory() {
+    ask("Verlauf leeren? Alle Themen kommen wieder aufs Rad.", "Leeren", () =>
+      store.list("weeks").forEach(w => store.update("weeks", w.id, { counted: false })));
+  },
+  toggleShop(ds) { const i = store.get("shopping", ds.id); store.update("shopping", ds.id, { done: !i.done }); },
+  deleteShop: ds => store.remove("shopping", ds.id),
+  clearShop() { store.list("shopping").filter(i => i.done).forEach(i => store.remove("shopping", i.id)); },
+  recipeFilter(ds) { recipeFilter = ds.val; render(); },
+  addRecipe: () => recipeSheet(),
+  editRecipe: ds => recipeSheet(store.get("recipes", ds.id)),
+  deleteRecipe(ds) { ask("Rezept löschen?", "Löschen", () => { store.remove("recipes", ds.id); location.hash = "#/essen/rezepte"; }); },
+  recipeToShop(ds) {
+    const r = store.get("recipes", ds.id);
+    const list = r.shop?.length ? r.shop.map(fmtShop) : flatIngredients(r);
+    list.forEach((text, i) => store.add("shopping", { text, done: false, from: r.title, cat: r.shop?.[i]?.[3] || "sonst" }));
+    toast(`${list.length} Zutaten hinzugefügt 🛒`);
+  },
+  // Sport
+  sportPerson(ds) { sportPerson = ds.val; render(); },
+  catTap(ds, el) {
+    const btn = el || document.querySelector(`.cat-btn[data-val="${ds.val}"]`);
+    if (!btn) return;
+    btn.classList.remove("show"); void btn.offsetWidth; btn.classList.add("show");
+    clearTimeout(btn._t); btn._t = setTimeout(() => btn.classList.remove("show"), 1800);
+    setTimeout(() => catWalk(+ds.val), 600);
+  },
+  addWorkout: () => workoutSheet(),
+  addWorkoutFor(ds) {
+    const p = sportPerson || me();
+    const last = store.list("workouts", "date").filter(w => w.person === p && w.machine === ds.val).sort((x, y) => (y.date || "").localeCompare(x.date || ""))[0];
+    workoutSheet({ machine: ds.val, person: p, weight: last?.weight, sets: last?.sets, reps: last?.reps });
+  },
+  machineHistory: ds => machineHistory(ds.val),
+  addPlan: () => planSheet(),
+  editPlan: ds => planSheet(store.get("sportplans", ds.id)),
+  deletePlan(ds) { ask("Plan löschen?", "Löschen", () => store.remove("sportplans", ds.id)); },
+  addPlanEx: ds => planExSheet(ds.id),
+  editPlanEx: ds => planExSheet(ds.id, ds.val),
+  deletePlanEx(ds) {
+    const plan = store.get("sportplans", ds.id);
+    store.update("sportplans", ds.id, { exercises: plan.exercises.filter(x => x.id !== ds.val) }); closeSheet();
+  },
+  deleteWorkout(ds) { ask("Eintrag löschen?", "Löschen", () => store.remove("workouts", ds.id)); },
+  // Freizeit
+  addTrip: () => tripSheet(),
+  editTrip: ds => tripSheet(store.get("trips", ds.id)),
+  deleteTrip(ds) { ask("Reise löschen?", "Löschen", () => { store.remove("trips", ds.id); location.hash = "#/freizeit/urlaub"; }); },
+  togglePack(ds) {
+    const t = store.get("trips", ds.id);
+    store.update("trips", t.id, { packing: t.packing.map(p => p.id === ds.val ? { ...p, done: !p.done } : p) });
+  },
+  deletePack(ds) {
+    const t = store.get("trips", ds.id);
+    store.update("trips", t.id, { packing: t.packing.filter(p => p.id !== ds.val) });
+  },
+  ideaFilter(ds) { ideaFilter = ds.val; render(); },
+  addIdea: ideaSheet,
+  toggleIdea(ds) { const i = store.get("ideas", ds.id); store.update("ideas", ds.id, { done: !i.done }); },
+  deleteIdea: ds => store.remove("ideas", ds.id),
+  randomIdea() {
+    const open = store.list("ideas").filter(i => !i.done && (!ideaFilter || i.cat === ideaFilter));
+    const pick = open[Math.floor(Math.random() * open.length)];
+    openSheet("Wie wär's mit…", `
+      <div class="theme-result"><div class="e">${esc(pick.cat)}</div><div class="n">${esc(pick.text)}</div></div>
+      <div class="row2"><button type="button" class="btn" data-act="randomIdea">🎲 Nochmal</button><button class="btn primary">Super!</button></div>`, { onSubmit() { } });
+  },
+  addEvent: () => eventSheet(),
+  editEvent: ds => eventSheet(store.get("events", ds.id)),
+  // Wochenplan
+  planWeek(ds) { planWeek = ds.val; render(); },
+  goPlanNext() { planWeek = "next"; location.hash = "#/essen/woche"; },
+  editMeal: ds => mealSheet(Number(ds.val)),
+  pickDish(ds) { setMeal(planKey().key, mealSheet.day, ds.val); closeSheet(); },
+  clearMeal(ds) { setMeal(planKey().key, Number(ds.val), ""); closeSheet(); },
+  cookMode: ds => cookSheet(store.get("recipes", ds.id), 0),
+  cookStep: ds => cookSheet(store.get("recipes", ds.id), Number(ds.val)),
+  cookTimer(ds) {
+    try { if (!cook.audio) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) cook.audio = new AC(); } cook.audio && cook.audio.resume(); } catch { }
+    const secs = Number(ds.val);
+    cook.timers.push({ label: ds.label, end: Date.now() + secs * 1000, rang: false });
+    cookKeepAwake();
+    if (!cook.tick) cook.tick = setInterval(cookUpdate, 1000);
+    cookUpdate(); toast(`Timer läuft: ${mmss(secs)}`);
+  },
+  addPflege: ds => pflegeSheet(ds.val ? { name: ds.val, emoji: ds.emoji, every: Number(ds.every) } : null),
+  editPflege: ds => pflegeSheet(store.get("katzenpflege", ds.id)),
+  deletePflege(ds) { closeSheet(); ask("Termin löschen?", "Löschen", () => store.remove("katzenpflege", ds.id)); },
+  donePflege(ds) {
+    const p = store.get("katzenpflege", ds.id); if (!p) return;
+    if (!p.every) { store.remove("katzenpflege", p.id); toast(`${p.name} erledigt ✓`); return; }
+    let next = p.next; do { next = addMonths(next, p.every); } while (daysUntil(next) <= 0);
+    store.update("katzenpflege", p.id, { next, last: today() });
+    toast(`Erledigt ✓ Nächstes Mal: ${fmtDate(next, { day: "numeric", month: "long" })}`);
+  },
+  addVorrat: ds => vorratSheet(ds.val ? { name: ds.val, emoji: ds.emoji, days: Number(ds.days) } : null),
+  editVorrat: ds => vorratSheet(store.get("katzenvorrat", ds.id)),
+  deleteVorrat(ds) { closeSheet(); ask("Vorrat löschen?", "Löschen", () => store.remove("katzenvorrat", ds.id)); },
+  refillVorrat(ds) {
+    const v = store.get("katzenvorrat", ds.id); if (!v) return;
+    store.update("katzenvorrat", v.id, { since: today() });
+    store.list("shopping").filter(i => !i.done && i.key === `katze|${v.name}`).forEach(i => store.update("shopping", i.id, { done: true }));
+    toast(`${v.name} aufgefüllt ✓`);
+  },
+  cookTimerStop(ds) { cook.timers.splice(Number(ds.val), 1); cookUpdate(); },
+  printFlyer() { try { window.print(); } catch { toast("Drucken ist hier nicht möglich"); } },
+  // To-dos
+  todoPerson(ds) { todoPerson = ds.val; render(); },
+  todoShowAll() { todoShowAll = !todoShowAll; render(); },
+  todoFilter(ds) { todoFilter = ds.val; render(); },
+  addTodoCat: () => todoCatSheet(),
+  deleteTodoCat(ds) {
+    if (TODO_CATS.some(([id]) => id === ds.id)) store.update("settings", "main", { hiddenTodoCats: [...(settings().hiddenTodoCats || []), ds.id] });
+    else store.remove("todoCats", ds.id);
+    if (todoCat === ds.id) todoCat = todoCats()[0]?.id || "";
+    if (todoFilter === ds.id) todoFilter = "";
+    toast("Kategorie gelöscht"); todoCatSheet();
+  },
+  moveTodoCat(ds) {
+    const ids = todoCats().map(c => c.id), i = ids.indexOf(ds.id), j = i + Number(ds.val);
+    if (i < 0 || j < 0 || j >= ids.length) return;
+    [ids[i], ids[j]] = [ids[j], ids[i]];
+    store.update("settings", "main", { todoCatOrder: ids });
+    todoCatSheet();
+  },
+  restoreTodoCats() { store.update("settings", "main", { hiddenTodoCats: [] }); toast("Standard-Kategorien wieder da ✓"); todoCatSheet(); },
+  doneTodo(ds) { store.remove("todos", ds.id); toast("Erledigt ✓"); if (navigator.vibrate) navigator.vibrate(20); },
+  deleteTodo: ds => store.remove("todos", ds.id),
+  // Wohnung
+  choreFilter(ds) { choreFilter = ds.val; render(); },
+  addChore: () => choreSheet(),
+  assignChore: ds => choreSheet(store.get("chores", ds.id)),
+  deleteChore(ds) { ask("Aufgabe löschen?", "Löschen", () => store.remove("chores", ds.id)); },
+  toggleChore(ds) {
+    const c = store.get("chores", ds.id);
+    const key = `${c.id}_${periodKey(c)}`;
+    if (store.get("choreDone", key)) store.remove("choreDone", key);
+    else { store.add("choreDone", { chore: c.id, period: periodKey(c), by: me() }, key); if (navigator.vibrate) navigator.vibrate(20); }
+  },
+  deleteEvent(ds) { ask("Termin löschen?", "Löschen", () => store.remove("events", ds.id)); }
+};
+
+document.addEventListener("click", e => {
+  // Auswahl-Knöpfe in Formularen
+  const segBtn = e.target.closest("[data-seg] button:not([data-act])");
+  if (segBtn) {
+    const wrap = segBtn.parentElement;
+    wrap.querySelectorAll("button").forEach(b => b.classList.toggle("on", b === segBtn));
+    wrap.previousElementSibling.value = segBtn.dataset.val;
+    if (wrap.dataset.seg === "todoCat") todoCat = segBtn.dataset.val;
+    return;
+  }
+  const el = e.target.closest("[data-act]");
+  if (!el) return;
+  const fn = actions[el.dataset.act];
+  if (fn) { e.preventDefault(); fn(el.dataset, el); }
+});
+
+document.addEventListener("submit", e => {
+  const f = e.target;
+  if (f.id === "setup-form") {
+    e.preventDefault();
+    const d = Object.fromEntries(new FormData(f).entries());
+    store.add("settings", { nameA: d.nameA.trim(), nameB: d.nameB.trim() }, "main");
+    safeLS.set("zuhause-ich", "a");
+    ensureThemes();
+    render();
+  } else if (f.id === "shop-form") {
+    e.preventDefault();
+    const v = f.text.value.trim();
+    f.text.value = "";
+    if (v) store.add("shopping", { text: v, done: false });
+    setTimeout(() => $("#shop-input")?.focus(), 0);
+  } else if (f.id === "todo-form") {
+    e.preventDefault();
+    const v = f.text.value.trim();
+    f.text.value = "";
+    if (v) store.add("todos", { text: v, cat: f.cat.value || todoCat, person: f.dataset.person, by: me(), done: false });
+    setTimeout(() => $("#todo-input")?.focus(), 0);
+  } else if (f.classList.contains("lern-form")) {
+    e.preventDefault();
+    const v = f.text.value.trim(), cat = f.dataset.cat || "";
+    f.text.value = "";
+    if (v) store.add("lernthemen", { text: v, done: false, person: me(), cat });
+    setTimeout(() => document.getElementById(`lern-input-${cat || "x"}`)?.focus(), 0);
+  } else if (f.id === "pack-form") {
+    e.preventDefault();
+    const v = f.text.value.trim();
+    f.text.value = "";
+    const t = store.get("trips", f.dataset.id);
+    if (v && t) store.update("trips", t.id, { packing: [...(t.packing || []), { id: newId(), text: v, done: false }] });
+    setTimeout(() => $("#pack-input")?.focus(), 0);
+  }
+});
+
+
+// ============================================================
+//  AUSBILDUNG (nur bei Anna): Lernliste, Wochenziel 4 Einheiten, 2-Stunden-Timer
+// ============================================================
+const LERN_ZIEL = 4, LERN_MS = 2 * 60 * 60 * 1000;
+const lernTimer = () => { try { return JSON.parse(safeLS.get("zuhause-lerntimer") || "null") || { running: false, startedAt: 0, elapsed: 0 }; } catch { return { running: false, startedAt: 0, elapsed: 0 }; } };
+const saveLernTimer = t => safeLS.set("zuhause-lerntimer", JSON.stringify(t));
+const lernElapsed = (t = lernTimer()) => t.elapsed + (t.running ? Date.now() - t.startedAt : 0);
+const lernWeek = () => { const k = weekInfo().key; return store.list("lerneinheiten").filter(s => s.person === me() && s.date && weekInfo(parseDate(s.date)).key === k); };
+const fmtClock = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 3600)}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}`; };
+
+function viewAusbildung() {
+  const t = lernTimer(), el = lernElapsed(t), done = lernWeek(), count = done.length;
+  const mine = store.list("lernthemen").filter(x => x.person === me());
+  const cats = store.list("lernkategorien").filter(c => c.person === me()).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+  const groups = [...cats.map(c => ({ c, items: mine.filter(x => x.cat === c.id) }))];
+  const loose = mine.filter(x => !x.cat || !cats.some(c => c.id === x.cat));
+  if (loose.length) groups.push({ c: { id: "", name: "Ohne Kategorie", emoji: "📌" }, items: loose });
+  const cur = t.topicId ? store.get("lernthemen", t.topicId) : null;
+  const curCat = cur ? cats.find(c => c.id === cur.cat) : null;
+  const pct = Math.min(100, (el / LERN_MS) * 100);
+  const state = t.running ? "running" : el > 0 ? "paused" : "idle";
+  const sortItems = a => a.sort((x, y) => (x.done - y.done) || ((x.createdAt || 0) - (y.createdAt || 0)));
+  return `
+    ${header("Ausbildung")}
+    <div class="hero lern-hero" style="background:var(--ausbildung)">
+      <div class="label">Lerneinheiten diese Woche</div>
+      <div class="big">${count} von ${LERN_ZIEL}</div>
+      <div class="lern-dots">${Array.from({ length: Math.max(LERN_ZIEL, count) }, (_, i) => `<span class="${i < count ? "on" : ""}"></span>`).join("")}</div>
+      <div class="small">${count >= LERN_ZIEL ? "Wochenziel geschafft 🎉" : `Noch ${LERN_ZIEL - count} Einheit${LERN_ZIEL - count > 1 ? "en" : ""} bis zum Wochenziel`}</div>
+    </div>
+    <div class="card lern-timer">
+      <h2>Heute lernen</h2>
+      <button class="lern-topic" data-act="lernChoose">${cur ? `<span class="lern-topic-cat">${esc(curCat ? `${curCat.emoji} ${curCat.name}` : "Ohne Kategorie")}</span><b>${esc(cur.text)}</b><span class="lern-topic-change">ändern</span>` : `<b>Thema wählen</b><span class="lern-topic-change">aus deinen Kategorien</span>`}</button>
+      <div class="lern-clock" id="lern-clock">${fmtClock(LERN_MS - el)}</div>
+      <div class="progress"><div id="lern-bar" style="width:${pct}%;background:var(--ausbildung)"></div></div>
+      <p class="note" style="padding:0">${state === "running" ? "Läuft. Nach 2 Stunden zählt die Einheit und das Thema wird abgehakt." : state === "paused" ? "Pausiert." : "Eine Lerneinheit dauert 2 Stunden, ein Thema pro Einheit."}</p>
+      <div class="row2">
+        ${state === "running" ? `<button class="btn primary" data-act="lernPause">Pausieren</button>` : `<button class="btn primary" data-act="lernStart">${state === "paused" ? "Weiterlernen" : "Lernen starten"}</button>`}
+        <button class="btn" data-act="lernReset" ${state === "idle" ? "disabled" : ""}>Zurücksetzen</button>
+      </div>
+    </div>
+    <div class="section-title">Lernkategorien <button data-act="addLernCat">＋ Kategorie</button></div>
+    ${groups.length ? groups.map(({ c, items }) => {
+      const d = items.filter(x => x.done).length;
+      return `<div class="card lern-cat">
+        <div class="lern-cat-head"><b>${esc(c.emoji || "📚")} ${esc(c.name)}</b><span class="chip">${d} / ${items.length}</span>
+          ${c.id ? `<button class="del" data-act="deleteLernCat" data-id="${c.id}" aria-label="Kategorie ${esc(c.name)} löschen">✕</button>` : ""}</div>
+        ${items.length ? `<div class="list">${sortItems(items).map(x => `
+          <div class="item ${x.done ? "done" : ""}">
+            <button class="check ${x.done ? "on" : ""}" data-act="toggleLern" data-id="${x.id}" aria-label="${x.done ? "Nicht erledigt" : "Erledigt"}">${x.done ? "✓" : ""}</button>
+            <div class="main" data-act="toggleLern" data-id="${x.id}"><div class="t">${esc(x.text)}</div>${t.topicId === x.id ? `<div class="s">Heute dran</div>` : ""}</div>
+            ${x.done ? "" : `<button class="btn small" data-act="lernPick" data-id="${x.id}">Heute</button>`}
+            <button class="del" data-act="deleteLern" data-id="${x.id}" aria-label="Löschen">✕</button>
+          </div>`).join("")}</div>` : ""}
+        <form class="addline lern-form" data-cat="${c.id}" style="margin:10px 0 0"><input class="input" id="lern-input-${c.id || "x"}" name="text" placeholder="Neues Thema für 2 Stunden" autocomplete="off"><button class="btn primary">＋</button></form>
+      </div>`;
+    }).join("") : `<div class="empty"><span class="e">📚</span>Leg zuerst eine Kategorie an, z. B. ein Fach.<br><button class="btn primary" style="margin-top:12px" data-act="addLernCat">＋ Kategorie anlegen</button></div>`}
+    ${done.length ? `<div class="section-title">Geschafft diese Woche</div><div class="list">${done.sort((a, b) => a.date.localeCompare(b.date)).map(s => `
+      <div class="item"><div class="ic">✅</div><div class="main"><div class="t">${s.topicText ? esc(s.topicText) : fmtDate(s.date, { weekday: "long", day: "numeric", month: "long" })}</div><div class="s">${fmtDate(s.date, { weekday: "long", day: "numeric", month: "long" })} · ${s.minutes} Minuten</div></div>
+      <button class="del" data-act="deleteLernSession" data-id="${s.id}" aria-label="Einheit löschen">✕</button></div>`).join("")}</div>` : ""}`;
+}
+function finishLernUnit() {
+  const t = lernTimer(), topic = t.topicId ? store.get("lernthemen", t.topicId) : null;
+  saveLernTimer({ running: false, startedAt: 0, elapsed: 0 });
+  store.add("lerneinheiten", { date: today(), minutes: LERN_MS / 60000, person: me(), topic: topic?.id || "", topicText: topic?.text || "" });
+  if (topic) store.update("lernthemen", topic.id, { done: true });
+  toast("Lerneinheit geschafft 🎓");
+}
+// Läuft jede Sekunde: Anzeige aktualisieren, nach 2 Stunden Einheit zählen
+setInterval(() => {
+  const t = lernTimer();
+  if (!t.running) return;
+  const el = lernElapsed(t);
+  if (el >= LERN_MS) { finishLernUnit(); return; }
+  const c = document.getElementById("lern-clock"), b = document.getElementById("lern-bar");
+  if (c) c.textContent = fmtClock(LERN_MS - el);
+  if (b) b.style.width = `${(el / LERN_MS) * 100}%`;
+}, 1000);
+const lernActions = {
+  lernStart() { const t = lernTimer(); saveLernTimer({ ...t, running: true, startedAt: Date.now() }); render(); },
+  lernPause() { const t = lernTimer(); saveLernTimer({ ...t, running: false, startedAt: 0, elapsed: lernElapsed(t) }); render(); },
+  lernReset() { ask("Timer zurücksetzen?", "Zurücksetzen", () => { saveLernTimer({ ...lernTimer(), running: false, startedAt: 0, elapsed: 0 }); render(); }); },
+  lernPick(ds) { saveLernTimer({ ...lernTimer(), topicId: ds.id }); closeSheet(); render(); },
+  lernChoose() {
+    const cats = store.list("lernkategorien").filter(c => c.person === me()).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+    const open = store.list("lernthemen").filter(x => x.person === me() && !x.done);
+    const groups = [...cats.map(c => ({ c, items: open.filter(x => x.cat === c.id) })), { c: { name: "Ohne Kategorie", emoji: "📌" }, items: open.filter(x => !x.cat || !cats.some(c => c.id === x.cat)) }].filter(g => g.items.length);
+    openSheet("Was lernst du heute?", groups.length ? groups.map(g => `<div class="grp-label">${esc(g.c.emoji || "📚")} ${esc(g.c.name)}</div><div class="list">${g.items.map(x => `<button type="button" class="item lern-pick" data-act="lernPick" data-id="${x.id}"><div class="main"><div class="t">${esc(x.text)}</div></div></button>`).join("")}</div>`).join("")
+      : `<p class="note">Noch keine offenen Themen. Leg unter „Lernkategorien“ welche an.</p>`);
+  },
+  addLernCat() {
+    openSheet("Neue Lernkategorie", `
+      <div class="addline"><input class="input" name="emoji" value="📚" style="flex:0 0 64px;text-align:center">
+      <input class="input" name="name" placeholder="z. B. Fach oder Lernfeld" required></div>
+      <button class="btn primary full">Kategorie anlegen</button>`, {
+      onSubmit(d) { if (d.name.trim()) store.add("lernkategorien", { name: d.name.trim(), emoji: (d.emoji || "📚").trim(), person: me() }); }
+    });
+  },
+  deleteLernCat(ds) {
+    const c = store.get("lernkategorien", ds.id);
+    ask(`„${c ? c.name : "Kategorie"}“ löschen?`, "Löschen", () => {
+      store.list("lernthemen").filter(x => x.cat === ds.id).forEach(x => store.remove("lernthemen", x.id));
+      store.remove("lernkategorien", ds.id);
+    });
+  },
+  toggleLern(ds) { const x = store.get("lernthemen", ds.id); if (x) store.update("lernthemen", x.id, { done: !x.done }); },
+  deleteLern(ds) { store.remove("lernthemen", ds.id); },
+  deleteLernSession(ds) { ask("Diese Einheit löschen?", "Löschen", () => store.remove("lerneinheiten", ds.id)); }
+};
+Object.assign(actions, lernActions);
+
+// ============================================================
+//  Laufende Katzen: ab und zu läuft eine Katze über die Startseite
+// ============================================================
+function sideCat(o) {
+  const f = o.fur, dark = !!o.bib, white = "#F6F3F0", paw = dark ? white : f;
+  const edge = dark ? "" : ` stroke="${o.stroke || "#d9dbe3"}" stroke-width="1"`;
+  const leg = (x, cls) => `<g class="leg ${cls}"><path d="M${x} 32 L${x} 49" stroke="${f}" stroke-width="5.5" stroke-linecap="round"/><ellipse cx="${x + 1}" cy="50" rx="3.6" ry="2.2" fill="${paw}"/></g>`;
+  return `<svg width="84" height="54" viewBox="0 0 90 58" aria-hidden="true">
+    <path class="walk-tail" d="M22 27 C9 24 6 10 13 4" fill="none" stroke="${f}" stroke-width="5.5" stroke-linecap="round"/>
+    ${leg(27, "leg-b")}${leg(59, "leg-a")}
+    <ellipse cx="44" cy="29" rx="24" ry="11" fill="${f}"${edge}/>
+    ${leg(33, "leg-a")}${leg(65, "leg-b")}
+    ${dark ? `<ellipse cx="63" cy="33" rx="6.5" ry="7" fill="${white}"/>` : ""}
+    <path d="M62 13 L62 1 L70 9 Z M73 10 L78 0 L81 12 Z" fill="${f}"${edge}/>
+    <path d="M63.5 10 L63.8 4.5 L67.5 8.5 Z M74.5 9.5 L77.5 4 L79 10.5 Z" fill="${o.ear}"/>
+    <circle cx="71" cy="19" r="11" fill="${f}"${edge}/>
+    ${o.muzzle ? `<ellipse cx="77" cy="24" rx="5.5" ry="4" fill="${o.muzzle}"/>` : ""}
+    <ellipse cx="76" cy="17.5" rx="2.4" ry="2.8" fill="${o.eye}"/><ellipse cx="76.5" cy="17.5" rx="0.8" ry="2.2" fill="#111"/>
+    <path d="M81 21 l1.8 1 -1.8 1 z" fill="${o.nose}"/>
+    <path d="M78 23 l9 -1 M78 24.5 l9 1" stroke="${o.whisker}" stroke-width="0.6" stroke-linecap="round"/>
+  </svg>`;
+}
+let catWalkTimer = null;
+function scheduleCatWalk(delay) { clearTimeout(catWalkTimer); catWalkTimer = setTimeout(catWalk, delay); }
+function catWalk(which) {
+  const onHome = !(location.hash || "#/").split("/")[1] && settings().nameA;
+  const calm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (onHome && !document.hidden && !calm && !document.querySelector(".walk-cat")) {
+    const i = Number.isInteger(which) ? which : Math.floor(Math.random() * OUR_CATS.length), c = OUR_CATS[i];
+    const el = document.createElement("div");
+    el.className = "walk-cat";
+    el.innerHTML = `${sideCat(c)}<span class="walk-name">${esc(c.name)}</span>`;
+    el.style.animationDuration = `${9 + Math.random() * 4}s`;
+    document.body.appendChild(el);
+    el.addEventListener("animationend", e => { if (e.target === el) el.remove(); });
+  }
+  if (!Number.isInteger(which)) scheduleCatWalk(25000 + Math.random() * 30000);
+}
+scheduleCatWalk(5000);
+
+// ============================================================
+//  Router & Rendern
+// ============================================================
+let pendingRender = false, rendering = false;
+function render() {
+  if (spinning) { pendingRender = true; return; }
+  if (rendering) return; // Änderungen während des Zeichnens fließen schon mit ein
+  rendering = true;
+  try { renderNow(); } finally { rendering = false; }
+}
+function renderNow() {
+  const app = $("#app");
+  // Eingaben, die gerade getippt werden, beim Neuzeichnen behalten
+  const active = document.activeElement;
+  const keep = active && active.id && app.contains(active) ? { id: active.id, value: active.value } : null;
+
+  applyTheme();
+  const [, area = "", tab, id] = (location.hash || "#/").split("/");
+  let html;
+  if (store.needsHousehold()) html = viewHousehold();
+  else if (store.mode === "cloud" && store.status === "verbinde…") html = `<div class="empty" style="padding-top:40vh"><span class="e">💞</span>Verbinde…</div>`;
+  else if (!settings().nameA && cloudBackup.pending) html = `<div class="empty" style="padding-top:40vh"><span class="e">☁️</span>Lade eure Daten…</div>`;
+  else if (!settings().nameA) html = viewSetup();
+  else if (area === "geld") html = viewGeld();
+  else if (area === "essen") html = viewEssen(tab, id);
+  else if (area === "sport") html = viewSport(tab);
+  else if (area === "freizeit") html = viewFreizeit(tab, id);
+  else if (area === "wohnung") html = viewWohnung();
+  else if (area === "ausbildung") html = viewAusbildung();
+  else if (area === "katzen") html = viewKatzen();
+  else html = viewHome();
+  app.innerHTML = html;
+
+  if (keep) {
+    const el = document.getElementById(keep.id);
+    if (el) { el.value = keep.value; el.focus(); }
+  }
+  drawWheel();
+  if (themesSheet.refresh) themesSheet.refresh();
+}
+
+// ============================================================
+//  Automatische Sicherung auf dem Claude-Server (nur in der Vorschau)
+//  Der ganze Datenstand liegt als ein Dokument im db des Artifacts,
+//  damit nichts verloren geht, wenn der Browser-Speicher geleert wird.
+// ============================================================
+const cloudBackup = { db: null, ref: null, pending: false, status: "", at: 0, lastJson: "", busy: false, again: false, timer: null, applying: false };
+const backupJson = () => JSON.stringify(store.data);
+async function startCloudBackup() {
+  if (store.mode !== "local" || !window.claude || typeof window.claude.use !== "function") return;
+  cloudBackup.pending = true; render();
+  const giveUp = setTimeout(() => { if (cloudBackup.pending) { cloudBackup.pending = false; render(); } }, 10000);
+  let db = null;
+  try { db = await window.claude.use("db"); } catch { }
+  if (!db) { cloudBackup.pending = false; clearTimeout(giveUp); render(); return; }
+  cloudBackup.db = db;
+  cloudBackup.ref = db.doc("zuhause/daten");
+  cloudBackup.ref.onSnapshot(snap => {
+    clearTimeout(giveUp);
+    const localAt = +(safeLS.get("zuhause-saved-at") || 0);
+    const hasLocal = !!settings().nameA;
+    if (snap.exists && !snap.metadata.hasPendingWrites) {
+      const d = snap.data() || {};
+      if (d.json && d.json !== backupJson() && (d.savedAt > localAt || !hasLocal)) {
+        try {
+          cloudBackup.applying = true;
+          store.replaceAll(JSON.parse(d.json));
+          safeLS.set("zuhause-saved-at", String(d.savedAt));
+          cloudBackup.lastJson = d.json;
+          if (!cloudBackup.status) toast("Eure Daten wurden aus der Sicherung geladen ☁️");
+        } catch { } finally { cloudBackup.applying = false; }
+      }
+      cloudBackup.at = Math.max(cloudBackup.at, d.savedAt || 0);
+    }
+    const first = !cloudBackup.status;
+    cloudBackup.status = "ok";
+    if (cloudBackup.pending) { cloudBackup.pending = false; }
+    if (first && hasLocal && (!snap.exists || localAt > cloudBackup.at)) scheduleBackup(0);
+    render();
+  }, () => { cloudBackup.status = "err"; cloudBackup.pending = false; clearTimeout(giveUp); render(); });
+}
+function scheduleBackup(delay = 1500) {
+  if (!cloudBackup.ref || cloudBackup.status === "err") return;
+  clearTimeout(cloudBackup.timer);
+  cloudBackup.timer = setTimeout(runBackup, delay);
+}
+async function runBackup() {
+  if (cloudBackup.busy) { cloudBackup.again = true; return; }
+  const json = backupJson();
+  if (json === cloudBackup.lastJson) return;
+  cloudBackup.busy = true;
+  try {
+    const savedAt = Date.now();
+    await cloudBackup.ref.set({ json, savedAt });
+    cloudBackup.lastJson = json; cloudBackup.at = savedAt; cloudBackup.status = "ok";
+  } catch (e) {
+    cloudBackup.status = e && e.code === "invalid_argument" && json.length > 250000 ? "big" : "err";
+    if (e && e.code === "unavailable") { cloudBackup.status = "ok"; setTimeout(() => scheduleBackup(0), 3000 + Math.random() * 2000); }
+  } finally {
+    cloudBackup.busy = false;
+    if (cloudBackup.again) { cloudBackup.again = false; scheduleBackup(0); }
+  }
+}
+function backupLine() {
+  if (!cloudBackup.db) return "";
+  if (cloudBackup.status === "err") return `<p class="note warn">Die automatische Sicherung ist gerade nicht erreichbar. Deine Einträge liegen trotzdem auf diesem Gerät.</p>`;
+  if (cloudBackup.status === "big") return `<p class="note warn">Die Daten sind zu groß für die automatische Sicherung. Bitte zusätzlich „Sichern“ nutzen.</p>`;
+  return `<p class="note" style="padding:0">☁️ Automatisch gesichert${cloudBackup.at ? ` · zuletzt ${new Date(cloudBackup.at).toLocaleString("de-DE", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}` : ""}. Öffnest du die Vorschau auf einem anderen Gerät, werden die Daten von hier geladen.</p>`;
+}
+
+window.addEventListener("hashchange", () => { closeSheet(); render(); window.scrollTo(0, 0); });
+store.onChange(() => {
+  if (!cloudBackup.applying && store.mode === "local") { safeLS.set("zuhause-saved-at", String(Date.now())); scheduleBackup(); }
+  render();
+  if (pendingRender && !spinning) { pendingRender = false; }
+});
+// nach dem Drehen nachholen
+setInterval(() => { if (pendingRender && !spinning) { pendingRender = false; render(); } }, 300);
+
+(async () => {
+  try { await store.init(); }
+  catch (err) { console.error(err); toast("Sync konnte nicht starten"); }
+  render();
+  startCloudBackup();
+  if ("serviceWorker" in navigator && location.protocol === "https:") {
+    navigator.serviceWorker.register("sw.js").catch(() => { });
+  }
+})();
