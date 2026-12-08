@@ -2620,6 +2620,113 @@ const lernActions = {
 Object.assign(actions, lernActions);
 
 // ============================================================
+//  STUDIUM (nur beim Nicht-Anna-Nutzer): Semesterübersicht mit Prüfungen
+//  Die eigenen Module kommen per Einfüge-Code in die (private) Datenbank, nicht in den Code.
+// ============================================================
+const STU_STATUS = [["offen", "Offen"], ["angemeldet", "Angemeldet"], ["geschrieben", "Geschrieben"], ["bestanden", "Bestanden"], ["anerkannt", "Anerkannt"]];
+const stuOpen = m => m.status === "offen" || m.status === "angemeldet";
+const stuStatusText = m => m.status === "geschrieben" ? "Geschrieben · Note fehlt"
+  : m.status === "bestanden" ? `Bestanden${m.grade ? ` · ${m.grade}` : ""}`
+  : (STU_STATUS.find(s => s[0] === m.status) || STU_STATUS[0])[1];
+const studiumSem = () => Number(settings().studiumSem) || 1;
+const stuModules = () => store.list("studium", "createdAt", false);
+const stuDaysText = d => d === 0 ? "heute" : d === 1 ? "morgen" : d > 0 ? `noch ${d} Tage` : `vor ${-d} Tag${d === -1 ? "" : "en"}`;
+function studiumUpcoming() {
+  return stuModules().filter(m => m.date && stuOpen(m) && daysUntil(m.date) >= 0)
+    .map(m => ({ title: m.name, emoji: "🎓", date: m.date, href: "#/studium" }));
+}
+function studiumSub() {
+  const all = stuModules();
+  if (!all.length) return "Semester eintragen";
+  const next = studiumUpcoming().map(x => ({ ...x, days: daysUntil(x.date) })).sort((a, b) => a.days - b.days)[0];
+  if (!next) return "Keine Prüfung geplant";
+  return next.days === 0 ? `${next.title} heute` : `${next.title} in ${next.days} Tag${next.days === 1 ? "" : "en"}`;
+}
+// Einfüge-Code: JSON-Liste (oder {modules:[...]}); gleiche Module (Name + Semester) werden aktualisiert
+function importStudium(text) {
+  let raw = JSON.parse(String(text || "").trim());
+  if (raw && !Array.isArray(raw)) raw = raw.modules;
+  if (!Array.isArray(raw) || !raw.length || raw.some(m => !m || typeof m.name !== "string" || !m.name.trim())) throw new Error("ungültig");
+  const t0 = Date.now();
+  raw.forEach((m, i) => {
+    const obj = { name: m.name.trim(), sem: Number(m.sem) || 1, ects: Number(m.ects) || 0, form: m.form || "",
+      status: STU_STATUS.some(s => s[0] === m.status) ? m.status : "offen", grade: m.grade != null ? String(m.grade) : "", date: m.date || "" };
+    const ex = stuModules().find(x => x.name === obj.name && Number(x.sem) === obj.sem);
+    if (ex) store.update("studium", ex.id, obj); else store.add("studium", { ...obj, createdAt: t0 + i });
+  });
+  return raw.length;
+}
+function stuSort(list) {
+  const rank = m => stuOpen(m) ? (m.date ? 0 : 1) : 2;
+  return list.sort((a, b) => rank(a) - rank(b) || (a.date || "").localeCompare(b.date || "") || (a.createdAt || 0) - (b.createdAt || 0));
+}
+function stuRow(m) {
+  const d = m.date ? daysUntil(m.date) : null;
+  return `<div class="item stu-row stu-${esc(m.status)}" data-act="editStudium" data-id="${m.id}">
+    <div class="main"><div class="t">${esc(m.name)}</div>
+      <div class="s">${esc(m.form || "Prüfung")}${m.ects ? ` · ${m.ects} ECTS` : ""}${m.date ? ` · ${fmtDate(m.date, { day: "numeric", month: "short", year: "numeric" })}` : ""}${m.date && stuOpen(m) ? ` · <b>${stuDaysText(d)}</b>` : ""}</div></div>
+    <span class="stu-badge">${esc(stuStatusText(m))}</span></div>`;
+}
+function viewStudium() {
+  const all = stuModules(), sem = studiumSem();
+  const sems = [...new Set([sem, ...all.map(m => Number(m.sem) || 1)])].sort((a, b) => a - b);
+  const cur = stuSort(all.filter(m => (Number(m.sem) || 1) === sem));
+  const next = studiumUpcoming().map(x => ({ ...x, days: daysUntil(x.date) })).sort((a, b) => a.days - b.days)[0];
+  const open = cur.filter(stuOpen).length;
+  return `
+    ${header("Studium")}
+    <div class="hero stu-hero" style="background:var(--studium)">
+      ${next ? `<div class="label">Nächste Prüfung</div><div class="big">${next.days === 0 ? "Heute!" : `${next.days} Tag${next.days === 1 ? "" : "e"}`}</div><div class="small">${esc(next.title)} · ${fmtDate(next.date, { weekday: "short", day: "numeric", month: "short" })}</div>`
+        : `<div class="big">🎓</div><div class="small">${all.length ? "Gerade keine Prüfung geplant" : "Trag dein Semester ein, dann siehst du hier, was ansteht."}</div>`}
+      ${all.length ? `<div class="small">${open ? `${open} offen in diesem Semester` : "In diesem Semester ist alles erledigt 🎉"}</div>` : ""}
+    </div>
+    <div class="section-title">
+      <span class="stu-semnav"><button type="button" data-act="studiumSem" data-val="-1" ${sem <= 1 ? "disabled" : ""} aria-label="Semester zurück">‹</button> ${sem}. Semester <button type="button" data-act="studiumSem" data-val="1" aria-label="Semester vor">›</button></span>
+      <button type="button" data-act="editStudium">＋ Modul</button></div>
+    <div class="list stu-sem-current">${cur.length ? cur.map(stuRow).join("") : `<p class="note">Für dieses Semester ist noch nichts eingetragen.</p>`}</div>
+    ${sems.filter(s => s !== sem).map(s => { const ms = stuSort(all.filter(m => (Number(m.sem) || 1) === s)), done = ms.filter(m => !stuOpen(m)).length;
+      return `<details class="stu-other"><summary>${s}. Semester <span>${done} von ${ms.length} erledigt</span></summary><div class="list">${ms.map(stuRow).join("")}</div></details>`; }).join("")}
+    <button type="button" class="btn full" style="margin-top:14px" data-act="studiumImport">Module einfügen</button>`;
+}
+function studiumSheet(m) {
+  const isNew = !m; m = m || { name: "", sem: studiumSem(), ects: "", form: "Klausur", status: "offen", grade: "", date: "" };
+  openSheet(isNew ? "Modul hinzufügen" : esc(m.name), `
+    <label class="field"><span>Modul</span><input class="input" name="name" value="${esc(m.name)}" required></label>
+    <div class="addline">
+      <label class="field" style="flex:1"><span>Semester</span><input class="input" type="number" min="1" name="sem" value="${esc(m.sem)}"></label>
+      <label class="field" style="flex:1"><span>ECTS</span><input class="input" type="number" min="0" name="ects" value="${esc(m.ects)}"></label></div>
+    <label class="field"><span>Prüfungsart</span><input class="input" name="form" value="${esc(m.form)}" placeholder="z.B. Klausur"></label>
+    <label class="field"><span>Datum (Prüfung oder Abgabe)</span><input class="input" type="date" name="date" value="${esc(m.date)}"></label>
+    <label class="field"><span>Status</span><select class="input" name="status">${STU_STATUS.map(([k, l]) => `<option value="${k}" ${k === m.status ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+    <label class="field stu-grade"><span>Note</span><input class="input" name="grade" value="${esc(m.grade)}" placeholder="z.B. 2,3" inputmode="decimal"></label>
+    <button class="btn primary full">Speichern</button>
+    ${isNew ? "" : `<button type="button" class="btn full" style="margin-top:8px" data-act="deleteStudium" data-id="${m.id}">Modul löschen</button>`}`, {
+    onSubmit(d) {
+      const obj = { name: d.name.trim(), sem: Number(d.sem) || 1, ects: Number(d.ects) || 0, form: d.form.trim(), date: d.date || "", status: d.status, grade: d.status === "bestanden" ? d.grade.trim() : "" };
+      if (!obj.name) return false;
+      if (isNew) store.add("studium", obj); else store.update("studium", m.id, obj);
+    }
+  });
+}
+const studiumActions = {
+  editStudium: ds => studiumSheet(ds.id ? store.get("studium", ds.id) : null),
+  deleteStudium(ds) { closeSheet(); ask("Modul löschen?", "Löschen", () => store.remove("studium", ds.id)); },
+  studiumSem(ds) { const n = Math.max(1, studiumSem() + Number(ds.val)); store.add("settings", { ...settings(), studiumSem: n }, "main"); },
+  studiumImport() {
+    openSheet("Module einfügen", `
+      <p class="note" style="margin-top:0">Füge hier den Code mit deinen Modulen ein. Schon vorhandene Module werden aktualisiert, nicht doppelt angelegt.</p>
+      <textarea class="input" name="code" rows="6" style="font-family:monospace;font-size:12px" required></textarea>
+      <button class="btn primary full" style="margin-top:10px">Einfügen</button>`, {
+      onSubmit(d) {
+        try { const n = importStudium(d.code); toast(`${n} Module übernommen 🎓`); }
+        catch { toast("Code nicht lesbar"); return false; }
+      }
+    });
+  }
+};
+Object.assign(actions, studiumActions);
+
+// ============================================================
 //  Laufende Katzen: ab und zu läuft eine Katze über die Startseite
 // ============================================================
 function sideCat(o) {
@@ -2781,6 +2888,7 @@ function renderNow() {
   else if (area === "wohnung") html = viewWohnung();
   else if (area === "ausbildung") { ensureLernCats(); html = viewAusbildung(); }
   else if (area === "katzen") html = viewKatzen();
+  else if (area === "studium" && !isAnna()) html = viewStudium();
   else html = viewHome();
   app.innerHTML = html;
 
