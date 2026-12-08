@@ -156,7 +156,10 @@ class Store {
   // ---------- Backup ----------
   exportJSON() { return JSON.stringify(this.data, null, 2); }
   importJSON(text) {
-    const obj = JSON.parse(text);
+    let obj = JSON.parse(text);
+    // Auch das Format der automatischen Sicherung ({ json: "...", savedAt }) annehmen
+    if (obj && typeof obj.json === "string") obj = JSON.parse(obj.json);
+    if (!obj || typeof obj !== "object" || !obj.settings) throw new Error("kein Backup");
     COLLECTIONS.forEach(col => {
       Object.values(obj[col] || {}).forEach(item => this.add(col, item, item.id || newId()));
     });
