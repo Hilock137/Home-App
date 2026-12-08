@@ -1,5 +1,5 @@
-import { store, safeLS, newId } from "./store.js?v=53";
-import { DISH_RECIPES, CATEGORIES } from "./recipes-data.js?v=53";
+import { store, safeLS, newId } from "./store.js?v=54";
+import { DISH_RECIPES, CATEGORIES } from "./recipes-data.js?v=54";
 
 // ============================================================
 //  Hilfsfunktionen
@@ -322,13 +322,13 @@ function viewHomeMiami() {
         <button class="mh-gear" data-act="openSettings" aria-label="Einstellungen">${ticon("gear", 20)}</button></div>
     </div>
     ${essen}
-    <div class="mh-grid${isAnna() ? " with-lern" : ""}">
+    <div class="mh-grid with-lern">
       ${tile("#/sport", "sport", "sport", "Sport", "Fortschritte & Workout", 150)}
       ${tile("#/geld", "geld", "geld", "Geld", p.balText, 80)}
       ${tile("#/freizeit", "freizeit", "freizeit", "Freizeit", "Urlaub, Ideen, Termine", 80)}
       ${tile("#/wohnung", "wohnung", "wohnung", "Wohnung", "Wochenplan", 90)}
       ${tile("#/katzen", "katzen", "katze", "Katzen", katzenSub(), 90)}
-      ${isAnna() ? tile("#/ausbildung", "ausbildung", "buch", "Ausbildung", lernSub(), 90) : ""}
+      ${isAnna() ? tile("#/ausbildung", "ausbildung", "buch", "Ausbildung", lernSub(), 90) : tile("#/studium", "studium", "buch", "Studium", studiumSub(), 90)}
     </div>
     ${p.below}`;
 }
@@ -365,7 +365,7 @@ function viewHomePinnwand() {
       ${note("#/freizeit", "freizeit", "freizeit", "Freizeit", "Urlaub, Ideen, Termine", "#FFD23F")}
       ${note("#/wohnung", "wohnung", "wohnung", "Wohnung", "Wochenplan & Aufgaben", "#2E7D5B")}
       ${note("#/katzen", "katzen", "katze", "Katzen", katzenSub(), "#FF7A3D")}
-      ${isAnna() ? note("#/ausbildung", "ausbildung", "buch", "Ausbildung", lernSub(), "#7C4DFF") : ""}
+      ${isAnna() ? note("#/ausbildung", "ausbildung", "buch", "Ausbildung", lernSub(), "#7C4DFF") : note("#/studium", "studium", "buch", "Studium", studiumSub(), "#00A3A3")}
     </div>
     ${p.below}`;
 }
@@ -1740,7 +1740,7 @@ function upcoming() {
   // Monatstag am selben Tag wie ein Jahrestag (gleiches Startdatum) nicht doppelt zeigen
   const ev = evRaw.filter(x => !(x.rep === "monthly" && evRaw.some(y => y.rep === "yearly" && y.date === x.date && y.origin === x.origin)));
   const tr = store.list("trips").filter(t => t.from).map(t => ({ title: t.title, emoji: t.emoji || "✈️", date: t.from, href: `#/freizeit/reise/${t.id}` }));
-  return [...ev, ...tr].map(x => ({ ...x, days: daysUntil(x.date) })).filter(x => x.days >= 0).sort((a, b) => a.days - b.days);
+  return [...ev, ...tr, ...studiumUpcoming()].map(x => ({ ...x, days: daysUntil(x.date) })).filter(x => x.days >= 0).sort((a, b) => a.days - b.days);
 }
 // To-do-Kategorien verwalten: anlegen und löschen (auch die vorgegebenen)
 function todoCatSheet() {
@@ -1787,7 +1787,7 @@ function eventsBox() {
 function nextCountdown() {
   const ev = store.list("events").map(e => ({ title: e.title, emoji: e.emoji, date: nextOccurrence(e), href: "#/freizeit/termine" }));
   const tr = store.list("trips").filter(t => t.from).map(t => ({ title: t.title, emoji: t.emoji || "✈️", date: t.from, href: `#/freizeit/reise/${t.id}` }));
-  const all = [...ev, ...tr].map(x => ({ ...x, days: daysUntil(x.date) })).filter(x => x.days >= 0).sort((a, b) => a.days - b.days);
+  const all = [...ev, ...tr, ...studiumUpcoming()].map(x => ({ ...x, days: daysUntil(x.date) })).filter(x => x.days >= 0).sort((a, b) => a.days - b.days);
   return all[0];
 }
 
