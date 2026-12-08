@@ -1,5 +1,5 @@
-import { store, safeLS, newId } from "./store.js?v=46";
-import { DISH_RECIPES, CATEGORIES } from "./recipes-data.js?v=46";
+import { store, safeLS, newId } from "./store.js?v=47";
+import { DISH_RECIPES, CATEGORIES } from "./recipes-data.js?v=47";
 
 // ============================================================
 //  Hilfsfunktionen
