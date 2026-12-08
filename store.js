@@ -30,7 +30,7 @@ class Store {
     this.listeners = new Set();
     this.mode = "local";
     this.household = null;
-    this.status = "lokal";
+    this.status = "lokal"; this.allLoaded = true;
   }
 
   onChange(fn) { this.listeners.add(fn); }
@@ -56,7 +56,7 @@ class Store {
       if (raw) {
         try { Object.assign(this.data, JSON.parse(raw)); } catch { }
       }
-      this.status = "lokal";
+      this.status = "lokal"; this.allLoaded = true;
       return;
     }
     // Einladungslink ?haushalt=CODE übernehmen
@@ -88,6 +88,7 @@ class Store {
   }
 
   async connect() {
+    this.allLoaded = false;
     this.status = "verbinde…";
     this.emit();
     try { await this._connect(); }
@@ -118,6 +119,8 @@ class Store {
         snap.forEach(d => obj[d.id] = { ...fromFs(d.data()), id: d.id });
         this.data[col] = obj;
         loaded.add(col);
+        // erst wenn ALLE Listen einmal geladen sind, dürfen Standard-Einträge angelegt werden
+        this.allLoaded = loaded.size === COLLECTIONS.length;
         // erst "fertig", wenn die Einstellungen da sind (sonst blitzt die Einrichtung auf)
         this.status = loaded.has("settings") ? "synchronisiert" : "verbinde…";
         this.emit();
