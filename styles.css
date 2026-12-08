@@ -530,7 +530,7 @@ body[data-theme="pinnwand"] .check.on { color: #fff; }
 .ph-cloud { position: absolute; left: 0; bottom: 0; }
 .ph-cats { position: absolute; left: 22px; bottom: 26px; display: flex; align-items: flex-end; gap: 2px; }
 .ph-catrow { position: relative; }
-.ph-napf { flex: none; padding: 0 0 2px; margin: 0 0 0 auto; border: 0; background: none; cursor: pointer; line-height: 0; -webkit-tap-highlight-color: transparent; }
+.ph-napf { position: relative; z-index: 4; flex: none; padding: 0 0 2px; margin: 0 0 0 auto; border: 0; background: none; cursor: pointer; line-height: 0; -webkit-tap-highlight-color: transparent; }
 .ph-napf svg { display: block; overflow: visible; }
 .ph-napf:active svg { transform: scale(.95); }
 .napf-cat { position: absolute; width: 60px; height: 39px; z-index: 3; pointer-events: none; will-change: transform; }
@@ -538,10 +538,40 @@ body[data-theme="pinnwand"] .check.on { color: #fff; }
 .napf-cat .leg { transform-box: fill-box; transform-origin: 50% 0; animation: legSwing .32s ease-in-out infinite alternate; }
 .napf-cat .leg-b { animation-direction: alternate-reverse; }
 .napf-cat .walk-tail { transform-box: fill-box; transform-origin: 100% 100%; animation: tailSway .7s ease-in-out infinite alternate; }
-.napf-cat.eating .leg { animation: none; }
-.napf-cat.eating svg { transform-origin: 30% 90%; animation: napfEat .5s ease-in-out infinite alternate; }
-.napf-cat.eating .walk-tail { animation-duration: 1.4s; }
-@keyframes napfEat { from { transform: rotate(9deg); } to { transform: rotate(13deg) translateY(1px); } }
+.sc-tongue { opacity: 0; }
+.napf-cat .sc-head, .napf-cat .sc-body, .napf-cat .walk-tail, .napf-cat .leg, .napf-cat .sc-eye, .napf-cat .sc-tongue { transition: transform .35s ease, opacity .2s; }
+.napf-cat .sc-head { transform-box: view-box; transform-origin: 61px 26px; }
+.napf-cat .sc-eye { transform-box: fill-box; transform-origin: 50% 50%; }
+.napf-cat .sc-tongue { transform-box: fill-box; transform-origin: 20% 0%; }
+.napf-cat[data-st] .leg { animation: none; transform-origin: 50% 100%; }
+.napf-cat[data-st] .walk-tail { animation: napfTail 1.8s ease-in-out infinite alternate; }
+/* schnuppern: Kopf halb runter, Nase zuckt */
+.napf-cat[data-st="sniff"] .sc-head { animation: napfSniff .16s ease-in-out infinite alternate; }
+/* fressen und trinken: vorne einknicken, Kopf tief in den Napf */
+.napf-cat[data-st="eat"] .sc-body, .napf-cat[data-st="drink"] .sc-body { transform: translate(1px, 2.5px) rotate(4deg); transform-box: fill-box; transform-origin: 10% 50%; }
+.napf-cat[data-st="eat"] .front, .napf-cat[data-st="drink"] .front { transform: scaleY(.8); }
+.napf-cat[data-st="eat"] .hind, .napf-cat[data-st="drink"] .hind { transform: scaleY(.88); }
+.napf-cat[data-st="eat"] .walk-tail, .napf-cat[data-st="drink"] .walk-tail { translate: 0 3px; }
+.napf-cat[data-st="eat"] .sc-head { animation: napfChew .62s ease-in-out infinite; }
+.napf-cat[data-st="eat"] .sc-eye { transform: scaleY(.45); }
+.napf-cat[data-st="drink"] .sc-head { animation: napfLap .24s ease-in-out infinite alternate; }
+.napf-cat[data-st="drink"] .sc-eye { transform: scaleY(.25); }
+.napf-cat[data-st="drink"] .sc-tongue { opacity: 1; animation: napfTongue .24s ease-in-out infinite alternate; }
+/* danach Maul lecken */
+.napf-cat[data-st="lick"] .sc-head { transform: rotate(-4deg); }
+.napf-cat[data-st="lick"] .sc-tongue { opacity: 1; animation: napfLick .35s ease-in-out 2 alternate; }
+@keyframes napfSniff { from { transform: rotate(20deg); } to { transform: rotate(24deg) translateY(.6px); } }
+@keyframes napfChew { 0% { transform: translateY(3px) rotate(40deg); } 35% { transform: translateY(3px) rotate(46deg); } 60% { transform: translateY(2.5px) rotate(37deg); } 100% { transform: translateY(3px) rotate(40deg); } }
+@keyframes napfLap { from { transform: translateY(3.5px) rotate(43deg); } to { transform: translateY(3px) rotate(39deg); } }
+@keyframes napfTongue { from { transform: scale(1.1, 1.2); } to { transform: scale(.6, .3); } }
+@keyframes napfLick { from { transform: translate(-1px, -1px) rotate(-30deg) scale(.7); } to { transform: translate(1px, -3px) rotate(-70deg) scale(1); } }
+@keyframes napfTail { from { transform: rotate(-4deg); } to { transform: rotate(6deg); } }
+.ph-napf .kib { transition: opacity .25s, transform .25s; transform-box: fill-box; transform-origin: 50% 50%; }
+.ph-napf .kib.gone { opacity: 0; transform: scale(.3); }
+.ph-napf .napf-ripple { opacity: 0; transform-box: fill-box; transform-origin: 50% 50%; }
+.ph-napf.drinking .napf-ripple { animation: napfRipple 1.1s ease-out infinite; }
+.ph-napf.drinking .napf-ripple.r2 { animation-delay: .55s; }
+@keyframes napfRipple { from { opacity: .9; transform: scale(.4); } to { opacity: 0; transform: scale(2.6); } }
 @media (prefers-reduced-motion: reduce) { .napf-cat { display: none; } }
 .ph-pin { position: absolute; top: -14px; left: 50%; margin-left: -11px; overflow: visible; }
 .ph-plan { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 20px 18px 14px; margin-bottom: 22px; background: #fff; border-radius: 4px;

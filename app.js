@@ -2301,17 +2301,20 @@ function sideCat(o) {
   const leg = (x, cls) => `<g class="leg ${cls}"><path d="M${x} 32 L${x} 49" stroke="${f}" stroke-width="5.5" stroke-linecap="round"/><ellipse cx="${x + 1}" cy="50" rx="3.6" ry="2.2" fill="${paw}"/></g>`;
   return `<svg width="84" height="54" viewBox="0 0 90 58" aria-hidden="true">
     <path class="walk-tail" d="M22 27 C9 24 6 10 13 4" fill="none" stroke="${f}" stroke-width="5.5" stroke-linecap="round"/>
-    ${leg(27, "leg-b")}${leg(59, "leg-a")}
-    <ellipse cx="44" cy="29" rx="24" ry="11" fill="${f}"${edge}/>
-    ${leg(33, "leg-a")}${leg(65, "leg-b")}
-    ${dark ? `<ellipse cx="63" cy="33" rx="6.5" ry="7" fill="${white}"/>` : ""}
-    <path d="M62 13 L62 1 L70 9 Z M73 10 L78 0 L81 12 Z" fill="${f}"${edge}/>
-    <path d="M63.5 10 L63.8 4.5 L67.5 8.5 Z M74.5 9.5 L77.5 4 L79 10.5 Z" fill="${o.ear}"/>
-    <circle cx="71" cy="19" r="11" fill="${f}"${edge}/>
-    ${o.muzzle ? `<ellipse cx="77" cy="24" rx="5.5" ry="4" fill="${o.muzzle}"/>` : ""}
-    <ellipse cx="76" cy="17.5" rx="2.4" ry="2.8" fill="${o.eye}"/><ellipse cx="76.5" cy="17.5" rx="0.8" ry="2.2" fill="#111"/>
-    <path d="M81 21 l1.8 1 -1.8 1 z" fill="${o.nose}"/>
-    <path d="M78 23 l9 -1 M78 24.5 l9 1" stroke="${o.whisker}" stroke-width="0.6" stroke-linecap="round"/>
+    ${leg(27, "leg-b hind")}${leg(59, "leg-a front")}
+    <g class="sc-body"><ellipse cx="44" cy="29" rx="24" ry="11" fill="${f}"${edge}/></g>
+    ${leg(33, "leg-a hind")}${leg(65, "leg-b front")}
+    <g class="sc-head">
+      ${dark ? `<ellipse cx="63" cy="33" rx="6.5" ry="7" fill="${white}"/>` : ""}
+      <path d="M62 13 L62 1 L70 9 Z M73 10 L78 0 L81 12 Z" fill="${f}"${edge}/>
+      <path d="M63.5 10 L63.8 4.5 L67.5 8.5 Z M74.5 9.5 L77.5 4 L79 10.5 Z" fill="${o.ear}"/>
+      <circle cx="71" cy="19" r="11" fill="${f}"${edge}/>
+      ${o.muzzle ? `<ellipse cx="77" cy="24" rx="5.5" ry="4" fill="${o.muzzle}"/>` : ""}
+      <path class="sc-tongue" d="M78.5 26 Q80 31 82.5 27.5" fill="#F28AA0" stroke="#D9667E" stroke-width=".5"/>
+      <g class="sc-eye"><ellipse cx="76" cy="17.5" rx="2.4" ry="2.8" fill="${o.eye}"/><ellipse cx="76.5" cy="17.5" rx="0.8" ry="2.2" fill="#111"/></g>
+      <path d="M81 21 l1.8 1 -1.8 1 z" fill="${o.nose}"/>
+      <path d="M78 23 l9 -1 M78 24.5 l9 1" stroke="${o.whisker}" stroke-width="0.6" stroke-linecap="round"/>
+    </g>
   </svg>`;
 }
 let catWalkTimer = null;
@@ -2342,10 +2345,12 @@ function napfSvg() {
       <ellipse cx="39" cy="30" rx="37" ry="4" fill="#1F2A44" opacity=".12"/>
       <path d="M4 14 H36 L32 29 Q31 31 28 31 H12 Q9 31 8 29 Z" fill="#E5574F"/>
       <ellipse cx="20" cy="14" rx="16" ry="4" fill="#C9403A"/>
-      <circle cx="13" cy="13.5" r="2.4" fill="#8A5A3B"/><circle cx="18" cy="12.6" r="2.4" fill="#9C6644"/><circle cx="23" cy="13.6" r="2.4" fill="#8A5A3B"/><circle cx="27.5" cy="12.8" r="2.2" fill="#9C6644"/><circle cx="16" cy="15.2" r="2" fill="#7A4E33"/><circle cx="21.5" cy="15.4" r="2" fill="#9C6644"/>
+      <g class="napf-food">${[[13, 13.5, 2.4, "#8A5A3B"], [18, 12.6, 2.4, "#9C6644"], [23, 13.6, 2.4, "#8A5A3B"], [27.5, 12.8, 2.2, "#9C6644"], [16, 15.2, 2, "#7A4E33"], [21.5, 15.4, 2, "#9C6644"], [10, 15, 1.8, "#9C6644"], [26, 15.3, 1.9, "#7A4E33"]].map(([x, y, r, c]) => `<circle class="kib" cx="${x}" cy="${y}" r="${r}" fill="${c}"/>`).join("")}</g>
       <path d="M42 14 H74 L70 29 Q69 31 66 31 H50 Q47 31 46 29 Z" fill="#4F86C6"/>
       <ellipse cx="58" cy="14" rx="16" ry="4" fill="#9FD3F5"/>
       <path d="M52 13.4 Q56 12.4 60 13.4" stroke="#fff" stroke-width="1" fill="none" opacity=".8"/>
+      <ellipse class="napf-ripple r1" cx="60" cy="14" rx="4" ry="1.1" fill="none" stroke="#fff" stroke-width=".8"/>
+      <ellipse class="napf-ripple r2" cx="60" cy="14" rx="4" ry="1.1" fill="none" stroke="#fff" stroke-width=".8"/>
       <text x="20" y="25.5" text-anchor="middle" font-family="Patrick Hand, cursive" font-size="8" fill="#fff">Mjam</text>
     </svg></button>`;
 }
@@ -2363,7 +2368,9 @@ function napfVisit(which) {
   const W = 60, H = 39; // Größe der laufenden Katze
   const sx = rb.left - r0.left + rb.width / 2 - W / 2, sy = rb.bottom - r0.top - H;
   const gy = r0.height - H - 1;                       // Boden neben der Wolke
-  const ex = rn.left - r0.left + (Math.random() < .5 ? 12 : 50) - W * .9; // Nase über Futter oder Wasser
+  const drink = Math.random() < .45;
+  const ex = rn.left - r0.left + (drink ? 57 : 20) - W * .83; // Maul über Wasser oder Futter
+  const ey = gy - 6;                                   // steht hinter dem Napf
   const el = document.createElement("div");
   el.className = "napf-cat";
   el.innerHTML = sideCat(OUR_CATS[i]);
@@ -2371,7 +2378,7 @@ function napfVisit(which) {
   btn.style.visibility = "hidden";
   row.appendChild(el);
   const pos = (x, y, flip) => `translate(${x}px, ${y}px) scaleX(${flip ? -1 : 1})`;
-  const hop = 700, walk = Math.max(900, Math.abs(ex - sx) * 22), eat = 4000 + Math.random() * 2500;
+  const hop = 700, walk = Math.max(900, Math.abs(ex - sx) * 22), eat = (drink ? 5500 : 7000) + Math.random() * 2500;
   const total = hop * 2 + walk * 2 + eat, t = ms => ms / total;
   const midX = sx + Math.min(40, (ex - sx) / 2);
   const a = el.animate([
@@ -2379,18 +2386,30 @@ function napfVisit(which) {
     { offset: t(150), transform: pos(sx, sy, false), opacity: 1 },
     { offset: t(hop * .5), transform: pos((sx + midX) / 2, sy - 16, false) },
     { offset: t(hop), transform: pos(midX, gy, false) },
-    { offset: t(hop + walk), transform: pos(ex, gy, false) },
-    { offset: t(hop + walk + eat - 250), transform: pos(ex, gy, false) },
-    { offset: t(hop + walk + eat), transform: pos(ex, gy, true) },
+    { offset: t(hop + walk), transform: pos(ex, ey, false) },
+    { offset: t(hop + walk + eat - 250), transform: pos(ex, ey, false) },
+    { offset: t(hop + walk + eat), transform: pos(ex, ey, true) },
     { offset: t(hop + walk * 2 + eat), transform: pos(midX, gy, true) },
     { offset: t(hop * 1.5 + walk * 2 + eat), transform: pos((sx + midX) / 2, sy - 16, true) },
     { offset: t(total - 150), transform: pos(sx, sy, true), opacity: 1 },
     { offset: 1, transform: pos(sx, sy, true), opacity: 0 }
   ], { duration: total, easing: "linear", fill: "forwards" });
-  // Beim Fressen stehen bleiben und den Kopf senken
-  const eatOn = setTimeout(() => el.classList.add("eating"), hop + walk);
-  const eatOff = setTimeout(() => el.classList.remove("eating"), hop + walk + eat);
-  const done = () => { clearTimeout(eatOn); clearTimeout(eatOff); el.remove(); btn.style.visibility = ""; napfBusy = false; };
+  // Am Napf: anhalten, schnuppern, hinkauern und fressen bzw. Wasser schlecken, danach Maul lecken
+  const t0 = hop + walk, timers = [], at = (ms, fn) => timers.push(setTimeout(fn, t0 + ms));
+  const state = st => { el.dataset.st = st; };
+  at(0, () => state("stand"));
+  at(350, () => state("sniff"));
+  at(1200, () => { state(drink ? "drink" : "eat"); if (drink) napf.classList.add("drinking"); });
+  if (!drink) {
+    // ab und zu verschwindet ein Bröckchen; ist der Napf fast leer, wird beim nächsten Mal aufgefüllt
+    const kibs = [...napf.querySelectorAll(".kib:not(.gone)")];
+    if (kibs.length <= 2) napf.querySelectorAll(".kib").forEach(k => k.classList.remove("gone"));
+    [1, 2].forEach(n => at(1200 + n * (eat - 2600) / 3, () => { const k = napf.querySelector(".kib:not(.gone)"); k && k.classList.add("gone"); }));
+  }
+  at(eat - 1400, () => { state("lick"); napf.classList.remove("drinking"); });
+  at(eat - 600, () => state("stand"));
+  at(eat - 200, () => { delete el.dataset.st; });
+  const done = () => { timers.forEach(clearTimeout); napf.classList.remove("drinking"); el.remove(); btn.style.visibility = ""; napfBusy = false; };
   a.onfinish = done; a.oncancel = done;
   // Wird die Seite neu gezeichnet, ist die Reihe weg: dann einfach aufräumen
   const watch = setInterval(() => { if (!row.isConnected) { clearInterval(watch); a.cancel(); } else if (!el.isConnected) clearInterval(watch); }, 1000);
