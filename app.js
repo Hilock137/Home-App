@@ -1,5 +1,5 @@
-import { store, safeLS, newId } from "./store.js?v=39";
-import { DISH_RECIPES, CATEGORIES } from "./recipes-data.js?v=39";
+import { store, safeLS, newId } from "./store.js?v=41";
+import { DISH_RECIPES, CATEGORIES } from "./recipes-data.js?v=41";
 
 // ============================================================
 //  Hilfsfunktionen
@@ -138,7 +138,13 @@ function viewSetup() {
       <label class="field"><span>Dein Name</span><input class="input" name="nameA" required placeholder="z.B. Cedi"></label>
       <label class="field"><span>Name deiner Freundin</span><input class="input" name="nameB" required placeholder="Name"></label>
       <button class="btn primary full">Los geht's</button>
-    </form>`;
+    </form>
+    <div class="card">
+      <h2>Schon Daten?</h2>
+      <p class="note" style="padding:0">Backup-Datei aus der Vorschau oder einem anderen Handy laden.</p>
+      <button type="button" class="btn full" data-act="importData">⬆️ Backup laden</button>
+    </div>
+    <input type="file" id="import-file" accept="application/json,.json,text/plain" hidden>`;
 }
 
 // ---------- Hauptmenü ----------
@@ -1900,7 +1906,7 @@ function settingsSheet() {
       <button type="button" class="btn" data-act="exportData">⬇️ Sichern</button>
       <button type="button" class="btn" data-act="importData">⬆️ Laden</button>
     </div>
-    <input type="file" id="import-file" accept="application/json" hidden>
+    <input type="file" id="import-file" accept="application/json,.json,text/plain" hidden>
   `, {
     onSubmit(d) {
       store.add("settings", { ...settings(), nameA: d.nameA.trim() || n.a, nameB: d.nameB.trim() || n.b }, "main");
@@ -1917,7 +1923,13 @@ const actions = {
   closeSheet,
   openSettings: settingsSheet,
   // Haushalt
-  async newHousehold() { await store.setHousehold(store.createHouseholdCode()); render(); },
+  async newHousehold() {
+    await store.setHousehold(store.createHouseholdCode());
+    // Was bisher nur auf diesem Handy lag, wandert in den neuen Haushalt
+    const local = store.localBackup();
+    if (local) { store.importJSON(local); safeLS.set("zuhause-ich", "a"); toast("Deine bisherigen Daten wurden übernommen ✓"); }
+    render();
+  },
   async joinHousehold() {
     const code = $("#hh-code").value.trim();
     if (code.length < 6) return toast("Bitte gültigen Code eingeben");
@@ -1940,7 +1952,11 @@ const actions = {
     input.onchange = async () => {
       const f = input.files[0];
       if (!f) return;
-      try { store.importJSON(await f.text()); toast("Backup geladen ✓"); closeSheet(); }
+      try {
+        store.importJSON(await f.text());
+        if (!safeLS.get("zuhause-ich")) safeLS.set("zuhause-ich", "a");
+        toast("Backup geladen ✓"); closeSheet(); render();
+      }
       catch { toast("Datei konnte nicht gelesen werden"); }
     };
     input.click();

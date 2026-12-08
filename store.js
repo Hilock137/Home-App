@@ -15,6 +15,11 @@ const safeLS = {
 };
 export { safeLS };
 
+// Firestore kann keine verschachtelten Listen speichern (z.B. Rezept-Schritte),
+// darum liegt jeder Eintrag als JSON-Text im Feld "j".
+const toFs = item => { const { id: _drop, ...rest } = item; return { j: JSON.stringify(rest), t: Date.now() }; };
+const fromFs = d => { if (d && typeof d.j === "string") { try { return JSON.parse(d.j); } catch { } } return d || {}; };
+
 export function newId() {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 }
@@ -85,6 +90,10 @@ class Store {
   async connect() {
     this.status = "verbinde…";
     this.emit();
+    try { await this._connect(); }
+    catch (err) { console.error(err); this.status = "Sync-Fehler"; this.emit(); }
+  }
+  async _connect() {
     const base = `https://www.gstatic.com/firebasejs/${FB_VERSION}`;
     const [{ initializeApp }, auth, fs] = await Promise.all([
       import(`${base}/firebase-app.js`),
@@ -102,12 +111,15 @@ class Store {
     }
     this.fs = fs;
     this.db = db;
+    const loaded = new Set();
     COLLECTIONS.forEach(col => {
       fs.onSnapshot(fs.collection(db, "haushalte", this.household, col), snap => {
         const obj = {};
-        snap.forEach(d => obj[d.id] = { ...d.data(), id: d.id });
+        snap.forEach(d => obj[d.id] = { ...fromFs(d.data()), id: d.id });
         this.data[col] = obj;
-        this.status = "synchronisiert";
+        loaded.add(col);
+        // erst "fertig", wenn die Einstellungen da sind (sonst blitzt die Einrichtung auf)
+        this.status = loaded.has("settings") ? "synchronisiert" : "verbinde…";
         this.emit();
       }, err => {
         console.error(err);
@@ -124,8 +136,7 @@ class Store {
     const item = { ...obj, id, createdAt: obj.createdAt ?? Date.now() };
     this.data[col][id] = item;
     if (this.mode === "cloud" && this.db) {
-      const { id: _drop, ...rest } = item;
-      this.fs.setDoc(this.fs.doc(this.db, "haushalte", this.household, col, id), rest);
+      this.fs.setDoc(this.fs.doc(this.db, "haushalte", this.household, col, id), toFs(item)).catch(e => this.writeError(e));
     } else this.saveLocal();
     this.emit();
     return id;
@@ -134,17 +145,21 @@ class Store {
     if (!this.data[col][id]) return;
     Object.assign(this.data[col][id], patch);
     if (this.mode === "cloud" && this.db) {
-      this.fs.updateDoc(this.fs.doc(this.db, "haushalte", this.household, col, id), patch);
+      this.fs.setDoc(this.fs.doc(this.db, "haushalte", this.household, col, id), toFs(this.data[col][id])).catch(e => this.writeError(e));
     } else this.saveLocal();
     this.emit();
   }
   remove(col, id) {
     delete this.data[col][id];
     if (this.mode === "cloud" && this.db) {
-      this.fs.deleteDoc(this.fs.doc(this.db, "haushalte", this.household, col, id));
+      this.fs.deleteDoc(this.fs.doc(this.db, "haushalte", this.household, col, id)).catch(e => this.writeError(e));
     } else this.saveLocal();
     this.emit();
   }
+
+  writeError(e) { console.error(e); this.status = "Sync-Fehler"; this.emit(); }
+  // Daten, die vor dem Sync nur auf diesem Handy lagen
+  localBackup() { const raw = safeLS.get(LOCAL_KEY); try { const o = raw && JSON.parse(raw); return o && o.settings && o.settings.main ? raw : null; } catch { return null; } }
 
   // Ganzen Datenstand ersetzen (z.B. aus der automatischen Sicherung)
   replaceAll(obj) {
@@ -156,7 +171,10 @@ class Store {
   // ---------- Backup ----------
   exportJSON() { return JSON.stringify(this.data, null, 2); }
   importJSON(text) {
-    const obj = JSON.parse(text);
+    let obj = JSON.parse(text);
+    // Auch das Format der automatischen Sicherung ({ json: "...", savedAt }) annehmen
+    if (obj && typeof obj.json === "string") obj = JSON.parse(obj.json);
+    if (!obj || typeof obj !== "object" || !obj.settings) throw new Error("kein Backup");
     COLLECTIONS.forEach(col => {
       Object.values(obj[col] || {}).forEach(item => this.add(col, item, item.id || newId()));
     });
