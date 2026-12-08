@@ -1,5 +1,5 @@
-import { store, safeLS, newId } from "./store.js?v=44";
-import { DISH_RECIPES, CATEGORIES } from "./recipes-data.js?v=44";
+import { store, safeLS, newId } from "./store.js?v=45";
+import { DISH_RECIPES, CATEGORIES } from "./recipes-data.js?v=45";
 
 // ============================================================
 //  Hilfsfunktionen
@@ -2202,6 +2202,39 @@ const lernElapsed = (t = lernTimer()) => t.elapsed + (t.running ? Date.now() - t
 const lernWeek = () => { const k = weekInfo().key; return store.list("lerneinheiten").filter(s => s.person === me() && s.date && weekInfo(parseDate(s.date)).key === k); };
 const fmtClock = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 3600)}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}`; };
 
+// Feste NotSan-Kategorien (einmal pro Person anlegen, lose Themen einsortieren)
+const LERN_START_CATS = [
+  { key: "ap", emoji: "🫀", name: "Anatomie & Physiologie", words: ["anatom", "physiolog", "herz", "kreislauf", "atmung", "nerv", "zelle", "organ"] },
+  { key: "nf", emoji: "🚑", name: "Notfallmedizin", words: ["notfall", "trauma", "schock", "reanim", "acs", "schlaganfall", "intox", "kinder"] },
+  { key: "ph", emoji: "💊", name: "Pharmakologie", words: ["pharma", "medikament", "arznei", "wirkstoff"] },
+  { key: "ro", emoji: "⚖️", name: "Recht & Organisation", words: ["recht", "gesetz", "organisation", "hygiene", "dokument"] },
+  { key: "pa", emoji: "🧰", name: "Praxis & Algorithmen", words: ["algorithm", "praxis", "abcde", "zugang", "beatmung", "ekg"] }
+];
+function ensureLernCats() {
+  const s = settings(), who = me(), seeded = s.lernSeeded || {};
+  if (!s.nameA || seeded[who]) return;
+  let cats = store.list("lernkategorien").filter(c => c.person === who);
+  if (!cats.length) {
+    const t0 = Date.now();
+    LERN_START_CATS.forEach((c, i) => store.add("lernkategorien", { name: c.name, emoji: c.emoji, person: who, createdAt: t0 + i }));
+    cats = store.list("lernkategorien").filter(c => c.person === who);
+  }
+  store.list("lernthemen").filter(x => x.person === who && (!x.cat || !cats.some(c => c.id === x.cat))).forEach(x => {
+    const txt = (x.text || "").toLowerCase();
+    const def = LERN_START_CATS.find(c => c.words.some(w => txt.includes(w)));
+    const cat = def && cats.find(c => c.name === def.name);
+    if (cat) store.update("lernthemen", x.id, { cat: cat.id });
+  });
+  store.add("settings", { ...settings(), lernSeeded: { ...seeded, [who]: true } }, "main");
+}
+const lernExam = () => (settings().lernPruefung || {})[me()] || "";
+// Wiederholen: 1 Woche und 1 Monat nach dem Abhaken
+const LERN_REVIEWS = [{ days: 7, label: "vor 1 Woche" }, { days: 30, label: "vor 1 Monat" }];
+const lernDueReviews = () => store.list("lernthemen").filter(x => x.person === me() && x.done && x.doneAt).map(x => {
+  const n = (x.reviews || []).length, step = LERN_REVIEWS[n];
+  return step && addDays(x.doneAt, step.days) <= today() ? { x, step } : null;
+}).filter(Boolean);
+
 function viewAusbildung() {
   const t = lernTimer(), el = lernElapsed(t), done = lernWeek(), count = done.length;
   const mine = store.list("lernthemen").filter(x => x.person === me());
@@ -2214,14 +2247,21 @@ function viewAusbildung() {
   const pct = Math.min(100, (el / LERN_MS) * 100);
   const state = t.running ? "running" : el > 0 ? "paused" : "idle";
   const sortItems = a => a.sort((x, y) => (x.done - y.done) || ((x.createdAt || 0) - (y.createdAt || 0)));
+  const exam = lernExam(), examDays = exam ? Math.round((parseDate(exam) - parseDate(today())) / 864e5) : null;
+  const allDone = mine.filter(x => x.done).length, due = lernDueReviews();
   return `
     ${header("Ausbildung")}
     <div class="hero lern-hero" style="background:var(--ausbildung)">
-      <div class="label">Lerneinheiten diese Woche</div>
-      <div class="big">${count} von ${LERN_ZIEL}</div>
-      <div class="lern-dots">${Array.from({ length: Math.max(LERN_ZIEL, count) }, (_, i) => `<span class="${i < count ? "on" : ""}"></span>`).join("")}</div>
-      <div class="small">${count >= LERN_ZIEL ? "Wochenziel geschafft 🎉" : `Noch ${LERN_ZIEL - count} Einheit${LERN_ZIEL - count > 1 ? "en" : ""} bis zum Wochenziel`}</div>
+      ${exam && examDays >= 0 ? `<button class="lern-exam" data-act="lernExam"><span class="label">Bis zur Prüfung</span><span class="big">${examDays === 0 ? "Heute!" : `${examDays} Tag${examDays === 1 ? "" : "e"}`}</span></button>`
+        : `<button class="lern-exam-add" data-act="lernExam">🗓️ ${exam ? "Prüfung vorbei? Neues Datum eintragen" : "Prüfungsdatum eintragen"}</button>`}
+      <div class="lern-week"><div class="lern-dots">${Array.from({ length: Math.max(LERN_ZIEL, count) }, (_, i) => `<span class="${i < count ? "on" : ""}"></span>`).join("")}</div>
+      <div class="small">${count >= LERN_ZIEL ? "Wochenziel geschafft 🎉" : `${count} von ${LERN_ZIEL} Einheiten diese Woche`}</div></div>
+      ${mine.length ? `<div class="progress lern-total"><div style="width:${(allDone / mine.length) * 100}%"></div></div><div class="small">${allDone} von ${mine.length} Themen geschafft</div>` : ""}
     </div>
+    ${due.length ? `<div class="card lern-review"><h2>🔁 Wiederholen</h2>${due.map(({ x, step }) => {
+      const c = cats.find(k => k.id === x.cat);
+      return `<div class="lern-rev-item"><div class="main"><b>${esc(x.text)}</b><span>${c ? `${esc(c.emoji)} ${esc(c.name)} · ` : ""}gelernt ${step.label}</span></div><button class="btn small" data-act="lernReviewed" data-id="${x.id}">✓ Wiederholt</button></div>`;
+    }).join("")}<p class="note" style="padding:0">Kurz auffrischen (Zusammenfassung lesen, Fragen durchgehen), damit's hängen bleibt. Zählt nicht als 2-Stunden-Einheit.</p></div>` : ""}
     <div class="card lern-timer">
       <h2>Heute lernen</h2>
       <button class="lern-topic" data-act="lernChoose">${cur ? `<span class="lern-topic-cat">${esc(curCat ? `${curCat.emoji} ${curCat.name}` : "Ohne Kategorie")}</span><b>${esc(cur.text)}</b><span class="lern-topic-change">ändern</span>` : `<b>Thema wählen</b><span class="lern-topic-change">aus deinen Kategorien</span>`}</button>
@@ -2239,6 +2279,7 @@ function viewAusbildung() {
       return `<div class="card lern-cat">
         <div class="lern-cat-head"><b>${esc(c.emoji || "📚")} ${esc(c.name)}</b><span class="chip">${d} / ${items.length}</span>
           ${c.id ? `<button class="del" data-act="deleteLernCat" data-id="${c.id}" aria-label="Kategorie ${esc(c.name)} löschen">✕</button>` : ""}</div>
+        ${items.length ? `<div class="progress lern-cat-bar"><div style="width:${(d / items.length) * 100}%"></div></div>` : ""}
         ${items.length ? `<div class="list">${sortItems(items).map(x => `
           <div class="item ${x.done ? "done" : ""}">
             <button class="check ${x.done ? "on" : ""}" data-act="toggleLern" data-id="${x.id}" aria-label="${x.done ? "Nicht erledigt" : "Erledigt"}">${x.done ? "✓" : ""}</button>
@@ -2257,7 +2298,7 @@ function finishLernUnit() {
   const t = lernTimer(), topic = t.topicId ? store.get("lernthemen", t.topicId) : null;
   saveLernTimer({ running: false, startedAt: 0, elapsed: 0 });
   store.add("lerneinheiten", { date: today(), minutes: LERN_MS / 60000, person: me(), topic: topic?.id || "", topicText: topic?.text || "" });
-  if (topic) store.update("lernthemen", topic.id, { done: true });
+  if (topic) store.update("lernthemen", topic.id, { done: true, doneAt: today(), reviews: [] });
   toast("Lerneinheit geschafft 🎓");
 }
 // Läuft jede Sekunde: Anzeige aktualisieren, nach 2 Stunden Einheit zählen
@@ -2297,7 +2338,17 @@ const lernActions = {
       store.remove("lernkategorien", ds.id);
     });
   },
-  toggleLern(ds) { const x = store.get("lernthemen", ds.id); if (x) store.update("lernthemen", x.id, { done: !x.done }); },
+  toggleLern(ds) { const x = store.get("lernthemen", ds.id); if (x) store.update("lernthemen", x.id, x.done ? { done: false, doneAt: "", reviews: [] } : { done: true, doneAt: today(), reviews: [] }); },
+  lernReviewed(ds) { const x = store.get("lernthemen", ds.id); if (x) { store.update("lernthemen", x.id, { reviews: [...(x.reviews || []), today()] }); toast("Aufgefrischt ✓"); } },
+  lernExam() {
+    openSheet("Prüfungsdatum", `
+      <label class="field"><span>Wann ist deine Prüfung?</span><input class="input" type="date" name="date" value="${esc(lernExam())}"></label>
+      <button class="btn primary full">Speichern</button>
+      ${lernExam() ? `<button type="button" class="btn full" style="margin-top:8px" data-act="lernExamClear">Datum entfernen</button>` : ""}`, {
+      onSubmit(d) { store.add("settings", { ...settings(), lernPruefung: { ...(settings().lernPruefung || {}), [me()]: d.date || "" } }, "main"); }
+    });
+  },
+  lernExamClear() { store.add("settings", { ...settings(), lernPruefung: { ...(settings().lernPruefung || {}), [me()]: "" } }, "main"); closeSheet(); },
   deleteLern(ds) { store.remove("lernthemen", ds.id); },
   deleteLernSession(ds) { ask("Diese Einheit löschen?", "Löschen", () => store.remove("lerneinheiten", ds.id)); }
 };
@@ -2461,7 +2512,7 @@ function renderNow() {
   else if (area === "sport") html = viewSport(tab);
   else if (area === "freizeit") html = viewFreizeit(tab, id);
   else if (area === "wohnung") html = viewWohnung();
-  else if (area === "ausbildung") html = viewAusbildung();
+  else if (area === "ausbildung") { ensureLernCats(); html = viewAusbildung(); }
   else if (area === "katzen") html = viewKatzen();
   else html = viewHome();
   app.innerHTML = html;
