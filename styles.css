@@ -988,3 +988,4 @@ body[data-theme="pinnwand"] .hero[style*="var(--studium)"] { background: #BDEFE6
 .stu-other { margin-top: 12px; }
 .stu-other summary { cursor: pointer; font-weight: 700; padding: 10px 2px; display: flex; justify-content: space-between; }
 .stu-other summary span { font-weight: 400; opacity: .7; font-size: 13px; }
+.stu-row .t { white-space: normal; overflow: visible; text-overflow: clip; }
