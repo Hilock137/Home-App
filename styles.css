@@ -823,6 +823,24 @@ body[data-theme="pinnwand"] .hero[style*="var(--katzen)"] { background: #FFD9A8 
 .ph-katzen { grid-column: span 2; min-height: 92px; }
 body[data-theme="pinnwand"] .lern-dots span { border-color: #1F2A44; } body[data-theme="pinnwand"] .lern-dots span.on { background: #1F2A44; }
 
+/* v46: Ausbildung – Prüfungs-Countdown, Fortschritt, Wiederholen */
+.lern-exam, .lern-exam-add { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; text-align: left; color: inherit; background: none; padding: 0; margin-bottom: 6px; }
+.lern-exam .big { white-space: nowrap; }
+.lern-exam-add { flex-direction: row; font-weight: 700; font-size: 15px; padding: 9px 12px; border-radius: 12px; background: rgba(255,255,255,.35); width: auto; margin-bottom: 10px; }
+.lern-week { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.lern-week .lern-dots { margin: 6px 0; }
+.lern-total { margin: 10px 0 4px; background: rgba(255,255,255,.4); }
+.lern-total div { background: currentColor; height: 100%; border-radius: inherit; }
+.lern-cat-bar { margin: -2px 0 10px; }
+.lern-cat-bar div { background: var(--ausbildung, #7C4DFF); height: 100%; border-radius: inherit; }
+.lern-review { background: #FFF1A6; color: #1F2A44; }
+.lern-review h2 { margin-top: 0; }
+.lern-rev-item { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid rgba(31,42,68,.12); }
+.lern-rev-item:last-of-type { border-bottom: 0; }
+.lern-rev-item .main { flex: 1; display: flex; flex-direction: column; }
+.lern-rev-item .main span { font-size: 13px; color: #55657C; }
+body[data-theme="pinnwand"] .lern-review { transform: rotate(.4deg); box-shadow: 0 3px 0 rgba(31,42,68,.12), 0 8px 14px rgba(31,42,68,.1); border-radius: 4px; }
+body[data-theme="pinnwand"] .lern-cat-bar div { background: #7C4DFF; }
 /* ---------- v45: Design-Auswahl in den Einstellungen ---------- */
 .mh-grid.with-lern { grid-template-rows: 92px 92px 78px 78px; grid-template-areas: "sport geld" "sport freizeit" "wohnung katzen" "ausbildung ausbildung"; }
 .mh-ausbildung { grid-area: ausbildung; background: linear-gradient(150deg, #B79BFF, #7C5CFF); }
