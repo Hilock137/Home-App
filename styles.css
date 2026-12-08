@@ -883,3 +883,45 @@ body[data-theme="pinnwand"] #update-bar .ub-btn { background: #E53935; }
 @keyframes ubIn { from { transform: translateY(30px); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { #update-bar { animation: none; } }
 #update-bar .ub-close { flex: none; width: 32px; height: 44px; margin-left: -6px; font-size: 16px; color: var(--muted); background: none; }
+
+/* ---------- v49: Glücksrad ---------- */
+.wheel-wrap canvas { box-shadow: 0 20px 50px -15px rgba(255,94,98,.5); }
+.wheel-pointer { transform-origin: 50% 0; }
+.wheel-pointer.flick { animation: ptrFlick .12s ease-out; }
+@keyframes ptrFlick { 0% { transform: translateX(-50%) rotate(0); } 40% { transform: translateX(-50%) rotate(-16deg); } 100% { transform: translateX(-50%) rotate(0); } }
+.wheel-wrap.spinning .wheel-center { pointer-events: none; opacity: .9; }
+.wheel-wrap.won .wheel-center { animation: wonPop .5s ease-out 2; }
+@keyframes wonPop { 50% { transform: scale(1.18); } }
+.wheel-sound { position: absolute; right: -4px; bottom: -4px; width: 38px; height: 38px; border-radius: 50%; background: var(--card); border: 1px solid var(--line); font-size: 17px; display: grid; place-items: center; z-index: 3; }
+.wheel-target { display: flex; flex-direction: column; gap: 6px; margin: 0 0 14px; }
+.wheel-target > span { font-size: 12px; font-weight: 700; color: var(--muted); }
+.week-box .by { margin-top: 6px; font-size: 11px; opacity: .75; }
+.ask-sub { display: block; margin-top: 8px; font-size: 14px; font-weight: 500; color: var(--muted); line-height: 1.4; }
+.round-over { text-align: center; background: var(--card); border: 1px solid var(--line); border-radius: 22px; padding: 22px 18px; margin: 6px 0 14px; }
+.round-over .e { font-size: 44px; }
+.round-over b { font-size: 20px; }
+.round-over p { color: var(--muted); font-size: 14px; line-height: 1.45; margin: 8px 0 16px; }
+.reveal { position: relative; text-align: center; padding: 6px 0 18px; overflow: hidden; }
+.reveal .lbl { font-size: 13px; font-weight: 700; color: var(--muted); }
+.reveal .e { font-size: 76px; line-height: 1.1; margin: 10px 0 4px; animation: revealPop .6s cubic-bezier(.2,1.6,.4,1); }
+.reveal .n { font-size: 30px; font-weight: 800; letter-spacing: -.01em; }
+.reveal .grp { display: inline-block; margin-top: 8px; font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 99px; background: var(--card2); }
+.reveal .ideas { margin: 18px auto 0; max-width: 300px; text-align: left; background: var(--card2); border-radius: 16px; padding: 12px 16px; }
+.reveal .ideas span { display: block; font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 6px; }
+.reveal .ideas div { padding: 4px 0; font-weight: 600; }
+.reveal .ideas div + div { border-top: 1px dashed var(--line); }
+@keyframes revealPop { from { transform: scale(.2) rotate(-30deg); opacity: 0; } }
+.confetti { position: absolute; inset: 0; pointer-events: none; }
+.confetti i { position: absolute; top: -12px; width: 8px; height: 14px; border-radius: 2px; animation: confetti 1.6s ease-in forwards; opacity: 0; }
+@keyframes confetti { 0% { transform: translateY(0) rotate(0); opacity: 1; } 100% { transform: translateY(420px) rotate(540deg); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .confetti { display: none; } .reveal .e { animation: none; } }
+/* Neon Miami */
+body[data-theme="miami"] .wheel-wrap canvas { box-shadow: 0 0 0 3px #FF3E8A, 0 0 30px rgba(255,62,138,.55), 0 0 60px rgba(45,226,230,.25); }
+body[data-theme="miami"] .wheel-pointer { border-top-color: #2DE2E6; filter: drop-shadow(0 0 6px #2DE2E6); }
+body[data-theme="miami"] .wheel-center { background: linear-gradient(135deg, #FFE45C, #FF3E8A); color: #170A26; border-color: #170A26; box-shadow: 0 0 18px rgba(255,62,138,.7); font-family: "Barlow Condensed", sans-serif; font-style: italic; font-size: 22px; }
+body[data-theme="miami"] .reveal .n { font-family: Yellowtail, cursive; font-weight: 400; font-size: 42px; color: #FF3E8A; text-shadow: 0 0 14px rgba(255,62,138,.6); }
+/* Pinnwand */
+body[data-theme="pinnwand"] .wheel-wrap canvas { box-shadow: 0 14px 30px -12px rgba(31,42,68,.35); }
+body[data-theme="pinnwand"] .wheel-pointer { border-top-color: #E53935; filter: drop-shadow(0 2px 2px rgba(0,0,0,.25)); }
+body[data-theme="pinnwand"] .wheel-center { background: #E53935; color: #fff; border-color: #fff; }
+.wheel-target .seg { display: flex; flex-wrap: nowrap; } .wheel-target .seg button { flex: 1; }
