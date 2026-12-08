@@ -379,11 +379,19 @@ function mountCats3DHosts() {
   document.querySelectorAll(".cats3d-host:not([data-on])").forEach(h => {
     h.dataset.on = "1";
     const tap = name => toast(`${name} 🐾`);
-    h._cats = window.mountCats3D(h, h.dataset.k === "pinnwand"
-      ? { w: 3.6, view: 3.6, d: 0.12, fov: 22, elev: 0.1, lookY: 0.6, y0: 0.27, scale: 0.6, xMin: -1.45, xMax: 0.4, homes: [-1.35, -0.8, -0.25, 0.3], edge: 0.68,
-          bowls: [{ x: 1.12, color: 0xe5574f }, { x: 1.48, color: 0x4f86c6, water: true }], bowlScale: 0.8,
-          walkInPlace: true, walk: true, groundLight: 0x9fc4e6, rim: 0xffffff, cyan: 0, shadow: "rgba(31,42,68,.28)", onTap: tap }
-      : { w: 3.6, d: 0.5, fov: 24, elev: 0.16, lookY: 0.4, onTap: tap });
+    if (h.dataset.k === "pinnwand") {
+      // 1 Meter in der 3D-Welt = 100 Pixel, damit Wolke, Katzen und Näpfe bei jeder Bildschirmbreite zusammenpassen
+      const row = h.parentElement, rr = row.getBoundingClientRect(), w = rr.width || 358, px = x => (x - w / 2) / 100;
+      const cloud = row.querySelector(".ph-cloudbox").getBoundingClientRect(), nb = row.querySelector(".ph-napf").getBoundingClientRect();
+      const cl = cloud.left - rr.left, cw = cloud.width, nl = nb.left - rr.left;
+      h._cats = window.mountCats3D(h, { view: w / 100, w: w / 100, d: 0.12, fov: 22, elev: 0.15, groundPx: 14, y0: 0.17, scale: 0.6,
+        xMin: px(cl + 28), xMax: px(cl + cw - 48), homes: [px(cl + 34), px(cl + 88), px(cl + 142), px(cl + 196)], edge: px(cl + cw - 22),
+        bowls: [{ x: px(nl + 20), z: 0, color: 0xe5574f }, { x: px(nl + 58), z: 0, color: 0x4f86c6, water: true }], bowlScale: 0.8,
+        groundLight: 0x9fc4e6, rim: 0xffffff, cyan: 0, shadow: "rgba(31,42,68,.28)", onTap: tap });
+    } else {
+      const w = h.clientWidth || 390;
+      h._cats = window.mountCats3D(h, { view: w / 100 * 1.15, w: w / 100 * 0.95, d: 0.5, fov: 24, elev: 0.14, groundPx: 22, scale: 0.95, onTap: tap });
+    }
   });
 }
 

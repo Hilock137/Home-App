@@ -18,12 +18,12 @@ window.mountCats3D = function (el, opt) {
   const shadowTex = new T.CanvasTexture(sc);
   const W = opt.w || 3.4, D = opt.d || 0.5, S = opt.scale || 1;
   const ALL = [
-    { name: "Mogli", fur: 0xefecf1, ear: 0xf6a3b6, eye: 0xb5c46a, nose: 0xf08ca2, size: 1.08, x: -W * 0.36, z: 0 },
-    { name: "Milky", fur: 0xfaf8fb, ear: 0xf6a3b6, eye: 0x8fc9b0, nose: 0xf08ca2, size: 0.94, x: -W * 0.12, z: 0.15 },
+    { name: "Mogli", fur: 0xe9e5ee, ear: 0xf6a3b6, eye: 0xb5c46a, nose: 0xf08ca2, size: 1.08, x: -W * 0.36, z: 0 },
+    { name: "Milky", fur: 0xf1eef4, ear: 0xf6a3b6, eye: 0x8fc9b0, nose: 0xf08ca2, size: 0.94, x: -W * 0.12, z: 0.15 },
     { name: "Pröppi", fur: 0x24212a, ear: 0x4a3540, eye: 0xc9c85a, nose: 0x3a3238, size: 1.05, x: W * 0.12, z: 0, bib: "v", paws: 0xfbfbfd },
     { name: "Alma", fur: 0x1e1c22, ear: 0x4a3540, eye: 0xe6cb3c, nose: 0x3a3238, size: 0.97, x: W * 0.36, z: 0.15, bib: "big", chin: true, paws: 0xfbfbfd }
   ];
-const grad = new T.DataTexture(new Uint8Array([70, 160, 255]), 3, 1, T.LuminanceFormat);
+const grad = new T.DataTexture(new Uint8Array([105, 180, 240]), 3, 1, T.LuminanceFormat);
 grad.minFilter = grad.magFilter = T.NearestFilter; grad.needsUpdate = true;
 const mats = {};
 const mat = c => mats[c] || (mats[c] = new T.MeshToonMaterial({ color: c, gradientMap: grad }));
@@ -66,8 +66,9 @@ function makeCat(o) {
   const nose = ball(0.022, o.nose, 1.2, 0.8, 0.8, true); nose.position.set(0, 0.085, 0.235); head.add(nose);
   const eyes = new T.Group(); eyes.position.set(0, 0.13, 0.17); head.add(eyes);
   [1, -1].forEach(s => {
-    const e = ball(0.04, basic(o.eye), 1, 1.1, 0.6, true); e.position.set(0.068 * s, 0, 0.01); eyes.add(e);
-    const p = ball(0.02, basic(0x111111), 0.4, 1, 0.5, true); p.position.set(0.068 * s, 0, 0.035); eyes.add(p);
+    const rimE = ball(0.052, basic(0x2a2233), 1, 1.08, 0.5, true); rimE.position.set(0.068 * s, 0, 0.0); eyes.add(rimE);
+    const e = ball(0.045, basic(o.eye), 1, 1.1, 0.6, true); e.position.set(0.068 * s, 0, 0.012); eyes.add(e);
+    const p = ball(0.024, basic(0x111111), 0.45, 1, 0.5, true); p.position.set(0.068 * s, 0, 0.04); eyes.add(p);
     const gl = ball(0.008, basic(0xffffff), 1, 1, 1, true); gl.position.set(0.075 * s, 0.015, 0.04); eyes.add(gl);
   });
   const wpos = [];
@@ -79,6 +80,12 @@ function makeCat(o) {
   for (let i = 0; i < 8; i++) {
     const seg = ball(0.05 - i * 0.0035, o.fur, 1, 1, 1.5, true); seg.position.z = -0.035; par.add(seg);
     const nx = new T.Group(); nx.position.z = -0.07; par.add(nx); tail.push(par); par = nx;
+  }
+  if (o.fur > 0xaaaaaa) {
+    // weiße Katzen: dunkle Kontur, damit Kopf, Ohren und Pfoten sich abheben
+    const lineMat = new T.MeshBasicMaterial({ color: 0x8e84a8, side: T.BackSide });
+    const toon = []; root.traverse(m => { if (m.isMesh && m !== sh && m.material.isMeshToonMaterial) toon.push(m); });
+    toon.forEach(m => { const ol = new T.Mesh(m.geometry, lineMat); ol.scale.setScalar(1.09); m.add(ol); });
   }
   const pick = []; root.traverse(m => { if (m.isMesh && m !== sh) { m.userData.cat = o; pick.push(m); } });
   return Object.assign(o, { root, hip, torso, body, fl, fr, hl, hr, neck, head, eyes, tail, tailBase, pick,
@@ -103,7 +110,7 @@ POSES.walk = POSES.stand;
   const Y0 = opt.y0 || 0, XMIN = opt.xMin == null ? -W * 0.42 : opt.xMin, XMAX = opt.xMax == null ? W * 0.42 : opt.xMax;
   // Näpfe (nur wenn gewünscht)
   if (opt.bowls) opt.bowls.forEach(b => {
-    const g = new T.Group(); g.position.set(b.x, 0, b.z || 0.15); g.scale.setScalar(opt.bowlScale || 1); scene.add(g);
+    const g = new T.Group(); g.position.set(b.x, 0, b.z ?? 0.15); g.scale.setScalar(opt.bowlScale || 1); scene.add(g);
     const outer = new T.Mesh(new T.CylinderGeometry(0.2, 0.15, 0.13, 24, 1, true), mat(b.color)); outer.position.y = 0.065; outer.material.side = T.DoubleSide; g.add(outer);
     const rim = new T.Mesh(new T.TorusGeometry(0.2, 0.018, 8, 28), mat(b.color)); rim.rotation.x = Math.PI / 2; rim.position.y = 0.13; g.add(rim);
     const fill = new T.Mesh(new T.CircleGeometry(0.18, 24), b.water ? new T.MeshBasicMaterial({ color: 0x9fd3f5 }) : mat(0x8a5a3b)); fill.rotation.x = -Math.PI / 2; fill.position.y = b.water ? 0.1 : 0.11; g.add(fill);
@@ -207,7 +214,9 @@ function update(c, t, dt) {
     const dist = ((opt.view || W * 1.24) / 2) / Math.tan((cam.fov * Math.PI / 360)) / cam.aspect;
     const elev = opt.elev == null ? 0.22 : opt.elev;
     cam.position.set(0, (opt.camY || 0.35) + Math.sin(elev) * dist, Math.cos(elev) * dist);
-    cam.lookAt(0, opt.lookY == null ? 0.35 : opt.lookY, 0); cam.updateProjectionMatrix();
+    const look = opt.groundPx != null ? ((opt.view || W * 1.24) * h / w) / 2 - opt.groundPx * (opt.view || W * 1.24) / w : (opt.lookY == null ? 0.35 : opt.lookY);
+    cam.position.y = (opt.camY || 0) + look + Math.sin(elev) * dist;
+    cam.lookAt(0, look, 0); cam.updateProjectionMatrix();
   }
   const ro = new ResizeObserver(resize); ro.observe(el); resize();
   // Antippen: diese Katze macht etwas Neues
@@ -236,7 +245,7 @@ function update(c, t, dt) {
     c.busy = true;
     c.queue = [
       { go: { x: edge - 0.12 * S, z: 0.05 } }, { hop: { x: edge + 0.3 * S, y: 0, z: 0.15 } },
-      { go: { x: b.x - reach, z: (b.z || 0.15) } }, { pose: "eat", dur: 5.5 + Math.random() * 3, yaw: Math.PI / 2 },
+      { go: { x: b.x - reach, z: (b.z ?? 0.15) } }, { pose: "eat", dur: 5.5 + Math.random() * 3, yaw: Math.PI / 2 },
       { pose: "groom", dur: 1.8 }, { go: { x: edge + 0.3 * S, z: 0.15 } }, { hop: { x: edge - 0.15 * S, y: Y0, z: 0.05 } },
       { go: freeSpot(c) }
     ];
