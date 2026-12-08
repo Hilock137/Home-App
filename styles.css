@@ -943,3 +943,6 @@ body[data-theme="miami"] .pick .n { font-family: Yellowtail, cursive; font-weigh
 body[data-theme="pinnwand"] .pick { background: #fff; box-shadow: 0 6px 14px -8px rgba(31,42,68,.35); }
 body[data-theme="pinnwand"] .pick:first-child { transform: rotate(-1.5deg); background: #FFF4C2; }
 body[data-theme="pinnwand"] .pick:last-child { transform: rotate(1.5deg); background: #DFF3FF; }
+
+/* ---------- v51: Zeiger als Klöppel, hakt an den Stiften ---------- */
+.wheel-pointer { top: -10px; border-left-width: 12px; border-right-width: 12px; border-top-width: 38px; transform-origin: 50% 0; }

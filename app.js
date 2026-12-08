@@ -617,12 +617,12 @@ function drawWheel() {
   const size = c.width, R = size / 2, r = R - 26;
   const n = th.length, segA = (Math.PI * 2) / n, L = pal.fill.length;
   ctx.clearRect(0, 0, size, size);
-  // Rand mit Lämpchen
+  // Rand mit Lämpchen in der Feldmitte; die Stifte an den Feldgrenzen kommen nach den Feldern
   ctx.beginPath(); ctx.arc(R, R, R - 1, 0, Math.PI * 2); ctx.fillStyle = pal.rim; ctx.fill();
-  for (let k = 0; k < 24; k++) {
-    const a = (k / 24) * Math.PI * 2;
-    ctx.beginPath(); ctx.arc(R + Math.cos(a) * (R - 13), R + Math.sin(a) * (R - 13), 5.5, 0, Math.PI * 2);
-    ctx.fillStyle = pal.bulb[k % 2]; ctx.fill();
+  for (let k = 0; k < n; k++) {
+    const a = -Math.PI / 2 + (k + 0.5) * segA;
+    ctx.beginPath(); ctx.arc(R + Math.cos(a) * (R - 13), R + Math.sin(a) * (R - 13), 4, 0, Math.PI * 2);
+    ctx.fillStyle = pal.bulb[1]; ctx.globalAlpha = .7; ctx.fill(); ctx.globalAlpha = 1;
   }
   th.forEach((t, i) => {
     const start = -Math.PI / 2 + i * segA;
@@ -651,6 +651,13 @@ function drawWheel() {
     ctx.fillText(`${label} ${t.emoji || ""}`, r - 16, 0);
     ctx.restore();
   });
+  // Stifte an jeder Feldgrenze: daran hakt der Zeiger
+  if (n > 1) for (let k = 0; k < n; k++) {
+    const a = -Math.PI / 2 + k * segA, x = R + Math.cos(a) * (R - 14), y = R + Math.sin(a) * (R - 14);
+    ctx.beginPath(); ctx.arc(x + 1.5, y + 2.5, 9, 0, Math.PI * 2); ctx.fillStyle = "rgba(0,0,0,.3)"; ctx.fill();
+    ctx.beginPath(); ctx.arc(x, y, 9, 0, Math.PI * 2); ctx.fillStyle = pal.bulb[0]; ctx.fill();
+    ctx.beginPath(); ctx.arc(x - 2.5, y - 2.5, 3, 0, Math.PI * 2); ctx.fillStyle = "rgba(255,255,255,.75)"; ctx.fill();
+  }
 }
 
 // Klick-Geräusch, wenn ein Feld am Zeiger vorbeirauscht (iPhones können nicht vibrieren)
@@ -676,26 +683,50 @@ function fanfare() {
     });
   } catch { }
 }
-// Aktuellen Drehwinkel des Rads lesen und bei jedem Feldwechsel ticken + Zeiger wackeln lassen
-function watchTicks(c, n) {
+// Echte Dreh-Physik: Reibung bremst, jeder Stift an einer Feldgrenze drückt gegen den Zeiger.
+// Reicht der Schwung nicht mehr über einen Stift, stockt das Rad und rollt ein Stück zurück.
+const SPIN_PHYS = { A: 40, B: 0.35, K: 120, D: 6 };
+function physStep(st, dt, n) {
+  const seg = 360 / n, d = Math.min(seg * 0.4, SPIN_PHYS.D), { A, B, K } = SPIN_PHYS;
+  const pos = th => ((-th % 360) + 360) % 360;
+  const p = pos(st.th), s = p - Math.round(p / seg) * seg; // Abstand zum nächsten Stift
+  if (n > 1 && st.side === 0 && !st.free && Math.abs(s) < d) st.side = s > 0 ? 1 : -1;
+  let acc = -Math.sign(st.w) * (A + B * Math.abs(st.w));
+  if (st.side === 1) acc -= K * (d - s);
+  if (st.side === -1) acc += K * (d + s);
+  let nw = st.w + acc * dt;
+  if (st.side === 0 && st.w !== 0 && Math.sign(nw) !== Math.sign(st.w)) nw = 0;
+  st.w = nw; st.th += nw * dt;
+  const p2 = pos(st.th), s2 = p2 - Math.round(p2 / seg) * seg;
+  let snap = false;
+  if (st.side === 1 && (s2 <= 0 || s2 < s - seg / 2)) { st.side = 0; st.free = true; snap = true; }
+  else if (st.side === -1 && (s2 >= 0 || s2 > s + seg / 2)) { st.side = 0; st.free = true; snap = true; }
+  else if (st.side !== 0 && Math.abs(s2) >= d) st.side = 0;
+  if (Math.abs(s2) >= d) st.free = false;
+  // Zeiger biegt sich mit dem Stift, schnippt danach zurück
+  st.bend = st.side === 1 ? -(d - s2) / d * 32 : st.side === -1 ? (d + s2) / d * 32 : st.bend;
+  if (st.side === 0) { st.bv = (st.bv || 0) + (-260 * st.bend - 9 * (st.bv || 0)) * dt; st.bend += st.bv * dt; } else st.bv = 0;
+  return snap;
+}
+function runSpin(c, n, done) {
   const ptr = $(".wheel-pointer");
-  let last = null;
-  const loop = () => {
-    if (!spinning || !c.isConnected) return;
-    const m = getComputedStyle(c).transform;
-    if (m && m !== "none") {
-      const [a, b] = m.slice(7, -1).split(",").map(Number);
-      const deg = ((Math.atan2(b, a) * 180 / Math.PI) + 360) % 360;
-      const seg = Math.floor(((360 - deg) % 360) / (360 / n));
-      if (last !== null && seg !== last) {
-        tick();
-        if (ptr) { ptr.classList.remove("flick"); void ptr.offsetWidth; ptr.classList.add("flick"); }
-      }
-      last = seg;
+  const st = { th: 0, w: 900 + Math.random() * 500, side: 0, bend: 0 };
+  let last = performance.now(), total = 0, wentBack = false;
+  const frame = now => {
+    if (!c.isConnected) return done(st, wentBack);
+    let dt = Math.min((now - last) / 1000, 1 / 20); last = now; total += dt;
+    while (dt > 0) {
+      const h = Math.min(dt, 1 / 240); dt -= h;
+      if (physStep(st, h, n)) tick();
+      if (st.w < 0) wentBack = true;
     }
-    requestAnimationFrame(loop);
+    c.style.transform = `rotate(${st.th}deg)`;
+    if (ptr) ptr.style.transform = `translateX(-50%) rotate(${st.bend}deg)`;
+    const resting = Math.abs(st.w) < 1.5 && st.side === 0 && Math.abs(st.bend) < 0.5;
+    if (resting || total > 14) { if (ptr) ptr.style.transform = ""; return done(st, wentBack); }
+    requestAnimationFrame(frame);
   };
-  requestAnimationFrame(loop);
+  requestAnimationFrame(frame);
 }
 
 function spin(ds, el, confirmed) {
@@ -709,20 +740,16 @@ function spin(ds, el, confirmed) {
   if (existing && !confirmed) return ask(`${esc(existing.emoji)} ${esc(existing.theme)} für ${label} ersetzen?${planned ? `<span class="ask-sub">Der Essensplan für KW ${targetWeek.week} (${planned} ${planned === 1 ? "Gericht" : "Gerichte"}) wird dabei geleert, die Einkaufsliste passt sich an.</span>` : ""}`, "Neu drehen", () => setTimeout(() => spin(null, null, true), 350));
   // Ton auf dem iPhone nur nach Fingertipp erlaubt: hier entsperren
   if (wheelSoundOn()) { try { audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(); audioCtx.resume(); } catch { } }
-  const idx = Math.floor(Math.random() * th.length);
-  const segDeg = 360 / th.length;
-  const jitter = (Math.random() - 0.5) * segDeg * 0.7;
-  const target = (360 - (idx * segDeg + segDeg / 2 + jitter) + 360) % 360;
-  const cur = ((wheelRotation % 360) + 360) % 360;
-  wheelRotation += 360 * (5 + Math.floor(Math.random() * 3)) + ((target - cur + 360) % 360);
   spinning = true;
   const c = $("#wheel");
-  c.style.transform = `rotate(${wheelRotation}deg)`;
+  c.style.transition = "none";
   $(".wheel-wrap")?.classList.add("spinning");
   if (navigator.vibrate) navigator.vibrate(30);
-  watchTicks(c, th.length);
-  const t = th[idx];
-  setTimeout(() => {
+  runSpin(c, th.length, (st, wentBack) => {
+    // Ergebnis = Feld, auf dem der Zeiger am Ende wirklich steht
+    const p = ((-st.th % 360) + 360) % 360;
+    const t = th[Math.min(th.length - 1, Math.floor(p / (360 / th.length)))];
+    wheelRotation = st.th;
     if (navigator.vibrate) navigator.vibrate([40, 60, 40]);
     fanfare();
     $(".wheel-wrap")?.classList.remove("spinning");
@@ -739,8 +766,8 @@ function spin(ds, el, confirmed) {
       render();
       if (second) choiceSheet(second.first, t, targetWeek);
       else revealSheet(t, targetWeek, true);
-    }, 1100);
-  }, 5200);
+    }, wentBack ? 1300 : 1100);
+  });
 }
 
 const saveWeekTheme = (t, wk) => store.add("weeks", { key: wk.key, theme: t.name, emoji: t.emoji || "🍽️", by: me(), counted: true, spunAt: Date.now() }, wk.key);
