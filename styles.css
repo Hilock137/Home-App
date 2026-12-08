@@ -810,7 +810,7 @@ body[data-theme="miami"] { --katzen: linear-gradient(150deg, #FFE45C, #FF9E2C); 
 .mh-katzen { grid-area: katzen; background: linear-gradient(150deg, #FFE45C, #FF9E2C); }
 .ph-katzen { background: #FFD9A8; transform: rotate(-1.5deg); }
 body[data-theme="pinnwand"] .hero[style*="var(--katzen)"] { background: #FFD9A8 !important; }
-.kz-hero { padding-top: 14px; }
+.kz-hero { padding-top: 40px; }
 .kz-cats { display: flex; justify-content: center; gap: 4px; margin-bottom: 6px; }
 .kz-hero .small { text-align: center; font-weight: 600; }
 .kz-due .s { color: var(--accent); font-weight: 600; }

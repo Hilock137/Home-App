@@ -1,5 +1,5 @@
-import { store, safeLS, newId } from "./store.js?v=48";
-import { DISH_RECIPES, CATEGORIES } from "./recipes-data.js?v=48";
+import { store, safeLS, newId } from "./store.js?v=53";
+import { DISH_RECIPES, CATEGORIES } from "./recipes-data.js?v=53";
 
 // ============================================================
 //  Hilfsfunktionen
@@ -376,6 +376,7 @@ function viewHome() {
   ensureThemes();
   seedChores();
   seedWeeks();
+  cleanDuplicates();
   return theme() === "pinnwand" ? viewHomePinnwand() : viewHomeMiami();
 }
 
@@ -499,7 +500,7 @@ function seedWeeks() {
   const fixed = window.APP_CONFIG.festeWochen || {};
   const done = settings().seededWeeks || [];
   const todo = Object.keys(fixed).filter(k => !done.includes(k));
-  if (!todo.length || !settings().nameA) return;
+  if (!todo.length || !settings().nameA || !dataReady()) return;
   store.update("settings", "main", { seededWeeks: [...done, ...todo] });
   todo.forEach(k => {
     const { meals, ...w } = fixed[k];
@@ -510,7 +511,7 @@ function seedWeeks() {
 
 const THEMES_VERSION = 3; // 3 = eure Themen + Skandinavisch-Gerichte aus dem Flyer
 function ensureThemes() {
-  if (!settings().nameA) return;
+  if (!settings().nameA || !dataReady()) return;
   // Skandinavisch: nur die 4 Gerichte, die wirklich gekocht werden (Cedis Wunsch)
   if (settings().themesVersion === THEMES_VERSION && !settings().skandiFix) {
     const t = themes().find(x => x.name === "Skandinavisch");
@@ -1303,6 +1304,7 @@ function viewFlyer(key) {
 let sportPerson = null;
 function viewSport(tab = "uebersicht") {
   seedSportPlans();
+  cleanDuplicates();
   const body = tab === "workout" ? viewWorkout() : tab === "fortschritt" ? viewProgress() : viewPlans();
   return `
     ${header("Sport")}
@@ -1356,7 +1358,7 @@ function gymStatus() {
 
 // Annas Pläne aus ihren Bildern (einmalig anlegen)
 function seedSportPlans() {
-  if (!settings().nameA || settings().sportPlansSeeded) return;
+  if (!settings().nameA || settings().sportPlansSeeded || !dataReady()) return;
   const n = names(), anna = /anna/i.test(n.a) ? "a" : "b";
   const ex = (name, weight = null) => ({ id: newId(), name, sets: 3, reps: "", weight });
   [["Push", [ex("Brustpresse"), ex("Trizeps"), ex("Seitheben"), ex("Beinpresse")]],
@@ -1909,7 +1911,67 @@ const chores = () => store.list("chores", "createdAt", false);
 const whoLabel = w => w === "both" ? "Beide" : w ? nameOf(w) : null;
 const mine = c => c.assignee === me() || c.assignee === "both";
 
+// In der Cloud erst anlegen/aufräumen, wenn alle Listen geladen sind (sonst entstehen Doppelte)
+const dataReady = () => store.mode !== "cloud" || store.allLoaded;
+// Doppelte Einträge (gleicher Name) zusammenführen: der "echte" bleibt, die Kopie geht
+function cleanDuplicates() {
+  if (!dataReady()) return;
+  const groups = (list, key) => { const m = new Map(); list.forEach(x => { const k = key(x); if (!k) return; m.set(k, [...(m.get(k) || []), x]); }); return [...m.values()].filter(g => g.length > 1); };
+  // Wohnungsaufgaben: behalten, was schon abgehakt wurde bzw. jemandem zugewiesen ist
+  const done = store.list("choreDone");
+  groups(chores(), c => `${(c.name || "").trim().toLowerCase()}|${c.freq}`).forEach(g => {
+    const score = c => done.filter(d => d.chore === c.id).length * 10 + (c.assignee ? 5 : 0) - (c.createdAt || 0) / 1e13;
+    const [keep, ...drop] = g.sort((a, b) => score(b) - score(a));
+    drop.forEach(c => {
+      done.filter(d => d.chore === c.id).forEach(d => {
+        if (!store.get("choreDone", `${keep.id}_${d.period}`)) store.add("choreDone", { ...d, chore: keep.id }, `${keep.id}_${d.period}`);
+        store.remove("choreDone", d.id);
+      });
+      if (!keep.assignee && c.assignee) store.update("chores", keep.id, { assignee: c.assignee });
+      store.remove("chores", c.id);
+    });
+  });
+  // Glücksrad-Themen
+  groups(themes(), t => (t.name || "").trim().toLowerCase()).forEach(g => {
+    const score = t => (t.title ? 2 : 0) + (t.greeting ? 2 : 0) + (t.dishes || []).length * .1 - (t.createdAt || 0) / 1e13;
+    const [, ...drop] = g.sort((a, b) => score(b) - score(a));
+    drop.forEach(t => store.remove("themes", t.id));
+  });
+  // Sportpläne (z.B. Annas Push/Pull/Beine): der mit eingetragenen Gewichten bleibt
+  groups(store.list("sportplans"), p => `${p.person}|${(p.name || "").trim().toLowerCase()}`).forEach(g => {
+    const score = p => (p.exercises || []).filter(e => e.weight != null).length * 2 + (p.exercises || []).length * .1 - (p.createdAt || 0) / 1e13;
+    const [, ...drop] = g.sort((a, b) => score(b) - score(a));
+    drop.forEach(p => store.remove("sportplans", p.id));
+  });
+  // Lernkategorien: Themen der Kopie wandern in die behaltene Kategorie
+  groups(store.list("lernkategorien"), c => `${c.person}|${(c.name || "").trim().toLowerCase()}`).forEach(g => {
+    const n = c => store.list("lernthemen").filter(x => x.cat === c.id).length;
+    const [keep, ...drop] = g.sort((a, b) => n(b) - n(a) || (a.createdAt || 0) - (b.createdAt || 0));
+    drop.forEach(c => { store.list("lernthemen").filter(x => x.cat === c.id).forEach(x => store.update("lernthemen", x.id, { cat: keep.id })); store.remove("lernkategorien", c.id); });
+  });
+  // Einkaufsliste: automatisch angelegte Einträge nur einmal
+  groups(store.list("shopping").filter(i => i.auto), i => `${i.auto}|${i.key || i.text}`).forEach(g => {
+    const [, ...drop] = g.sort((a, b) => (b.done ? 1 : 0) - (a.done ? 1 : 0) || (a.createdAt || 0) - (b.createdAt || 0));
+    drop.forEach(i => store.remove("shopping", i.id));
+  });
+  // Rezepte: das im Essensplan verwendete bleibt, Verweise werden umgebogen
+  const meals = store.list("meals");
+  const used = id => meals.some(m => Object.values(m.days || {}).some(d => d.recipeId === id));
+  groups(store.list("recipes"), r => (r.title || "").trim().toLowerCase()).forEach(g => {
+    const score = r => (used(r.id) ? 10 : 0) + ((r.stepList || []).length ? 2 : 0) - (r.createdAt || 0) / 1e13;
+    const [keep, ...drop] = g.sort((a, b) => score(b) - score(a));
+    drop.forEach(r => {
+      meals.forEach(m => {
+        const days = m.days || {};
+        if (Object.values(days).some(d => d.recipeId === r.id))
+          store.update("meals", m.id, { days: Object.fromEntries(Object.entries(days).map(([k, d]) => [k, d.recipeId === r.id ? { ...d, recipeId: keep.id } : d])) });
+      });
+      store.remove("recipes", r.id);
+    });
+  });
+}
 function seedChores() {
+  if (!dataReady()) return;
   // später ergänzte Standardaufgaben auch in bestehende Pläne übernehmen
   if (settings().choresSeeded && !settings().choresV2) {
     if (!chores().some(c => c.name === "Trinkbrunnen Wasserwechsel"))
@@ -1931,6 +1993,7 @@ function choreSummary() {
 
 function viewWohnung() {
   seedChores();
+  cleanDuplicates();
   const wk = weekInfo();
   const all = chores();
   const list = choreFilter === "mine" ? all.filter(mine) : all;
@@ -2414,7 +2477,7 @@ const LERN_START_CATS = [
 ];
 function ensureLernCats() {
   const s = settings(), who = me(), seeded = s.lernSeeded || {};
-  if (!s.nameA || seeded[who]) return;
+  if (!s.nameA || seeded[who] || !dataReady()) return;
   let cats = store.list("lernkategorien").filter(c => c.person === who);
   if (!cats.length) {
     const t0 = Date.now();
@@ -2704,11 +2767,13 @@ function renderNow() {
 
   applyTheme();
   const [, area = "", tab, id] = (location.hash || "#/").split("/");
+  if (settings().nameA && !store.needsHousehold()) cleanDuplicates();
   let html;
   if (store.needsHousehold()) html = viewHousehold();
   else if (store.mode === "cloud" && store.status === "verbinde…") html = `<div class="empty" style="padding-top:40vh"><span class="e">💞</span>Verbinde…</div>`;
   else if (!settings().nameA && cloudBackup.pending) html = `<div class="empty" style="padding-top:40vh"><span class="e">☁️</span>Lade eure Daten…</div>`;
   else if (!settings().nameA) html = viewSetup();
+
   else if (area === "geld") html = viewGeld();
   else if (area === "essen") html = viewEssen(tab, id);
   else if (area === "sport") html = viewSport(tab);
