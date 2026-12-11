@@ -1,5 +1,5 @@
-import { store, safeLS, newId } from "./store.js?v=54";
-import { DISH_RECIPES, CATEGORIES } from "./recipes-data.js?v=54";
+import { store, safeLS, newId } from "./store.js?v=56";
+import { DISH_RECIPES, CATEGORIES } from "./recipes-data.js?v=56";
 
 // ============================================================
 //  Hilfsfunktionen
@@ -482,7 +482,7 @@ function viewEssen(tab = "rad", id) {
   else body = viewRecipes();
   return `
     ${header("Essen")}
-    ${tabs("#/essen", [["rad", "🎡 Rad"], ["woche", "🗓️ Woche"], ["einkauf", "🛒 Einkauf"], ["rezepte", "📖 Rezepte"]], tab)}
+    ${tabs("#/essen", [["rad", "🎡 Rad"], ["woche", "🗓️ Woche"], ["einkauf", "🛒 Einkauf"], ["rezepte", "📖 Rezeptbuch"]], tab)}
     ${body}`;
 }
 
@@ -904,7 +904,102 @@ function recipeRow(r) {
     <div class="main"><div class="t">${r.flag ? esc(r.flag) + " " : ""}${esc(r.title)}</div><div class="s">${esc(r.subtitle || r.theme || "Ohne Thema")}${r.duration ? ` · ${esc(r.duration)}` : ""}</div></div>
     <div class="r" style="color:var(--muted)">›</div></a>`;
 }
+// ============================================================
+//  REZEPTBUCH: alles, was laut Wochenplan schon gegessen wurde, mit Sternen
+// ============================================================
+let recipeView = "buch"; // "buch" | "alle"
+let bookSort = "land";
+const RATE_CATS = [
+  ["taste", "Geschmack", "1 = naja · 5 = super lecker"],
+  ["time", "Zeitaufwand", "1 = dauert lange · 5 = sehr schnell"],
+  ["effort", "Schwierigkeit", "1 = knifflig · 5 = sehr einfach"]
+];
+const BOOK_SORTS = [["land", "Nach Ländern"], ["taste", "Sehr lecker"], ["time", "Sehr schnell"], ["effort", "Sehr einfach"], ["last", "Zuletzt gegessen"], ["often", "Am häufigsten"], ["unrated", "Noch nicht bewertet"]];
+const dishKey = s => String(s || "").trim().toLowerCase().replace(/[^a-z0-9äöüß]+/g, "-").replace(/^-|-$/g, "") || "gericht";
+const endOfToday = () => { const d = parseDate(today()); d.setHours(23, 59, 59); return d; };
+// Alle gegessenen Gerichte aus den Wochenplänen (heute und früher), gruppiert nach Gericht
+function bookEntries() {
+  const map = new Map(), now = endOfToday();
+  store.list("meals").forEach(m => {
+    if (!m.key || !/^\d{4}-W\d{2}$/.test(m.key)) return;
+    const wk = store.get("weeks", m.key);
+    Object.entries(m.days || {}).forEach(([i, d]) => {
+      if (!d || !d.dish) return;
+      const date = dayDate(m.key, Number(i));
+      if (date > now) return;
+      const k = dishKey(d.dish), r = recipeFor(d);
+      const e = map.get(k) || { key: k, dish: d.dish, dates: [], theme: "", emoji: "", recipe: null };
+      e.dates.push(date);
+      if (!e.recipe && r) e.recipe = r;
+      const theme = wk?.theme || r?.theme || "";
+      if (theme && (!e.theme || date >= Math.max(...e.dates))) { e.theme = theme; e.emoji = wk?.emoji || themes().find(t => t.name === theme)?.emoji || ""; }
+      map.set(k, e);
+    });
+  });
+  return [...map.values()].map(e => {
+    e.dates.sort((a, b) => a - b);
+    e.last = e.dates[e.dates.length - 1];
+    e.ratings = store.list("bewertungen").filter(b => b.key === e.key);
+    const avg = c => { const v = e.ratings.map(b => b[c]).filter(Boolean); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : 0; };
+    e.avg = Object.fromEntries(RATE_CATS.map(([c]) => [c, avg(c)]));
+    e.rated = e.ratings.some(b => RATE_CATS.some(([c]) => b[c]));
+    return e;
+  });
+}
+const starsTxt = v => v ? "★".repeat(Math.round(v)) + "☆".repeat(5 - Math.round(v)) : "";
+function bookRow(e, showLand) {
+  const n = e.dates.length;
+  return `<button type="button" class="item book-row" data-act="openBook" data-val="${esc(e.key)}">
+    <div class="main"><div class="t">${esc(e.dish)}</div>
+      <div class="s">${showLand && e.theme ? `${esc(e.emoji)} ${esc(e.theme)} · ` : ""}${n}× gegessen · zuletzt ${shortDate(e.last)}</div>
+      ${e.rated ? `<div class="book-mini">${RATE_CATS.map(([c, l]) => e.avg[c] ? `<span><i>${l}</i> <b>${starsTxt(e.avg[c])}</b></span>` : "").join("")}</div>` : ""}</div>
+    ${e.rated ? "" : `<span class="book-rate">Bewerten</span>`}
+  </button>`;
+}
+function viewBook() {
+  const all = bookEntries();
+  if (!all.length) return empty("📖", "Noch nichts gegessen. Sobald ein Tag aus eurem Wochenplan vorbei ist, landet das Gericht hier.");
+  const unrated = all.filter(e => !e.rated).length;
+  const by = (c) => (a, b) => (b.avg[c] || -1) - (a.avg[c] || -1) || b.last - a.last;
+  let body;
+  if (bookSort === "land") {
+    const lands = [...new Set(all.map(e => e.theme || "Ohne Thema"))].sort((a, b) => a === "Ohne Thema" ? 1 : b === "Ohne Thema" ? -1 : a.localeCompare(b, "de"));
+    body = lands.map(l => { const list = all.filter(e => (e.theme || "Ohne Thema") === l).sort(by("taste"));
+      return `<div class="section-title">${esc(list[0].emoji || "🍽️")} ${esc(l)} (${list.length})</div><div class="list">${list.map(e => bookRow(e, false)).join("")}</div>`; }).join("");
+  } else {
+    let list = [...all];
+    if (bookSort === "last") list.sort((a, b) => b.last - a.last);
+    else if (bookSort === "often") list.sort((a, b) => b.dates.length - a.dates.length || b.last - a.last);
+    else if (bookSort === "unrated") list = list.filter(e => !e.rated).sort((a, b) => b.last - a.last);
+    else list.sort(by(bookSort));
+    body = list.length ? `<div class="list">${list.map(e => bookRow(e, true)).join("")}</div>` : empty("⭐", "Alles bewertet!");
+  }
+  return `
+    <div class="book-head"><b>${all.length} Gericht${all.length === 1 ? "" : "e"} gegessen</b>
+      <span>${unrated ? `${unrated} noch nicht bewertet` : "Alle bewertet ⭐"}</span></div>
+    <div class="seg mini book-sort">${BOOK_SORTS.map(([k, l]) => `<button data-act="bookSort" data-val="${k}" class="${bookSort === k ? "on" : ""}">${l}</button>`).join("")}</div>
+    ${body}`;
+}
+function bookSheet(key) {
+  const e = bookEntries().find(x => x.key === key);
+  if (!e) return;
+  const n = names(), mine = e.ratings.find(b => b.person === me()) || {}, theirs = e.ratings.find(b => b.person === other(me())) || {};
+  openSheet(esc(e.dish), `
+    <p class="note" style="margin-top:-6px">${e.theme ? `${esc(e.emoji)} ${esc(e.theme)} · ` : ""}gegessen am ${e.dates.map(d => d.toLocaleDateString("de-DE", { day: "numeric", month: "short", year: "numeric" })).join(", ")}</p>
+    <div class="section-title">Deine Bewertung</div>
+    ${RATE_CATS.map(([c, l, hint]) => `<div class="rate-row"><div><b>${l}</b><span>${hint}</span></div>
+      <div class="rate-stars" role="radiogroup" aria-label="${l}">${[1, 2, 3, 4, 5].map(v => `<button type="button" class="star ${mine[c] >= v ? "on" : ""}" data-act="rateDish" data-key="${esc(key)}" data-dish="${esc(e.dish)}" data-cat="${c}" data-val="${v}" role="radio" aria-checked="${mine[c] === v}" aria-label="${v} Sterne">★</button>`).join("")}</div></div>`).join("")}
+    ${RATE_CATS.some(([c]) => theirs[c]) ? `<p class="note">${esc(n[other(me())])}: ${RATE_CATS.filter(([c]) => theirs[c]).map(([c, l]) => `${l} ${starsTxt(theirs[c])}`).join(" · ")}</p>` : ""}
+    ${e.recipe ? `<button type="button" class="btn full" data-act="bookRecipe" data-id="${e.recipe.id}" style="margin-top:12px">📖 Rezept öffnen</button>` : ""}
+    <button type="button" class="btn primary full" data-act="closeSheet" style="margin-top:8px">Fertig</button>`);
+}
 function viewRecipes() {
+  const toggle = `<div class="seg book-toggle" style="margin-bottom:14px">
+    <button data-act="recipeView" data-val="buch" class="${recipeView === "buch" ? "on" : ""}">Gegessen</button>
+    <button data-act="recipeView" data-val="alle" class="${recipeView === "alle" ? "on" : ""}">Alle Rezepte</button></div>`;
+  return toggle + (recipeView === "buch" ? viewBook() : viewAllRecipes());
+}
+function viewAllRecipes() {
   const all = store.list("recipes", "title", false);
   const usedThemes = [...new Set(all.map(r => r.theme).filter(Boolean))];
   const list = recipeFilter ? all.filter(r => r.theme === recipeFilter) : all;
@@ -2286,6 +2381,17 @@ const actions = {
   deleteShop: ds => store.remove("shopping", ds.id),
   clearShop() { store.list("shopping").filter(i => i.done).forEach(i => store.remove("shopping", i.id)); },
   recipeFilter(ds) { recipeFilter = ds.val; render(); },
+  recipeView(ds) { recipeView = ds.val; render(); },
+  bookSort(ds) { bookSort = ds.val; render(); },
+  openBook: ds => bookSheet(ds.val),
+  bookRecipe(ds) { closeSheet(); location.hash = `#/essen/rezept/${ds.id}`; },
+  rateDish(ds) {
+    const id = `${ds.key}__${me()}`, old = store.get("bewertungen", id), v = Number(ds.val);
+    const val = old && old[ds.cat] === v ? 0 : v; // gleichen Stern nochmal antippen = zurücknehmen
+    if (old) store.update("bewertungen", id, { [ds.cat]: val, dish: ds.dish });
+    else store.add("bewertungen", { key: ds.key, dish: ds.dish, person: me(), [ds.cat]: val }, id);
+    bookSheet(ds.key);
+  },
   addRecipe: () => recipeSheet(),
   editRecipe: ds => recipeSheet(store.get("recipes", ds.id)),
   deleteRecipe(ds) { ask("Rezept löschen?", "Löschen", () => { store.remove("recipes", ds.id); location.hash = "#/essen/rezepte"; }); },
