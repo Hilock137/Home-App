@@ -188,6 +188,16 @@ textarea.input { min-height: 90px; resize: vertical; }
 .seg.mini button { padding: 6px 10px; font-size: 13px; border-radius: 10px; }
 .todo-card .list { background: var(--bg2); }
 .todo-card .addline { margin-bottom: 10px; }
+/* Fälligkeitsdatum: das echte Datumsfeld liegt unsichtbar über dem Symbol, damit Tippen die Auswahl öffnet */
+.due-pick, .due-chip { position: relative; display: inline-flex; align-items: center; justify-content: center; flex: none; cursor: pointer; }
+.due-pick input, .due-chip input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; border: 0; padding: 0; }
+.due-pick { width: 46px; border-radius: 14px; background: var(--card2); border: 1px solid var(--line); font-size: 18px; }
+.due-pick { min-width: 46px; width: auto; padding: 0 8px; }
+.due-pick.set { border-color: var(--accent); color: var(--accent); font-size: 13px; font-weight: 700; white-space: nowrap; }
+.due-chip { font-size: 12px; font-weight: 600; color: var(--muted); background: var(--card2); border-radius: 10px; padding: 4px 8px; margin-left: 6px; white-space: nowrap; }
+.due-chip.empty { background: transparent; opacity: .45; padding: 4px; }
+.due-chip.soon { color: var(--accent); }
+.due-chip.late { color: var(--bad); background: color-mix(in srgb, var(--bad) 15%, transparent); }
 .scroll-row { flex-wrap: wrap; margin: 0 0 12px; }
 .scroll-row::-webkit-scrollbar { display: none; }
 .scroll-row button { flex: none; }

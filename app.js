@@ -2078,6 +2078,21 @@ function todoCats() {
   return list.sort((x, y) => pos(x) - pos(y));
 }
 const catOf = id => todoCats().find(c => c.id === id);
+// Fälligkeit als antippbares Feld: zeigt „heute“, „morgen“, „seit 2 Tagen“ oder das Datum; Tippen öffnet die Datumsauswahl.
+function dueText(due) {
+  const d = daysUntil(due);
+  if (d < 0) return d === -1 ? "seit gestern" : `seit ${-d} Tagen`;
+  if (d === 0) return "heute";
+  if (d === 1) return "morgen";
+  if (d < 7) return fmtDate(due, { weekday: "short", day: "numeric", month: "numeric" });
+  return fmtDate(due);
+}
+function dueChip(t) {
+  const d = t.due ? daysUntil(t.due) : null;
+  const cls = d === null ? "empty" : d < 0 ? "late" : d <= 1 ? "soon" : "";
+  return `<label class="due-chip ${cls}" title="Fällig am">${d === null ? "📅" : `📅 ${esc(dueText(t.due))}`}<input type="date" data-due="${t.id}" value="${esc(t.due || "")}" aria-label="Fälligkeitsdatum"></label>`;
+}
+
 function todoOverview() {
   const p = todoPerson || me();
   const isMe = p === me();
@@ -2088,10 +2103,13 @@ function todoOverview() {
   const usedCats = todoCats().filter(c => myTodos.some(t => t.cat === c.id));
   if (todoCat && !todoCats().some(c => c.id === todoCat)) todoCat = todoCats()[0]?.id || "";
   if (todoFilter && !usedCats.some(c => c.id === todoFilter) && todoFilter !== "wohnung") todoFilter = "";
-  myTodos.filter(t => !todoFilter || t.cat === todoFilter).forEach(t => {
+  // mit Fälligkeitsdatum zuerst, das früheste oben; ohne Datum danach wie bisher
+  const byDue = (x, y) => (x.due || "9999") < (y.due || "9999") ? -1 : (x.due || "9999") > (y.due || "9999") ? 1 : 0;
+  myTodos.filter(t => !todoFilter || t.cat === todoFilter).sort(byDue).forEach(t => {
     const c = catOf(t.cat);
     items.push(`<div class="item"><button class="check" data-act="doneTodo" data-id="${t.id}"></button>
       <div class="main"><div class="t">${esc(t.text)}</div><div class="s">${c ? `${esc(c.emoji)} ${esc(c.name)}` : "Ohne Kategorie"}${t.by && t.by !== p ? ` · von ${esc(nameOf(t.by))}` : ""}</div></div>
+      ${dueChip(t)}
       <button class="del" data-act="deleteTodo" data-id="${t.id}">✕</button></div>`);
   });
   // Wohnungsaufgaben
@@ -2120,6 +2138,7 @@ function todoOverview() {
       <form id="todo-form" data-person="${p}">
         <div class="addline">
           <input class="input" id="todo-input" name="text" placeholder="${isMe ? "Neues To-do…" : `To-do für ${esc(nameOf(p))}…`}" enterkeyhint="done">
+          <label class="due-pick" title="Fällig am (optional)"><span>📅</span><input type="date" name="due" aria-label="Fällig am (optional)"></label>
           <button class="btn primary">＋</button>
         </div>
         <input type="hidden" name="cat" value="${esc(todoCat)}">
@@ -2419,6 +2438,18 @@ document.addEventListener("click", e => {
   if (fn) { e.preventDefault(); fn(el.dataset, el); }
 });
 
+// Fälligkeitsdatum eines bestehenden To-dos ändern oder entfernen (leeres Feld = kein Datum)
+document.addEventListener("change", e => {
+  const el = e.target;
+  if (el instanceof HTMLInputElement && el.dataset.due) store.update("todos", el.dataset.due, { due: el.value || null });
+  // im Eingabefeld zeigen, welches Datum gewählt ist
+  if (el instanceof HTMLInputElement && el.name === "due" && el.closest(".due-pick")) {
+    const pick = el.closest(".due-pick");
+    pick.classList.toggle("set", !!el.value);
+    pick.querySelector("span").textContent = el.value ? dueText(el.value) : "📅";
+  }
+});
+
 document.addEventListener("submit", e => {
   const f = e.target;
   if (f.id === "setup-form") {
@@ -2436,9 +2467,10 @@ document.addEventListener("submit", e => {
     setTimeout(() => $("#shop-input")?.focus(), 0);
   } else if (f.id === "todo-form") {
     e.preventDefault();
-    const v = f.text.value.trim();
+    const v = f.text.value.trim(), due = f.due?.value || "";
     f.text.value = "";
-    if (v) store.add("todos", { text: v, cat: f.cat.value || todoCat, person: f.dataset.person, by: me(), done: false });
+    if (f.due) { f.due.value = ""; f.due.dispatchEvent(new Event("change", { bubbles: true })); }
+    if (v) store.add("todos", { text: v, cat: f.cat.value || todoCat, person: f.dataset.person, by: me(), done: false, ...(due ? { due } : {}) });
     setTimeout(() => $("#todo-input")?.focus(), 0);
   } else if (f.classList.contains("lern-form")) {
     e.preventDefault();
