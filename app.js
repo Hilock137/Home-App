@@ -1,5 +1,5 @@
-import { store, safeLS, newId } from "./store.js?v=56";
-import { DISH_RECIPES, CATEGORIES } from "./recipes-data.js?v=56";
+import { store, safeLS, newId } from "./store.js?v=57";
+import { DISH_RECIPES, CATEGORIES } from "./recipes-data.js?v=57";
 
 // ============================================================
 //  Hilfsfunktionen
@@ -1653,8 +1653,8 @@ function machineHistory(machine) {
 //  FREIZEIT
 // ============================================================
 let ideaFilter = "";
-function viewFreizeit(tab = "urlaub", id) {
-  if (tab === "reise" && id) return viewTrip(id);
+function viewFreizeit(tab = "urlaub", id, sub) {
+  if (tab === "reise" && id) return viewTrip(id, sub);
   let body = tab === "ideen" ? viewIdeas() : tab === "termine" ? viewEvents() : viewTrips();
   return `
     ${header("Freizeit")}
@@ -1684,30 +1684,139 @@ function viewTrips() {
     ${past.length ? `<div class="section-title">Vergangene Reisen</div>${past.map(card).join("")}` : ""}
     ${fab("addTrip", "freizeit")}`;
 }
-function viewTrip(id) {
+// Alle Tage von..bis (höchstens 120), leer bei fehlendem oder falschem Zeitraum
+function tripDays(t) {
+  if (!t.from || !t.to || t.to < t.from) return [];
+  const out = [];
+  for (let d = parseDate(t.from); out.length < 120 && `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` <= t.to; d.setDate(d.getDate() + 1)) {
+    out.push(`${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`);
+  }
+  return out;
+}
+const tripRangeBad = t => !!(t.from && t.to && t.to < t.from);
+const PACK_SUGGESTION = [
+  ["Dokumente", ["Ausweis oder Reisepass", "Tickets und Buchungen", "Versicherungskarte", "Bargeld und Karten"]],
+  ["Kleidung", ["Unterwäsche und Socken", "T-Shirts", "Hosen", "Jacke", "Schlafsachen", "Schuhe"]],
+  ["Hygiene", ["Zahnbürste und Zahnpasta", "Duschzeug", "Sonnencreme", "Medikamente"]],
+  ["Technik", ["Handy und Ladekabel", "Powerbank", "Reiseadapter", "Kopfhörer"]]
+];
+function viewTrip(id, sub = "info") {
   const t = store.get("trips", id);
   if (!t) return `${header("Reise", "#/freizeit/urlaub")}${empty("🤷", "Reise nicht gefunden.")}`;
-  const pack = t.packing || [];
   const d = t.from ? daysUntil(t.from) : null;
-  return `
-    ${header(`${esc(t.emoji || "✈️")} ${esc(t.title)}`, "#/freizeit/urlaub", `<button class="icon-btn" data-act="editTrip" data-id="${t.id}">✏️</button>`)}
+  const hero = `
     <div class="hero" style="background:var(--freizeit)">
       <div class="label">${t.from ? `${fmtDate(t.from, { weekday: "short", day: "numeric", month: "long" })} – ${fmtDate(t.to, { weekday: "short", day: "numeric", month: "long" })}` : "Datum noch offen"}</div>
       <div class="big">${d === null ? "Bald 🌍" : d > 0 ? `Noch ${d} Tage` : daysUntil(t.to) >= 0 ? "Gute Reise! 🌞" : "War schön 💕"}</div>
       ${t.budget ? `<div class="small">Budget: ${euro(t.budget)}</div>` : ""}
-    </div>
+    </div>`;
+  const body = sub === "geld" ? tripMoney(t) : sub === "packen" ? tripPacking(t) : sub === "tage" ? tripItinerary(t) : tripOverview(t);
+  return `
+    ${header(`${esc(t.emoji || "✈️")} ${esc(t.title)}`, "#/freizeit/urlaub", `<button class="icon-btn" data-act="editTrip" data-id="${t.id}">✏️</button>`)}
+    ${hero}
+    ${tabs(`#/freizeit/reise/${t.id}`, [["info", "📋 Übersicht"], ["geld", "💶 Finanzen"], ["packen", "🧳 Packliste"], ["tage", "🗓️ Tage"]], sub)}
+    ${body}`;
+}
+function tripOverview(t) {
+  const pack = t.packing || [], costs = t.costs || [], plan = costs.reduce((a, c) => a + (c.plan || 0), 0), paid = costs.reduce((a, c) => a + (c.paid || 0), 0);
+  const itin = t.itin || [];
+  return `
+    ${tripRangeBad(t) ? `<div class="card"><b>Zeitraum prüfen</b><div class="note" style="margin:4px 0 0;padding:0">Das Ende liegt vor dem Beginn. Mit ✏️ oben rechts korrigieren.</div></div>` : ""}
     ${t.notes ? `<div class="card"><h2>Notizen</h2><div style="white-space:pre-wrap">${esc(t.notes)}</div></div>` : ""}
-    <div class="section-title">Packliste ${pack.length ? `(${pack.filter(p => p.done).length}/${pack.length})` : ""}</div>
-    <form class="addline" id="pack-form" data-id="${t.id}">
-      <input class="input" id="pack-input" name="text" placeholder="z.B. Sonnencreme">
-      <button class="btn primary" style="background:var(--freizeit)">＋</button>
-    </form>
-    ${pack.length ? `<div class="list">${pack.map(p => `
+    <div class="card"><h2>Stand der Planung</h2>
+      <div class="item"><div class="main"><div class="t">💶 Finanzen</div><div class="s">${costs.length ? `Geplant ${euro(plan)}, bezahlt ${euro(paid)}` : "Noch keine Posten"}</div></div></div>
+      <div class="item"><div class="main"><div class="t">🧳 Packliste</div><div class="s">${pack.length ? `${pack.filter(p => p.done).length} von ${pack.length} gepackt` : "Noch leer"}</div></div></div>
+      <div class="item"><div class="main"><div class="t">🗓️ Tagesplanung</div><div class="s">${itin.length ? `${itin.length} Einträge` : "Noch keine Einträge"}</div></div></div>
+    </div>`;
+}
+function tripMoney(t) {
+  const costs = t.costs || [], plan = costs.reduce((a, c) => a + (c.plan || 0), 0), paid = costs.reduce((a, c) => a + (c.paid || 0), 0);
+  const open = costs.reduce((a, c) => a + Math.max(0, (c.plan || 0) - (c.paid || 0)), 0);
+  return `
+    <div class="card"><h2>Summen</h2>
+      <div class="item"><div class="main"><div class="t">Geplant</div></div><div class="r">${euro(plan)}</div></div>
+      <div class="item"><div class="main"><div class="t">Bezahlt</div></div><div class="r">${euro(paid)}</div></div>
+      <div class="item"><div class="main"><div class="t">Noch zu zahlen</div></div><div class="r">${euro(open)}</div></div>
+      ${t.budget ? `<div class="item"><div class="main"><div class="t">Budget ${euro(t.budget)}</div><div class="s">${plan <= t.budget ? "Geplant liegt im Budget" : "Geplant liegt über dem Budget"}</div></div><div class="r">${euro(t.budget - plan)}</div></div>` : ""}
+    </div>
+    <div class="section-title">Posten <button data-act="addCost" data-id="${t.id}">＋ Posten</button></div>
+    ${costs.length ? `<div class="list">${costs.map(c => `
+      <div class="item" data-act="editCost" data-id="${t.id}" data-val="${c.id}">
+        <div class="main"><div class="t">${esc(c.text)}</div><div class="s">geplant ${euro(c.plan)} · bezahlt ${euro(c.paid)}</div></div>
+      </div>`).join("")}</div>` : empty("💶", "Noch keine Posten. Flug, Unterkunft, Essen, Ausflüge …")}`;
+}
+function tripPacking(t) {
+  const pack = t.packing || [];
+  const cats = [...new Set(pack.map(p => p.cat || ""))];
+  const row = p => `
       <div class="item ${p.done ? "done" : ""}">
         <button class="check ${p.done ? "on" : ""}" data-act="togglePack" data-id="${t.id}" data-val="${p.id}">${p.done ? "✓" : ""}</button>
         <div class="main" data-act="togglePack" data-id="${t.id}" data-val="${p.id}"><div class="t">${esc(p.text)}</div></div>
         <button class="del" data-act="deletePack" data-id="${t.id}" data-val="${p.id}">✕</button>
-      </div>`).join("")}</div>` : ""}`;
+      </div>`;
+  return `
+    <div class="section-title">Packliste ${pack.length ? `(${pack.filter(p => p.done).length}/${pack.length})` : ""} <button data-act="suggestPack" data-id="${t.id}">Vorschlag einfügen</button></div>
+    <form class="addline" id="pack-form" data-id="${t.id}">
+      <input class="input" id="pack-input" name="text" placeholder="z.B. Sonnencreme">
+      <button class="btn primary" style="background:var(--freizeit)">＋</button>
+    </form>
+    ${cats.map(c => `${c ? `<div class="section-title">${esc(c)}</div>` : ""}<div class="list">${pack.filter(p => (p.cat || "") === c).map(row).join("")}</div>`).join("")}`;
+}
+function tripItinerary(t) {
+  const days = tripDays(t), itin = (t.itin || []).slice().sort((a, b) => (a.time || "99:99").localeCompare(b.time || "99:99"));
+  const item = x => `
+      <div class="item">
+        <div class="main" data-act="editItin" data-id="${t.id}" data-val="${x.id}"><div class="t">${x.time ? `<b>${esc(x.time)}</b> ` : ""}${esc(x.text)}</div></div>
+        <button class="del" data-act="deleteItin" data-id="${t.id}" data-val="${x.id}">✕</button>
+      </div>`;
+  const card = day => `
+    <div class="section-title">${fmtDate(day, { weekday: "short", day: "numeric", month: "long" })} <button data-act="addItin" data-id="${t.id}" data-day="${day}">＋ Eintrag</button></div>
+    ${itin.some(x => x.day === day) ? `<div class="list">${itin.filter(x => x.day === day).map(item).join("")}</div>` : `<div class="note" style="margin:0 4px">Noch nichts geplant.</div>`}`;
+  const outside = itin.filter(x => !days.includes(x.day));
+  const days2 = [...new Set(outside.map(x => x.day))].sort();
+  return `
+    ${!t.from || !t.to ? `<div class="card"><b>Zeitraum fehlt</b><div class="note" style="margin:4px 0 0;padding:0">Trage Beginn und Ende mit ✏️ ein, dann entsteht die Tagesplanung.</div></div>` : ""}
+    ${tripRangeBad(t) ? `<div class="card"><b>Zeitraum prüfen</b><div class="note" style="margin:4px 0 0;padding:0">Das Ende liegt vor dem Beginn.</div></div>` : ""}
+    ${days.map(card).join("")}
+    ${days2.length ? `<div class="section-title">Außerhalb des Zeitraums</div>${days2.map(card).join("")}` : ""}`;
+}
+function costSheet(tripId, c) {
+  const isNew = !c;
+  c = c || { text: "", plan: "", paid: "" };
+  openSheet(isNew ? "Neuer Posten" : "Posten bearbeiten", `
+    <label class="field"><span>Wofür?</span><input class="input" name="text" value="${esc(c.text)}" placeholder="z.B. Flug" required></label>
+    <div class="row2">
+      <label class="field"><span>Geplant (€)</span><input class="input" name="plan" inputmode="decimal" value="${c.plan ? String(c.plan).replace(".", ",") : ""}"></label>
+      <label class="field"><span>Bezahlt (€)</span><input class="input" name="paid" inputmode="decimal" value="${c.paid ? String(c.paid).replace(".", ",") : ""}"></label>
+    </div>
+    <button class="btn primary full" style="background:var(--freizeit)">Speichern</button>
+    ${isNew ? "" : `<button type="button" class="btn full danger" style="margin-top:8px" data-act="deleteCost" data-id="${tripId}" data-val="${c.id}">Löschen</button>`}
+  `, {
+    onSubmit(d) {
+      const t = store.get("trips", tripId), costs = t.costs || [];
+      const obj = { text: d.text.trim(), plan: parseNum(d.plan), paid: parseNum(d.paid) };
+      store.update("trips", tripId, { costs: isNew ? [...costs, { id: newId(), ...obj }] : costs.map(x => x.id === c.id ? { ...x, ...obj } : x) });
+    }
+  });
+}
+function itinSheet(tripId, x, day) {
+  const isNew = !x;
+  x = x || { text: "", time: "", day };
+  openSheet(isNew ? "Neuer Eintrag" : "Eintrag bearbeiten", `
+    <div class="row2">
+      <label class="field"><span>Uhrzeit (optional)</span><input class="input" type="time" name="time" value="${esc(x.time)}"></label>
+      <label class="field"><span>Tag</span><input class="input" type="date" name="day" value="${esc(x.day)}" required></label>
+    </div>
+    <label class="field"><span>Was steht an?</span><input class="input" name="text" value="${esc(x.text)}" required></label>
+    <button class="btn primary full" style="background:var(--freizeit)">Speichern</button>
+    ${isNew ? "" : `<button type="button" class="btn full danger" style="margin-top:8px" data-act="deleteItin" data-id="${tripId}" data-val="${x.id}">Löschen</button>`}
+  `, {
+    onSubmit(d) {
+      const t = store.get("trips", tripId), itin = t.itin || [];
+      const obj = { text: d.text.trim(), time: d.time || "", day: d.day };
+      store.update("trips", tripId, { itin: isNew ? [...itin, { id: newId(), ...obj }] : itin.map(y => y.id === x.id ? { ...y, ...obj } : y) });
+    }
+  });
 }
 function tripSheet(t) {
   const isNew = !t;
@@ -2432,6 +2541,25 @@ const actions = {
   addTrip: () => tripSheet(),
   editTrip: ds => tripSheet(store.get("trips", ds.id)),
   deleteTrip(ds) { ask("Reise löschen?", "Löschen", () => { store.remove("trips", ds.id); location.hash = "#/freizeit/urlaub"; }); },
+  addCost: ds => costSheet(ds.id),
+  editCost: ds => costSheet(ds.id, (store.get("trips", ds.id).costs || []).find(c => c.id === ds.val)),
+  addItin: ds => itinSheet(ds.id, null, ds.day),
+  editItin: ds => itinSheet(ds.id, (store.get("trips", ds.id).itin || []).find(x => x.id === ds.val)),
+  deleteItin(ds) {
+    const t = store.get("trips", ds.id);
+    store.update("trips", t.id, { itin: (t.itin || []).filter(x => x.id !== ds.val) });
+  },
+  deleteCost(ds) {
+    const t = store.get("trips", ds.id);
+    store.update("trips", t.id, { costs: (t.costs || []).filter(c => c.id !== ds.val) });
+    closeSheet();
+  },
+  suggestPack(ds) {
+    const t = store.get("trips", ds.id), have = new Set((t.packing || []).map(p => `${p.cat || ""}|${p.text}`));
+    const add = PACK_SUGGESTION.flatMap(([cat, list]) => list.map(text => ({ id: newId(), text, cat, done: false }))).filter(p => !have.has(`${p.cat}|${p.text}`));
+    store.update("trips", t.id, { packing: [...(t.packing || []), ...add] });
+    toast(add.length ? `${add.length} Punkte eingefügt ✓` : "Alles schon drin ✓");
+  },
   togglePack(ds) {
     const t = store.get("trips", ds.id);
     store.update("trips", t.id, { packing: t.packing.map(p => p.id === ds.val ? { ...p, done: !p.done } : p) });
@@ -3011,7 +3139,7 @@ function renderNow() {
   const keep = active && active.id && app.contains(active) ? { id: active.id, value: active.value } : null;
 
   applyTheme();
-  const [, area = "", tab, id] = (location.hash || "#/").split("/");
+  const [, area = "", tab, id, sub] = (location.hash || "#/").split("/");
   if (settings().nameA && !store.needsHousehold()) cleanDuplicates();
   let html;
   if (store.needsHousehold()) html = viewHousehold();
@@ -3022,7 +3150,7 @@ function renderNow() {
   else if (area === "geld") html = viewGeld();
   else if (area === "essen") html = viewEssen(tab, id);
   else if (area === "sport") html = viewSport(tab);
-  else if (area === "freizeit") html = viewFreizeit(tab, id);
+  else if (area === "freizeit") html = viewFreizeit(tab, id, sub);
   else if (area === "wohnung") html = viewWohnung();
   else if (area === "ausbildung") { ensureLernCats(); html = viewAusbildung(); }
   else if (area === "katzen") html = viewKatzen();
