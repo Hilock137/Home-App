@@ -1771,7 +1771,9 @@ function tripPacking(t) {
   const row = p => `
       <div class="item ${p.done ? "done" : ""}">
         <button class="check ${p.done ? "on" : ""}" data-act="togglePack" data-id="${t.id}" data-val="${p.id}">${p.done ? "✓" : ""}</button>
-        <div class="main" data-act="togglePack" data-id="${t.id}" data-val="${p.id}"><div class="t">${esc(p.text)}</div></div>
+        <div class="main" data-act="togglePack" data-id="${t.id}" data-val="${p.id}"><div class="t">${(p.qty || 1) > 1 ? `<b>${p.qty}×</b> ` : ""}${esc(p.text)}</div></div>
+        <button class="btn" style="padding:4px 10px;min-width:34px" data-act="packQty" data-id="${t.id}" data-val="${p.id}" data-d="-1" aria-label="Weniger">−</button>
+        <button class="btn" style="padding:4px 10px;min-width:34px" data-act="packQty" data-id="${t.id}" data-val="${p.id}" data-d="1" aria-label="Mehr">＋</button>
         <button class="del" data-act="deletePack" data-id="${t.id}" data-val="${p.id}">✕</button>
       </div>`;
   const block = (title, who) => {
@@ -1784,7 +1786,8 @@ function tripPacking(t) {
   };
   return `
     <form class="addline" id="pack-form" data-id="${t.id}" style="flex-wrap:wrap">
-      <input class="input" id="pack-input" name="text" placeholder="z.B. Sonnencreme" style="flex:1 1 100%">
+      <input class="input" id="pack-input" name="text" placeholder="z.B. Socken" style="flex:1 1 70%">
+      <input class="input" name="qty" type="number" inputmode="numeric" min="1" max="99" value="1" aria-label="Anzahl" style="flex:0 0 76px;text-align:center">
       <select class="input" name="who" style="flex:1 1 40%">
         <option value="both">👥 Gemeinsam</option>
         <option value="${mine}">🙋 Nur ich (${esc(nameOf(mine))})</option>
@@ -2603,6 +2606,10 @@ const actions = {
     store.update("trips", t.id, { packing: [...(t.packing || []), ...add] });
     toast(add.length ? `${add.length} Punkte eingefügt ✓` : "Alles schon drin ✓");
   },
+  packQty(ds) {
+    const t = store.get("trips", ds.id);
+    store.update("trips", t.id, { packing: t.packing.map(p => p.id === ds.val ? { ...p, qty: Math.min(99, Math.max(1, (p.qty || 1) + Number(ds.d))) } : p) });
+  },
   togglePack(ds) {
     const t = store.get("trips", ds.id);
     store.update("trips", t.id, { packing: t.packing.map(p => p.id === ds.val ? { ...p, done: !p.done } : p) });
@@ -2760,7 +2767,9 @@ document.addEventListener("submit", e => {
     const v = f.text.value.trim();
     f.text.value = "";
     const t = store.get("trips", f.dataset.id);
-    if (v && t) store.update("trips", t.id, { packing: [...(t.packing || []), { id: newId(), text: v, who: f.who?.value || "both", cat: f.cat?.value || "", done: false }] });
+    const qty = Math.min(99, Math.max(1, parseInt(f.qty?.value, 10) || 1));
+    if (f.qty) f.qty.value = "1";
+    if (v && t) store.update("trips", t.id, { packing: [...(t.packing || []), { id: newId(), text: v, who: f.who?.value || "both", cat: f.cat?.value || "", qty, done: false }] });
     setTimeout(() => $("#pack-input")?.focus(), 0);
   }
 });
