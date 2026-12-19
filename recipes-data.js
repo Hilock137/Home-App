@@ -99,21 +99,23 @@ export const DISH_RECIPES = {
     country: "Schweiz", flag: "🇨🇭", color: "#d52b1e",
     subtitle: "Nudeln, Kartoffeln & Käse mit wenig Rahm, Apfelmus dazu",
     kcal: 480, protein: 22, fat: 14, carbs: 62, duration: "ca. 35 Min.",
-    tools: ["Topf", "Pfanne"],
+    tools: ["Topf", "Pfanne", "Thermomix TM6"],
     groups: [
       { title: "Magronen", items: ["200 g Hörnli (Makkaroni)", "300 g Kartoffeln, festk.", "100 g Bergkäse, gerieben", "100 ml Milch · 50 ml Sahne", "Salz, Pfeffer, Muskat"] },
       { title: "Zwiebeln", items: ["2 Zwiebeln", "1 TL Öl"] },
-      { title: "Dazu", items: ["Apfelmus"] }
+      { title: "Apfelmus (Thermomix)", items: ["500 g säuerliche Äpfel (Boskoop, alternativ Elstar oder Braeburn)", "50 ml Wasser", "1 TL Zitronensaft", "1–2 EL Erythrit nach Geschmack, 1 Prise Zimt"] }
     ],
     steps: [
       ["Kochen", "Kartoffeln in kleine Würfel schneiden. Salzwasser aufkochen, Kartoffeln **5 Min.** vorgaren, dann die Hörnli dazugeben und beides **ca. 8–10 Min.** garen. Abgießen, etwas Kochwasser aufheben."],
       ["Zwiebeln", "in feinen Ringen mit dem Öl bei mittlerer Hitze **10–12 Min.** langsam goldbraun braten."],
+      ["Apfelmus (TM6)", "Äpfel schälen, entkernen und vierteln, mit Wasser und Zitronensaft in den Mixtopf geben. **15 Min./100 °C/Stufe 1** kochen. Dann **10 Sek./Stufe 4** pürieren, für stückiges Mus stattdessen 5 Sek./Stufe 3. Erythrit erst nach dem Pürieren einrühren, bis es sich aufgelöst hat (es süßt etwas schwächer, also nach Geschmack nachgeben), mit Zimt abschmecken. Abkühlen lassen, das Mus wird beim Stehen fester. Boskoop schmeckt schön säuerlich zu den Magronen, Elstar ist milder."],
       ["Käse", "Milch und Sahne erwärmen, Käse einrühren, mit Pfeffer und Muskat würzen. Mit den Nudeln und Kartoffeln mischen, bei Bedarf einen Schuss Kochwasser zugeben."],
-      ["Servieren", "mit den Röstzwiebeln und Apfelmus anrichten."]
+      ["Servieren", "mit den Röstzwiebeln und dem Apfelmus anrichten."]
     ],
     shop: [[300, "g", "Kartoffeln, festk.", "obst"], [2, "", "Zwiebeln", "obst"], [100, "g", "Bergkäse", "kuehl"],
-      [100, "ml", "Milch", "kuehl"], [50, "ml", "Sahne", "kuehl"], [200, "g", "Hörnli (Makkaroni)", "trocken"], [1, "", "Glas Apfelmus", "trocken"]],
-    vorrat: ["Salz", "Pfeffer", "Muskat", "Öl"]
+      [100, "ml", "Milch", "kuehl"], [50, "ml", "Sahne", "kuehl"], [200, "g", "Hörnli (Makkaroni)", "trocken"],
+      [500, "g", "Äpfel, säuerlich (Boskoop)", "obst"], [1, "", "Zitrone", "obst"]],
+    vorrat: ["Salz", "Pfeffer", "Muskat", "Öl", "Erythrit", "Zimt"]
   },
   "Raclette": {
     country: "Schweiz", flag: "🇨🇭", color: "#d52b1e",
