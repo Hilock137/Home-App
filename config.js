@@ -58,6 +58,6 @@ window.APP_CONFIG = {
       meals: { 0: "Vegetarische Köttbullar", 1: "Lachs mit Dillkartoffeln", 3: "Karjalanpiirakka", 5: "Raggmunk" } },
     // 21.–27. Dezember 2026: Mo, Di und So (Schweizerisch, kalorienarm)
     "2026-W52": { theme: "Schweizerisch", emoji: "🧀",
-      meals: { 0: "Älplermagronen light", 1: "Raclette light", 6: "Rösti light" } }
+      meals: { 0: "Älplermagronen", 1: "Raclette", 6: "Rösti" } }
   }
 };

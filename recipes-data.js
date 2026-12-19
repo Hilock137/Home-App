@@ -95,7 +95,7 @@ export const DISH_RECIPES = {
     vorrat: ["Salz", "Öl"]
   },
   // ================= Schweizerisch (leicht) =================
-  "Älplermagronen light": {
+  "Älplermagronen": {
     country: "Schweiz", flag: "🇨🇭", color: "#d52b1e",
     subtitle: "Nudeln, Kartoffeln & Käse mit wenig Rahm, Apfelmus dazu",
     kcal: 480, protein: 22, fat: 14, carbs: 62, duration: "ca. 35 Min.",
@@ -115,7 +115,7 @@ export const DISH_RECIPES = {
       [100, "ml", "Milch", "kuehl"], [50, "ml", "Sahne", "kuehl"], [200, "g", "Hörnli (Makkaroni)", "trocken"], [1, "", "Glas Apfelmus", "trocken"]],
     vorrat: ["Salz", "Pfeffer", "Muskat", "Öl"]
   },
-  "Raclette light": {
+  "Raclette": {
     country: "Schweiz", flag: "🇨🇭", color: "#d52b1e",
     subtitle: "Gschwellti, Gemüse und ca. 80 g Käse pro Person",
     kcal: 500, protein: 28, fat: 22, carbs: 45, duration: "ca. 40 Min.",
@@ -135,7 +135,7 @@ export const DISH_RECIPES = {
       [8, "", "Cherrytomaten", "obst"], [160, "g", "Raclette-Käse", "kuehl"], [1, "", "Glas Cornichons", "trocken"], [1, "", "Glas Silberzwiebeln", "trocken"]],
     vorrat: ["Salz", "Pfeffer", "Paprikapulver"]
   },
-  "Rösti light": {
+  "Rösti": {
     country: "Schweiz", flag: "🇨🇭", color: "#d52b1e",
     subtitle: "Knusprig mit wenig Fett, Spiegelei & Salat",
     kcal: 450, protein: 17, fat: 17, carbs: 55, duration: "ca. 40 Min.",
