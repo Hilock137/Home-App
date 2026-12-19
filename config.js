@@ -55,6 +55,9 @@ window.APP_CONFIG = {
   festeWochen: {
     // 7.–13. Dezember 2026. Tage geraten (Mo, Di, Do, Sa), in der App verschiebbar.
     "2026-W50": { theme: "Skandinavisch", emoji: "🐟",
-      meals: { 0: "Vegetarische Köttbullar", 1: "Lachs mit Dillkartoffeln", 3: "Karjalanpiirakka", 5: "Raggmunk" } }
+      meals: { 0: "Vegetarische Köttbullar", 1: "Lachs mit Dillkartoffeln", 3: "Karjalanpiirakka", 5: "Raggmunk" } },
+    // 21.–27. Dezember 2026: Mo, Di und So (Schweizerisch, kalorienarm)
+    "2026-W52": { theme: "Schweizerisch", emoji: "🧀",
+      meals: { 0: "Älplermagronen", 1: "Raclette", 6: "Rösti" } }
   }
 };

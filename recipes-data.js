@@ -93,5 +93,64 @@ export const DISH_RECIPES = {
     shop: [[600, "g", "Kartoffeln, mehligk.", "obst"], [250, "ml", "Milch", "kuehl"], [1, "", "Eier", "kuehl"], [30, "g", "Butter", "kuehl"],
       [100, "g", "Schmand", "kuehl"], [100, "g", "Weizenmehl", "trocken"], [1, "", "Glas Preiselbeeren", "trocken", "shared"]],
     vorrat: ["Salz", "Öl"]
+  },
+  // ================= Schweizerisch (leicht) =================
+  "Älplermagronen": {
+    country: "Schweiz", flag: "🇨🇭", color: "#d52b1e",
+    subtitle: "Nudeln, Kartoffeln & Käse mit wenig Rahm, Apfelmus dazu",
+    kcal: 480, protein: 22, fat: 14, carbs: 62, duration: "ca. 35 Min.",
+    tools: ["Topf", "Pfanne"],
+    groups: [
+      { title: "Magronen", items: ["200 g Hörnli (Makkaroni)", "300 g Kartoffeln, festk.", "100 g Bergkäse, gerieben", "100 ml Milch · 50 ml Sahne", "Salz, Pfeffer, Muskat"] },
+      { title: "Zwiebeln", items: ["2 Zwiebeln", "1 TL Öl"] },
+      { title: "Dazu", items: ["Apfelmus"] }
+    ],
+    steps: [
+      ["Kochen", "Kartoffeln in kleine Würfel schneiden. Salzwasser aufkochen, Kartoffeln **5 Min.** vorgaren, dann die Hörnli dazugeben und beides **ca. 8–10 Min.** garen. Abgießen, etwas Kochwasser aufheben."],
+      ["Zwiebeln", "in feinen Ringen mit dem Öl bei mittlerer Hitze **10–12 Min.** langsam goldbraun braten."],
+      ["Käse", "Milch und Sahne erwärmen, Käse einrühren, mit Pfeffer und Muskat würzen. Mit den Nudeln und Kartoffeln mischen, bei Bedarf einen Schuss Kochwasser zugeben."],
+      ["Servieren", "mit den Röstzwiebeln und Apfelmus anrichten."]
+    ],
+    shop: [[300, "g", "Kartoffeln, festk.", "obst"], [2, "", "Zwiebeln", "obst"], [100, "g", "Bergkäse", "kuehl"],
+      [100, "ml", "Milch", "kuehl"], [50, "ml", "Sahne", "kuehl"], [200, "g", "Hörnli (Makkaroni)", "trocken"], [1, "", "Glas Apfelmus", "trocken"]],
+    vorrat: ["Salz", "Pfeffer", "Muskat", "Öl"]
+  },
+  "Raclette": {
+    country: "Schweiz", flag: "🇨🇭", color: "#d52b1e",
+    subtitle: "Gschwellti, Gemüse und ca. 80 g Käse pro Person",
+    kcal: 500, protein: 28, fat: 22, carbs: 45, duration: "ca. 40 Min.",
+    tools: ["Raclette-Gerät", "Topf"],
+    groups: [
+      { title: "Raclette", items: ["160 g Raclette-Käse in Scheiben (80 g p. P.)", "500 g kleine Kartoffeln (Gschwellti)"] },
+      { title: "Gemüse", items: ["1 Paprika · 150 g Champignons", "1 Zucchini · 8 Cherrytomaten"] },
+      { title: "Dazu", items: ["Cornichons, Silberzwiebeln", "Pfeffer, Paprikapulver"] }
+    ],
+    steps: [
+      ["Gschwellti", "Kartoffeln mit Schale in Salzwasser **20–25 Min.** garen, abgießen, warm halten."],
+      ["Gemüse", "Paprika, Pilze und Zucchini in mundgerechte Stücke schneiden, Tomaten halbieren."],
+      ["Raclette", "Gemüse in den Pfännchen mit je einer Käsescheibe überbacken. Pro Person nur ca. **80 g Käse** einplanen."],
+      ["Servieren", "mit Pellkartoffeln, Cornichons und Silberzwiebeln, Pfeffer und Paprikapulver darüber."]
+    ],
+    shop: [[500, "g", "Kartoffeln, klein", "obst"], [1, "", "Paprika", "obst"], [150, "g", "Champignons", "obst"], [1, "", "Zucchini", "obst"],
+      [8, "", "Cherrytomaten", "obst"], [160, "g", "Raclette-Käse", "kuehl"], [1, "", "Glas Cornichons", "trocken"], [1, "", "Glas Silberzwiebeln", "trocken"]],
+    vorrat: ["Salz", "Pfeffer", "Paprikapulver"]
+  },
+  "Rösti": {
+    country: "Schweiz", flag: "🇨🇭", color: "#d52b1e",
+    subtitle: "Knusprig mit wenig Fett, Spiegelei & Salat",
+    kcal: 450, protein: 17, fat: 17, carbs: 55, duration: "ca. 40 Min.",
+    tools: ["Beschichtete Pfanne", "Topf"],
+    groups: [
+      { title: "Rösti", items: ["600 g Kartoffeln, festk.", "1 TL Butter · 1 EL Öl", "Salz, Pfeffer"] },
+      { title: "Dazu", items: ["2 Eier", "Blattsalat, 1 Tomate", "1 EL Essig · 1 TL Öl · 1 TL Senf"] }
+    ],
+    steps: [
+      ["Vorkochen", "Kartoffeln mit Schale **15 Min.** halb gar kochen, abkühlen lassen (am besten schon am Vortag), schälen und grob raspeln."],
+      ["Braten", "Butter und Öl in der beschichteten Pfanne erhitzen, Raspel salzen und pfeffern, locker einfüllen und leicht andrücken. Bei mittlerer Hitze **ca. 10 Min.** pro Seite knusprig braten, mit einem Teller wenden."],
+      ["Salat", "Essig, Öl, Senf und Salz verrühren, über Salat und Tomate geben."],
+      ["Spiegelei", "in einer zweiten Pfanne mit wenig Fett braten und auf der Rösti anrichten."]
+    ],
+    shop: [[600, "g", "Kartoffeln, festk.", "obst"], [1, "", "Blattsalat", "obst"], [1, "", "Tomate", "obst"], [2, "", "Eier", "kuehl"], [1, "", "Butter (Rest)", "kuehl"]],
+    vorrat: ["Salz", "Pfeffer", "Öl", "Essig", "Senf"]
   }
 };
