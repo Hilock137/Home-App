@@ -373,7 +373,7 @@ td.del svg{width:16px;height:16px}
     <button class="mode gym" data-go="gym">
       <span class="badge">Neu</span>
       <div class="big">Fitnessraum</div>
-      <p>3 Einheiten à ca. 60 Min – passend zu deinen Geräten</p>
+      <p>4 Einheiten à ca. 60 Min – passend zu deinen Geräten</p>
       <svg class="fig" viewBox="0 0 240 200" data-fig="kniebeugen" data-mini="1"></svg>
     </button>
   </div>
@@ -494,7 +494,7 @@ td.del svg{width:16px;height:16px}
     <button class="iconbtn" data-go="home" aria-label="Zurück"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
     <h2 style="flex:1">Fitnessraum</h2>
   </div>
-  <div class="gintro">3 Einheiten à ca. 60 Minuten, abgestimmt auf die Geräte in deinem Trainingsraum. Trainiere sie im Wechsel A → B → C. Die App merkt sich deine Gewichte und schlägt vor, wann du steigerst.</div>
+  <div class="gintro">4 Einheiten à ca. 60 Minuten, abgestimmt auf die Geräte in deinem Trainingsraum. Trainiere A → B → C im Wechsel. D ist die Extra-Einheit nur für den Oberkörper, zum Beispiel bei Muskelkater in den Beinen. Die App merkt sich deine Gewichte und schlägt vor, wann du steigerst.</div>
   <div class="gcurb hidden" id="gcur-gym"></div>
   <div class="list" id="glist"></div>
   <button class="btn2" id="gadd-open" style="margin-top:10px">＋ Einheit nachtragen</button>
@@ -1882,6 +1882,8 @@ const GEX={
   stair:{name:"StairMaster",dev:"stair",kind:"cardio",target:"Beine · Ausdauer",cues:["Aufrecht, Hände nur leicht an den Griffen","Ganzen Fuß auf die Stufe setzen","Tempo über die Stufe am Display steuern"]},
   mobi:{name:"Mobilisation",kind:"stretch",fig:"lungereach",target:"Gelenke vorbereiten",cues:["30 s Armkreisen vor und zurück","Je Seite 30 s Ausfallschritt mit Armstrecken","30 s Hüftkreisen, 30 s Rumpfdrehen"]},
   cooldown:{name:"Dehnen",kind:"stretch",fig:"vorbeuge",target:"Cool-down",cues:["Brust: Arm am Rack abstützen, Oberkörper wegdrehen","Oberschenkel vorne und hinten je 30 s","Ruhig atmen, Puls runterfahren"]},
+  mobi_ok:{name:"Mobilisation Oberkörper",kind:"stretch",fig:"armkreisen",target:"Schultern · Brustwirbelsäule",cues:["30 s Armkreisen vorwärts, 30 s rückwärts","30 s Schultern hochziehen und nach hinten unten rollen","30 s Oberkörper locker im Stand drehen"]},
+  cool_ok:{name:"Dehnen Oberkörper",kind:"stretch",fig:"seitbeuge",target:"Cool-down",cues:["Brust: Unterarm am Rack abstützen, Oberkörper wegdrehen, je Seite 30 s","Schulter und Trizeps: Arm vor der Brust bzw. hinter dem Kopf heranziehen, je Seite 30 s","Flanken: im Stand langsam zur Seite beugen, ruhig atmen"]},
   legpress:{name:"Beinpresse",dev:"legpress",kind:"kg",inc:5,start:40,note:"Gewicht = aufgelegte Scheiben",target:"Oberschenkel · Po",cues:["Füße hüftbreit mittig auf die Platte","Unten Knie ca. 90°, Knie zeigen Richtung Zehen","Oben die Knie nicht ganz durchdrücken"]},
   legext:{name:"Beinstrecker",dev:"legmachine",kind:"kg",inc:5,start:25,target:"Oberschenkel vorne",cues:["Polster knapp über dem Sprunggelenk","Knie auf Höhe der Drehachse ausrichten","Oben 1 s halten, langsam ablassen"]},
   legcurl:{name:"Beinbeuger",dev:"legmachine",kind:"kg",inc:5,start:20,target:"Oberschenkel hinten",cues:["Maschine auf Beinbeuger umstellen (Polster hinter die Ferse)","Hüfte bleibt am Sitz","Kontrolliert zurück – Gewicht nicht fallen lassen"]},
@@ -2002,7 +2004,7 @@ const GFIG={};
   const hkA=GP({hip:[120,114],t:180,a:{uaN:180,laN:180,uaF:180,laF:180,thN:0,shN:0,thF:0,shF:0}}), hkB=GP({hip:[120,114],t:182,a:{uaN:180,laN:180,uaF:180,laF:180,thN:100,shN:5,thF:100,shF:5}});
   GFIG.hangknee=mkFig("side",2.6,[hkA,hkB,hkA],[{t:"line",x1:80,y1:9,x2:160,y2:9,w:5,c:"#9aa1ac"},{t:"line",x1:80,y1:4,x2:80,y2:180,w:6},{t:"line",x1:160,y1:4,x2:160,y2:180,w:6}]);
 })();
-GFIG.plank=EX.plank; GFIG.mobi=EX.lungereach; GFIG.cooldown=EX.vorbeuge;
+GFIG.plank=EX.plank; GFIG.mobi=EX.lungereach; GFIG.cooldown=EX.vorbeuge; GFIG.mobi_ok=EX.armkreisen; GFIG.cool_ok=EX.seitbeuge;
 /* --- Überarbeitete / neue Anleitungen --- */
 (function(){
   // Schulterdrücken Kurzhanteln – Frontansicht, sitzend
@@ -2088,7 +2090,23 @@ const GPLANS=[
     {k:"sets",ex:"latpull",sets:3,reps:[12,15],rest:60},
     {k:"sets",ex:"inclinepress",sets:2,reps:[12,15],rest:60},
     {k:"cardio",ex:"treadmill",min:10,label:"Cardio-Finisher",info:"Steigung 8–10 %, 5,5–6 km/h, zügig gehen"},
-    {k:"stretch",ex:"cooldown",min:3}]}
+    {k:"stretch",ex:"cooldown",min:3}]},
+  // extra: zählt nicht zum Wechsel A → B → C
+  {id:"gymD",short:"D",extra:true,name:"Einheit D · Oberkörper",tags:[["kraft","Kraft"],["core","Core"]],
+   desc:"Brust, Rücken, Schultern, Arme und Bauch ganz ohne Beinübungen – passend bei Muskelkater in den Beinen. Drücken und Ziehen wechseln sich ab, zum Aufwärmen nur lockeres Radeln.",
+   blocks:[
+    {k:"cardio",ex:"ergo",min:5,label:"Warm-up",info:"Ganz leichter Widerstand – die Beine nur locker bewegen. Bei Schmerzen weglassen"},
+    {k:"stretch",ex:"mobi_ok",min:2},
+    {k:"sets",ex:"chestpress",sets:3,reps:[10,12],rest:75},
+    {k:"sets",ex:"seatedrow",sets:3,reps:[10,12],rest:75},
+    {k:"sets",ex:"dbshoulder",sets:3,reps:[10,12],rest:75},
+    {k:"sets",ex:"latpull",sets:3,reps:[10,12],rest:75},
+    {k:"sets",ex:"facepull",sets:2,reps:[12,15],rest:60},
+    {k:"sets",ex:"szcurl",sets:2,reps:[10,12],rest:60},
+    {k:"sets",ex:"tricepsrope",sets:2,reps:[12,15],rest:60},
+    {k:"sets",ex:"cablecrunch",sets:2,reps:[12,15],rest:45},
+    {k:"sets",ex:"pallof",sets:2,reps:[10,12],rest:45},
+    {k:"stretch",ex:"cool_ok",min:3}]}
 ];
 const GBY=Object.fromEntries(GPLANS.map(p=>[p.id,p]));
 GPLANS.forEach(p=>{ WBY[p.id]={id:p.id,name:"Fitnessraum "+p.short}; });
@@ -2107,7 +2125,7 @@ function gEstMin(p){
   return Math.round(s/60/5)*5;
 }
 function gStrengthCount(p){ const set=new Set(); p.blocks.forEach(b=>{ if(b.k==="sets") set.add(b.ex); if(b.k==="circuit") b.items.forEach(i=>set.add(i.ex)); }); return set.size; }
-function gNextPlan(){ const l=gLog(); if(!l.length) return GPLANS[0]; const i=GPLANS.findIndex(p=>p.id===l[l.length-1].id); return GPLANS[(i+1)%GPLANS.length]; }
+function gNextPlan(){ const rot=GPLANS.filter(p=>!p.extra), l=gLog().filter(e=>rot.some(p=>p.id===e.id)); if(!l.length) return rot[0]; const i=rot.findIndex(p=>p.id===l[l.length-1].id); return rot[(i+1)%rot.length]; }
 /* Vorschlag aus der letzten Einheit (doppelte Progression) */
 function gSuggest(exKey){
   const ex=GEX[exKey], l=gLog();

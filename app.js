@@ -1,5 +1,5 @@
-import { store, safeLS, newId } from "./store.js?v=61";
-import { DISH_RECIPES, CATEGORIES } from "./recipes-data.js?v=61";
+import { store, safeLS, newId } from "./store.js?v=62";
+import { DISH_RECIPES, CATEGORIES } from "./recipes-data.js?v=62";
 
 // ============================================================
 //  Hilfsfunktionen
@@ -1426,7 +1426,9 @@ const GYM_PLANS = [
   { id: "gymB", name: "Einheit B · Ziehen & Core", cardio: "Crosstrainer 5 Min · Rudern-Intervalle 5 Min",
     ex: [["gobletsquat", 3, "10–12"], ["seatedrow", 3, "10–12"], ["dbbench", 3, "8–12"], ["dbrdl", 3, "10–12"], ["shoulderpress_m", 2, "10–12"], ["facepull", 2, "12–15"], ["szcurl", 2, "10–12"], ["hangknee", 2, "8–12"], ["cablecrunch", 2, "12–15"]] },
   { id: "gymC", name: "Einheit C · Kraft-Ausdauer-Zirkel", cardio: "Ergometer 6 Min · Steigungsgehen 10 Min",
-    ex: [["legext", 2, "12–15"], ["kbswing", "3 R.", "12–15"], ["dblunge", "3 R.", "8–10"], ["dbrow", "3 R.", "10–12"], ["woodchop", "3 R.", "10–12"], ["plank", "3 R.", "30–45 s"], ["latpull", 3, "12–15"], ["inclinepress", 2, "12–15"]] }
+    ex: [["legext", 2, "12–15"], ["kbswing", "3 R.", "12–15"], ["dblunge", "3 R.", "8–10"], ["dbrow", "3 R.", "10–12"], ["woodchop", "3 R.", "10–12"], ["plank", "3 R.", "30–45 s"], ["latpull", 3, "12–15"], ["inclinepress", 2, "12–15"]] },
+  { id: "gymD", name: "Einheit D · Oberkörper", cardio: "Ergometer locker 5 Min",
+    ex: [["chestpress", 3, "10–12"], ["seatedrow", 3, "10–12"], ["dbshoulder", 3, "10–12"], ["latpull", 3, "10–12"], ["facepull", 2, "12–15"], ["szcurl", 2, "10–12"], ["tricepsrope", 2, "12–15"], ["cablecrunch", 2, "12–15"], ["pallof", 2, "10–12"]] }
 ];
 const gymPerson = () => settings().gymPerson || "a";
 const fmtKg = v => String(Math.round(v * 100) / 100).replace(".", ",");
