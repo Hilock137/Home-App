@@ -1,8 +1,8 @@
 // Die Reise als nächtliche Achterbahnfahrt aus der Ich-Perspektive.
 // Lift → Wald → Welle → Hochhausschlucht → Stollen → Leichenschauhaus (halle.js). Oberflächen und Modelle sind Scans aus medien.js; ohne sie läuft die Fahrt mit einfachen Farben.
 import * as THREE from "./three.module.min.js";
-import { baueOptik } from "./optik.js";
-import { baueHalle } from "./halle.js";
+import { baueOptik } from "./optik.js?v=64";
+import { baueHalle } from "./halle.js?v=64";
 
 const { sin, cos, PI, min, max, hypot, abs, floor, sqrt } = Math;
 const klemm = (x, a = 0, b = 1) => min(b, max(a, x)), weich = x => { x = klemm(x); return x * x * (3 - 2 * x); }, misch = (a, b, t) => a + (b - a) * t;
@@ -211,12 +211,24 @@ export function baueFahrt(renderer, rnd, abdruckBild, medien, ticket) {
   const nc = document.createElement("canvas"); nc.width = nc.height = 128; { const g = nc.getContext("2d"); for (let k = 0; k < 40; k++) { const x = 64 + (rnd() - 0.5) * 66, y = 64 + (rnd() - 0.5) * 40, r = 10 + rnd() * 22, v = g.createRadialGradient(x, y, 0, x, y, r); v.addColorStop(0, "rgba(255,255,255,.12)"); v.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = v; g.fillRect(0, 0, 128, 128); } }
   const ntex = new THREE.CanvasTexture(nc), schwaden = Array.from({ length: 26 }, () => { const p = an(misch(zuS(-88), zuS(-300), rnd())), o = new THREE.Sprite(new THREE.SpriteMaterial({ map: ntex, transparent: true, depthWrite: false, color: 0x4f7488, opacity: 0, fog: false, rotation: rnd() * 0.6 - 0.3 })); o.scale.set(17, 7, 1); o.position.set(p.x + (rnd() - 0.5) * 22, 1 + rnd() * 1.6, p.z); szene.add(o); return o; });
 
-  const optik = baueOptik(); let stufe = 0, schnitt = 16, zaehler = 0;
+  const optik = baueOptik(); let stufe = 0, schnitt = 16, zaehler = 0; const setze = s => { stufe = s; zaehler = 0; schnitt = 16; if (stufe > 1) { lampe.shadow.autoUpdate = false; lampe.shadow.intensity = 0; } }; // Schatten nur ausblenden: castShadow umzuschalten würde alle Shader neu übersetzen
   const blitze = [wannS(sLift) - 1.6, starts[0] + 1.2, starts[0] + 4.6, starts[1] - 1.2, starts[2] - 0.3], q1 = new THREE.Quaternion(), M = new THREE.Matrix4(), ziel = V(), oben = V();
   return {
     szene, cam, halle, DAUER, tuer: tTuer, geist: wannS(zuS(-697)), starts, blitze, sturz: wannS(zuS(-74)), lift: wannS(sLift), tempo: t => t < tTuer ? tempo[floor(woT(max(0, t)))] : 13 * Math.pow(1 - klemm((t - tTuer) / halle.FAHRZEIT), 2),
     // Bildzeit in ms: schafft das Gerät die Fahrt nicht flüssig, sinkt die Qualität stufenweise
-    wache(ms) { if (ms > 250) return; schnitt += (ms - schnitt) * 0.06; if (++zaehler > 45 && schnitt > 27 && stufe < 3) { stufe++; zaehler = 0; schnitt = 16; if (stufe === 2) lampe.castShadow = false; } },
+    // takt = Bildabstand, den das Gerät ohne Last schafft (im Stromsparmodus 33 statt 16 ms)
+    wache(ms, takt = 16.7) { if (ms > 250) return; schnitt += (ms - schnitt) * 0.08; if (++zaehler > 30 && schnitt > max(20.5, takt * 1.3) && stufe < 3) setze(stufe + 1); },
+    // Alles einmal unsichtbar rechnen, damit während der Fahrt nichts mehr nachgeladen wird; danach die Geschwindigkeit messen
+    async vorbereiten(w, h, naechstesBild) {
+      await Promise.all([optik.uebersetze(renderer, szene, cam), optik.uebersetze(renderer, halle.szene, halle.cam)]);
+      const zeige = async t => { optik.probe = true; try { this.zeichne(t, w, h, false); } finally { optik.probe = false; } await naechstesBild(); };
+      if (medien) { let k = 0; for (const t of Object.values(medien.t)) { renderer.initTexture(t); if (++k % 4 === 0) await naechstesBild(); } }
+      for (const t of [0.5, 3, 6, 9.5, ...starts.flatMap(s => [s, s + 2, s + 4, s + 6]).filter(t => t < tTuer)]) await zeige(t);
+      await this.ticketProbe(w, h); let ms = 99;
+      for (let k = 0; k < 4; k++) { const t0 = performance.now(); optik.probe = true; try { this.zeichne(starts[2] + 2 + k * 0.1, w, h, false); optik.stoppe(renderer); } finally { optik.probe = false; } ms = min(ms, performance.now() - t0); await naechstesBild(); }
+      if (ms > 28) setze(2); else if (ms > 14) setze(1); return ms;
+    },
+    async ticketProbe(w, h) { optik.probe = true; try { halle.probe(optik, w, h, stufe); } finally { optik.probe = false; } },
     weg() { optik.weg(); halle.weg(); umwelt?.dispose(); kopien.forEach(t => t.dispose()); ntex.dispose(); }, stufe: () => stufe,
     zeichne(t, w, h, ruhe, kipp = [0, 0]) {
       if (t >= tTuer) return halle.zeichne(optik, t - tTuer, w, h, ruhe, kipp, stufe);

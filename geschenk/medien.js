@@ -4,7 +4,7 @@ import * as THREE from "./three.module.min.js";
 const OBERFLAECHEN = ["laub", "rinde", "fels", "beton", "holz", "rost", "asphalt", "sand", "fliesen", "kacheln", "leinen"];
 
 export async function ladeMedien() {
-  const { MODELLE } = await import("./modelle.js"), lader = new THREE.TextureLoader(), t = {}, weg = [];
+  const { MODELLE } = await import("./modelle.js?v=64"), lader = new THREE.TextureLoader(), t = {}, weg = [];
   const hole = async (name, farbig, gltf) => {
     const x = await lader.loadAsync(new URL(`medien/${name}.webp`, import.meta.url).href); weg.push(x);
     x.wrapS = x.wrapT = THREE.RepeatWrapping; x.anisotropy = 4; if (farbig) x.colorSpace = THREE.SRGBColorSpace; if (gltf) x.flipY = false; t[name] = x;

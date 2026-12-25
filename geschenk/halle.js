@@ -1,7 +1,7 @@
 // Das Leichenschauhaus am Ende der Fahrt: eigener Raum mit Kühlfächern, Leichentisch, Laken und Ticket.
 // Ursprung liegt auf dem Boden in der Tür, der Raum erstreckt sich nach -z.
 import * as THREE from "./three.module.min.js";
-import { baueTuch } from "./tuch.js";
+import { baueTuch } from "./tuch.js?v=64";
 
 const { sin, cos, PI, min, max, abs, floor, hypot } = Math;
 const klemm = (x, a = 0, b = 1) => min(b, max(a, x)), weich = x => { x = klemm(x); return x * x * (3 - 2 * x); }, misch = (a, b, t) => a + (b - a) * t;
@@ -83,11 +83,11 @@ export function baueHalle({ renderer, rnd, medien, stoff, kiste, ticket }) {
   if (ticket) { szene.add(ticket); ticket.visible = false; ticket.children.forEach(c => { c.material.color.setScalar(0.12); c.material.emissiveIntensity = 0.62; c.material.clearcoat = 0.3; c.material.envMapIntensity = 0.35; }); }
 
   // ---------- Ablauf ----------
-  const FAHRZEIT = 3.6; let los = -1, tk = 0, rest = 0, vorher = 0, zug = null, start = null, seite = 1, abstand = 3.4, W = 1, H = 1; const strahl = new THREE.Raycaster(), ebene = new THREE.Plane(), hand = V(0, 0, 0), blick = V(0, 0, 0), qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), rot90 = new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), -PI / 2), xm = V(0, 0, 0);
+  const FAHRZEIT = 3.6; let gefasst = -9, los = -1, tk = 0, rest = 0, vorher = 0, zug = null, start = null, seite = 1, abstand = 3.4, W = 1, H = 1; const strahl = new THREE.Raycaster(), ebene = new THREE.Plane(), hand = V(0, 0, 0), blick = V(0, 0, 0), qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), rot90 = new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), -PI / 2), xm = V(0, 0, 0);
   const lokal = (nx, ny) => { strahl.setFromCamera(new THREE.Vector2(nx, ny), cam); };
   const halle = {
     szene, cam, FAHRZEIT,
-    neu() { los = -1; tk = 0; rest = 0; vorher = 0; zug = null; tuch.neu(); if (ticket) ticket.visible = false; },
+    neu() { gefasst = -9; los = -1; tk = 0; rest = 0; vorher = 0; zug = null; tuch.neu(); if (ticket) ticket.visible = false; },
     get tk() { return tk; }, get los() { return los; }, get geloest() { return los >= 0; },
     greif(nx, ny) { // Finger auf dem Laken?
       if (los >= 0) return false; lokal(nx, ny); tuch.mesh.geometry.computeBoundingSphere(); const t = strahl.intersectObject(tuch.mesh)[0] || strahl.intersectObject(flaeche)[0]; if (!t) return false;
@@ -114,10 +114,10 @@ export function baueHalle({ renderer, rnd, medien, stoff, kiste, ticket }) {
 
       // Laken: einmal hebt sich die Brust, beim Wegziehen sinkt die Gestalt in sich zusammen
       const zieh = zug ? klemm(hand.distanceTo(start) / 0.5) : 0, luft = ruhe || los >= 0 ? 0 : t - FAHRZEIT - 1.2; tuch.atem(luft > 0 && luft % 7 < 2.6 ? sin(luft % 7 / 2.6 * PI) * 0.02 : 0); tuch.form(los >= 0 ? klemm(0.55 - los * 2.6) : 1 - 0.45 * zieh);
-      if (zug) tuch.fuehren(tisch.worldToLocal(hand.clone()));
-      rest += dt * 60; const n = min(240, floor(rest)); rest -= n;
+      if (zug) gefasst = t; if (zug) tuch.fuehren(tisch.worldToLocal(hand.clone()));
+      rest += optik.probe ? 0 : dt * 60; if (stufe > 1 && strahler.shadow.intensity) { strahler.shadow.autoUpdate = false; strahler.shadow.intensity = 0; } const n = min(240, floor(rest)); rest -= n;
       if (los >= 0 && n) for (let k = 1; k <= n; k++) { const s = los - dt + dt * k / n; if (s < 1.15) { const g = Math.pow(klemm(s / 1.05), 1.6); xm.set(seite * (1.18 + g * 3.0), max(0.12, TISCH.y - 0.1 + sin(min(1, g * 1.5) * PI) * 0.34 - g * g * 0.8), 0.2 + g * 0.5); tuch.fuehren(xm, 1 - 0.5 * g); } else tuch.los(); if (s < 3) tuch.rechne(k === n ? 1 : 1); }
-      else if (los < 0 && n && t > 0.2) tuch.rechne(n);
+      else if (los < 0 && n && t > 0.2 && (zug || luft < 1 || luft % 7 < 3.6 || t - gefasst < 4)) tuch.rechne(n); // liegt das Laken still, wird nicht gerechnet
 
       // Ticket: liegt mit der roten Rückseite nach oben, steigt auf und dreht sich um
       if (ticket) {
@@ -129,8 +129,9 @@ export function baueHalle({ renderer, rnd, medien, stoff, kiste, ticket }) {
           ticket.children.forEach(c => { c.material.depthTest = k < 0.25; c.material.opacity = 1; });
         }
       }
-      optik.zeichne(renderer, szene, cam, { tempo: ruhe ? 0 : (1 - weg) * 0.75, zeit: t, stufe }); if (stufe > 1) strahler.castShadow = false;
-    },
+      optik.zeichne(renderer, szene, cam, { tempo: ruhe ? 0 : (1 - weg) * 0.75, zeit: t, stufe }); },
+    // Vorbereitung: Raum, Tischlicht und Ticket einmal rechnen, dann alles zurücksetzen
+    probe(optik, w, h, stufe) { for (const t of [0.4, FAHRZEIT]) { vorher = t; los = 1.2; halle.zeichne(optik, t, w, h, false, [0, 0], stufe); } halle.neu(); },
     weg() { umwelt.dispose(); },
   };
   return halle;
