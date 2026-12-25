@@ -6,7 +6,7 @@ const OBERFLAECHEN = ["laub", "rinde", "fels", "beton", "holz", "rost", "asphalt
 const FASSUNG = new URL(import.meta.url).search; // gleiche ?v=NN wie dieses Modul: sonst mischt der Browser alte Bilder mit neuem Programm
 
 export async function ladeMedien() {
-  const { MODELLE } = await import("./modelle.js?v=76"), lader = new THREE.TextureLoader(), t = {}, weg = [];
+  const { MODELLE } = await import("./modelle.js?v=77"), lader = new THREE.TextureLoader(), t = {}, weg = [];
   const geo = {};
   // Netz aus Blender: Anzahl Punkte und Indizes, Punkte in 1/20000 m, Dreiecke, Farben mit eingerechnetem Licht
   const netz = async name => {
@@ -18,7 +18,7 @@ export async function ladeMedien() {
     x.wrapS = x.wrapT = THREE.RepeatWrapping; x.anisotropy = 4; if (farbig) x.colorSpace = THREE.SRGBColorSpace; if (gltf) x.flipY = false; t[name] = x;
   };
   await Promise.all([...OBERFLAECHEN.map(n => [n, false]), ...Object.keys(MODELLE).map(n => [n, true])].flatMap(([n, g]) => [hole(n + "_d", true, g), hole(n + "_n", false, g), hole(n + "_a", false, g)])
-    .concat(["boden", "decke", "links", "rechts", "stirn"].map(n => hole("raum_" + n, false)), hole("gestalt", true), hole("schreck", true), hole("geber", true), netz("geber_kopf"), hole("tannen", true), hole("tannen_n", false), hole("himmel", true)));
+    .concat(["boden", "decke", "links", "rechts", "stirn"].map(n => hole("raum_" + n, false)), hole("gestalt", true), hole("geber", true), netz("geber_kopf"), hole("tannen", true), hole("tannen_n", false), hole("himmel", true)));
   for (const [name, teile] of Object.entries(MODELLE)) { geo[name] = {}; for (const [teil, m] of Object.entries(teile)) {
     const b = Uint8Array.from(atob(m.b), c => c.charCodeAt(0)).buffer, g = new THREE.BufferGeometry(); let o = 0;
     const p = Float32Array.from(new Int16Array(b, o, m.nv * 3), v => v / 32767 * m.s); o += m.nv * 6;

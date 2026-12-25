@@ -1,7 +1,7 @@
 // Das Leichenschauhaus am Ende der Fahrt: eigener Raum mit Kühlfächern, Leichentisch, Laken und Ticket.
 // Ursprung liegt auf dem Boden in der Tür, der Raum erstreckt sich nach -z.
 import * as THREE from "./three.module.min.js";
-import { baueTuch } from "./tuch.js?v=76";
+import { baueTuch } from "./tuch.js?v=77";
 
 const { sin, cos, PI, min, max, abs, floor, hypot } = Math;
 const klemm = (x, a = 0, b = 1) => min(b, max(a, x)), weich = x => { x = klemm(x); return x * x * (3 - 2 * x); }, misch = (a, b, t) => a + (b - a) * t;
@@ -82,15 +82,9 @@ export function baueHalle({ renderer, rnd, medien, stoff, kiste, ticket }) {
   roehren.forEach(r => { r.m.material.color.setRGB(5, 6, 5.6); r.l.intensity = 9; }); const pm = new THREE.PMREMGenerator(renderer), umwelt = pm.fromScene(szene, 0.03, 0.1, 40, { position: V(0, 1.6, TZ + 4) }); pm.dispose(); szene.environment = umwelt.texture; szene.environmentIntensity = 0.55;
   if (ticket) { szene.add(ticket); ticket.visible = false; ticket.children.forEach(c => { c.material.color.setScalar(0.12); c.material.emissiveIntensity = 0.62; c.material.envMapIntensity = 0.35; }); }
 
-  // Schreckmoment: Der Tisch ist leer, an der Rückwand wächst ein Schatten von hinten, die Kamera fährt herum und die Gestalt aus dem Tunnel springt sie an.
-  // Kurz schwarz, dann steht sie still da und hält das Ticket hin. Zeiten in Sekunden nach dem Wegziehen.
-  const SCHRECK = medien ? { schatten: 0.75, schritte: 1.35, dreh: 2.78, an: 2.95, aus: 3.85, ende: 4.25, dauer: 5 } : { schatten: 99, schritte: 99, dreh: 99, an: 99, aus: 99, ende: 99, dauer: 0 };
-  const fratze = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, uniforms: { bild: { value: medien?.t.schreck || null }, schwarz: { value: 0 }, hell: { value: 0 }, gross: { value: 1 }, a: { value: 1 }, n: { value: 0 }, ruck: { value: new THREE.Vector2() } },
-    vertexShader: "varying vec2 q;void main(){q=position.xy;gl_Position=vec4(position.xy,0.,1.);}",
-    fragmentShader: `uniform sampler2D bild;uniform float schwarz,hell,gross,a,n;uniform vec2 ruck;varying vec2 q;
-      vec4 b(float k,vec2 p){return texture2D(bild,vec2((clamp(p.x,.004,.996)+k)/3.,p.y));}
-      void main(){vec2 p=(q*vec2(a,1.)*.5+ruck)/gross;p.x/=.75;p+=vec2(.58,.55);float k=floor(n+.5);vec4 c=b(k,p);
-      vec2 r=(p-vec2(.58,.55))*vec2(.75,1.);float rand=smoothstep(0.,.14,p.x)*smoothstep(1.,.9,p.x)*step(0.,p.y)*step(p.y,1.)*smoothstep(.56,.3,length(r));c.rgb=pow(c.rgb,vec3(1.25));gl_FragColor=vec4(c.rgb*c.a*rand*hell,max(schwarz,c.a*rand*min(1.,hell)));}` })); fratze.frustumCulled = false; fratze.renderOrder = 20; fratze.visible = false; szene.add(fratze);
+  // Übergabe: Der Tisch ist leer, an der Rückwand wächst ein Schatten von hinten, Schritte kommen näher, der Blick dreht sich ruhig um.
+  // Dort steht die Gestalt aus dem Tunnel und hält das Ticket hin. Zeiten in Sekunden nach dem Wegziehen.
+  const UEBERGABE = medien ? { schatten: 0.75, schritte: 1.35, dreh: 2.85, drehzeit: 1.15, ende: 3.7, dauer: 4.6 } : { schatten: 99, schritte: 99, dreh: 99, drehzeit: 1, ende: 99, dauer: 0 };
   const schatten = new THREE.Mesh(new THREE.PlaneGeometry(4, 3), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { k: { value: 0 } },
     vertexShader: "varying vec2 q;void main(){q=position.xy+vec2(0.,1.5);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
     fragmentShader: `uniform float k;varying vec2 q;void main(){float g=.75+.35*k,m=.55+1.22*k;vec2 p=(q-vec2(.42-.2*k,m))/g,r=p/vec2(.3,.4);float kopf=1.-smoothstep(.78,1.12,length(r)+.3*max(0.,r.y)*abs(r.x));
@@ -111,7 +105,7 @@ export function baueHalle({ renderer, rnd, medien, stoff, kiste, ticket }) {
   const FAHRZEIT = 3.6; let gefasst = -9, los = -1, tk = 0, rest = 0, vorher = 0, zug = null, start = null, seite = 1, abstand = 3.4, W = 1, H = 1; const strahl = new THREE.Raycaster(), ebene = new THREE.Plane(), hand = V(0, 0, 0), blick = V(0, 0, 0), qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), rot90 = new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), -PI / 2), vor = V(0, 0, 1), quer = V(1, 0, 0), rot180 = new THREE.Quaternion().setFromAxisAngle(hoch, PI), xm = V(0, 0, 0);
   const lokal = (nx, ny) => { strahl.setFromCamera(new THREE.Vector2(nx, ny), cam); };
   const halle = {
-    szene, cam, FAHRZEIT, SCHRECK,
+    szene, cam, FAHRZEIT, UEBERGABE,
     AUSFALL,
     neu() { fund = -1; trifft = 0; dreh = DREH0; leuchtet = false; zielt.fill(0); finger.fill(0); gefasst = -9; los = -1; tk = 0; rest = 0; vorher = 0; zug = null; tuch.neu(); if (ticket) ticket.visible = false; },
     get tk() { return tk; }, get los() { return los; }, get geloest() { return los >= 0; }, get fund() { return fund; },
@@ -128,11 +122,11 @@ export function baueHalle({ renderer, rnd, medien, stoff, kiste, ticket }) {
     zeichne(optik, t, w, h, ruhe, kipp, stufe) {
       W = w; H = h; const dt = klemm(t - vorher, 0, 4), a = w / h; vorher = t; cam.aspect = a; const fahrt = klemm(t / FAHRZEIT), weg = 1 - Math.pow(1 - fahrt, 3), da = weich((fahrt - 0.35) / 0.65);
       cam.fov = misch(94, 60, weich(fahrt * 1.1)); abstand = klemm(1.22 / (0.577 * a), 2.35, 4.3); const zEnde = TZ + abstand; cam.setViewOffset(w, h, 0, h * 0.06, w, h);
-      if (los >= 0) los += dt; const nach = los < 0 ? -1 : los - SCHRECK.dauer; tk = max(0, nach - 0.55); // nach = Zeit seit dem Schreck
+      if (los >= 0) los += dt; const nach = los < 0 ? -1 : los - UEBERGABE.dauer; tk = max(0, nach - 0.55); // nach = Zeit seit der Übergabe
       cam.position.set(kipp[0] * 0.16 * da + (ruhe ? 0 : sin(t * 0.7) * 0.012), AUGE + (ruhe ? 0 : sin(t * 1.1) * 0.012 + sin(t * 34) * 0.012 * (1 - da)) + 0.5 * da, misch(0.9, zEnde, weg)); cam.up.set(0, 1, 0);
       cam.lookAt(kipp[0] * 0.1 * da, misch(1.6, 0.9, da) - kipp[1] * 0.08 * da, TZ); 
       // nach dem Wegziehen fährt der Blick herum zur Gestalt (bei reduzierter Bewegung im Dunkeln)
-      const mit = SCHRECK.dauer > 0, um180 = ruhe ? (los > SCHRECK.aus ? 1 : 0) : weich((los - SCHRECK.dreh) / 0.34), zF = zEnde + NAH - 0.16 * weich((los - SCHRECK.ende) / 2); // beim Hinhalten kommt die Gestalt langsam näher
+      const mit = UEBERGABE.dauer > 0, wieWeit = klemm((los - UEBERGABE.dreh) / UEBERGABE.drehzeit), hinterDir = los > UEBERGABE.dreh, um180 = ruhe ? (hinterDir ? 1 : 0) : weich(wieWeit), zF = zEnde + NAH - 0.16 * weich((los - UEBERGABE.ende) / 2); // beim Hinhalten kommt die Gestalt langsam näher
       if (um180 > 0) { cam.position.y += (1.75 - AUGE - 0.5) * um180; const w = PI * um180; cam.lookAt(cam.position.x + sin(w) * NAH - kipp[0] * 0.2 * um180, cam.position.y + misch((0.9 - AUGE - 0.5) / abstand, -0.19 - kipp[1] * 0.04, um180) * NAH, cam.position.z - cos(w) * NAH); }
       const dunkel = t > AUSFALL && fund < 0.35, sucht = t > FAHRZEIT - 0.1 && fund < 0.35;
       if (fund >= 0) fund += dt; else if (sucht) {
@@ -147,7 +141,7 @@ export function baueHalle({ renderer, rnd, medien, stoff, kiste, ticket }) {
       // Licht
       const an2 = los >= 0 ? 1 : dunkel ? 0 : fund >= 0 ? (ruhe ? weich((fund - 0.35) / 0.8) : fund < 1 ? (sin(fund * 47) * sin(fund * 19) > 0 ? 0.75 : 0.06) : 1) : ruhe || t < AUSFALL - 0.45 ? 1 : sin(t * 53) > 0 ? 0.9 : 0.15; // Strom weg und wieder da
       const hell = (1 - 0.72 * weich((tk - 0.3) / 1.2)) * an2;
-      roehren.forEach(({ m, l }, i) => { const s = t * 11 + i * 17, f = i === 1 ? (sin(s) * sin(s * 2.7 + 1) * sin(s * 0.31) > 0.12 ? 0.12 : 1) : i === 2 && t > 4 ? (sin(t * 1.3) > 0.93 ? 0.3 : 1) : 1, v = (ruhe || los > SCHRECK.aus && SCHRECK.dauer ? 1 : f) * klemm(t * 4 - i * 0.7) * hell; m.material.color.setRGB(5 * v, 6 * v, 5.6 * v); l.intensity = 8 * v; });
+      roehren.forEach(({ m, l }, i) => { const s = t * 11 + i * 17, f = i === 1 ? (sin(s) * sin(s * 2.7 + 1) * sin(s * 0.31) > 0.12 ? 0.12 : 1) : i === 2 && t > 4 ? (sin(t * 1.3) > 0.93 ? 0.3 : 1) : 1, v = (ruhe || hinterDir && UEBERGABE.dauer ? 1 : f) * klemm(t * 4 - i * 0.7) * hell; m.material.color.setRGB(5 * v, 6 * v, 5.6 * v); l.intensity = 8 * v; });
       const an = roehren.map(({ l }) => l.intensity / 8); raum.lmR.value.setRGB(0.86, 1.04, 0.95).multiplyScalar(1.45 * (an[0] + an[2]) / 2); raum.lmG.value.setRGB(0.86, 1.04, 0.95).multiplyScalar(1.45 * an[1]); raum.lmRot.value = glut.intensity * 0.28;
       const zucken = ruhe ? 1 : los >= 0 && mit ? 1 - 0.2 * weich(los / 1.2) : 1 - 0.35 * max(0, sin(t * 23)) * (sin(t * 0.9) > 0.9 ? 1 : 0); strahler.intensity = 7 * zucken * hell; raum.lmB.value.setRGB(1, 1.04, 1).multiplyScalar(1.6 * zucken * hell); birne.material.color.setRGB(4 * hell * zucken, 4 * hell * zucken, 3.6 * hell * zucken);
       glut.intensity = nach < 0 ? 0 : 2.6 * weich(nach / 0.5) * (1 - weich((tk - 1.6) / 1.4) * 0.7);
@@ -162,7 +156,7 @@ export function baueHalle({ renderer, rnd, medien, stoff, kiste, ticket }) {
 
       hinten.intensity = los < 0 ? 1.6 * an2 : 0.35; // sonst spiegelt sich das Licht grell im leeren Tisch
 
-      biegung.value.set(ruhe ? 0 : sin(t * 1.05) * 0.009, 0.022 * weich((los - SCHRECK.ende) / 2.4) + (ruhe ? 0 : sin(t * 1.7) * 0.0015));
+      biegung.value.set(ruhe ? 0 : sin(t * 1.05) * 0.009, 0.022 * weich((los - UEBERGABE.ende) / 2.4) + (ruhe ? 0 : sin(t * 1.7) * 0.0015));
       const vorne = um180 < 1; tisch.visible = birne.visible = vorne; moebel.forEach(m => { m.visible = vorne; }); // hinter der Kamera nichts zeichnen
 
       // Laken: einmal hebt sich die Brust, beim Wegziehen sinkt die Gestalt in sich zusammen
@@ -175,7 +169,7 @@ export function baueHalle({ renderer, rnd, medien, stoff, kiste, ticket }) {
 
       // Ticket: liegt mit der roten Rückseite nach oben, steigt auf und dreht sich um
       if (ticket) {
-        ticket.visible = mit ? los > SCHRECK.aus : nach > 0.12; if (ticket.visible) {
+        ticket.visible = mit ? hinterDir : nach > 0.12; if (ticket.visible) {
           const D = 2.1, vh = 2 * D * Math.tan(cam.fov * PI / 360), gross = min(0.8 * vh * a / 1.5, 0.58 * vh / 2.55), k = weich((tk - 0.35) / 1.7), um = weich((tk - 1.35) / 1.35), frei = weich((tk - 2.6) / 0.8), sw = ruhe ? 0 : 1;
           cam.getWorldDirection(blick); const ziel = cam.position.clone().addScaledVector(blick, D).addScaledVector(V(0, 1, 0).applyQuaternion(cam.quaternion), vh * 0.045);
           if (mit) { const [bx, bz] = biegt(1.306); ticket.position.set(bx, 1.306 + (ruhe ? 0 : sin(t * 1.7) * 0.003), zF - 0.02 + bz); } else ticket.position.set(0, TISCH.y + 0.012, TZ); ticket.position.lerp(ziel, k); ticket.position.y += sin(k * PI) * (mit ? -0.05 : 0.22); ticket.scale.setScalar(misch(mit ? 0.2 : 0.27, gross, k));
@@ -183,20 +177,16 @@ export function baueHalle({ renderer, rnd, medien, stoff, kiste, ticket }) {
           ticket.children.forEach(c => { c.material.depthTest = !mit && k < 0.25; /* der Kopf ragt nach vorn, das Ticket liegt trotzdem immer davor */ c.material.opacity = 1; });
         }
       }
-      schatten.visible = los > SCHRECK.schatten && los < SCHRECK.aus; if (schatten.visible) { const x = klemm((los - SCHRECK.schatten) / 2.3); schatten.material.uniforms.k.value = misch(weich(x), sin(x * PI / 2), 0.35); } // wächst in einem Zug und kommt bis zum Umdrehen nicht zum Stehen
+      schatten.visible = los > UEBERGABE.schatten && um180 < 1; if (schatten.visible) { const x = klemm((los - UEBERGABE.schatten) / 2.3); schatten.material.uniforms.k.value = misch(weich(x), sin(x * PI / 2), 0.35); } // wächst in einem Zug und kommt bis zum Umdrehen nicht zum Stehen
       // Übergabe: Kopf hebt und neigt sich, sobald das Ticket weg ist, versinkt die Gestalt im Dunkeln
-      if (kopf) { kopf.visible = mit && los > SCHRECK.aus && tk < 4; if (kopf.visible) { const l = ruhe ? 0 : 1, hebt = weich((los - SCHRECK.ende + 0.15) / 2.3), neigt = weich((los - SCHRECK.ende - 0.5) / 2.6), [bx, bz] = biegt(1.61);
+      if (kopf) { kopf.visible = mit && hinterDir && tk < 4; if (kopf.visible) { const l = ruhe ? 0 : 1, hebt = weich((los - UEBERGABE.ende + 0.15) / 2.3), neigt = weich((los - UEBERGABE.ende - 0.5) / 2.6), [bx, bz] = biegt(1.61);
         kopf.position.set(bx, 1.61 + (ruhe ? 0 : sin(t * 1.7) * 0.003), zF + bz); kopf.quaternion.setFromAxisAngle(vor, (neigt * 13 + sin(t * 0.9) * 1.6 * l) * PI / 180).multiply(qb.setFromAxisAngle(quer, -(20 - 17 * hebt + sin(t * 1.25 + 1) * 1.2 * l) * PI / 180)); } }
-      geber.forEach((m, i) => { m.visible = mit && los > SCHRECK.aus && (i ? tk < 0.8 : tk < 4); if (!m.visible) return; m.position.set(0, 1.05 + (ruhe ? 0 : sin(t * 1.7) * 0.003), i ? zF - 0.03 : zF); const u = m.material.uniforms, d = 1 - 0.93 * weich((tk - 0.7) / 1.5);
+      geber.forEach((m, i) => { m.visible = mit && hinterDir && (i ? tk < 0.8 : tk < 4); if (!m.visible) return; m.position.set(0, 1.05 + (ruhe ? 0 : sin(t * 1.7) * 0.003), i ? zF - 0.03 : zF); const u = m.material.uniforms, d = 1 - 0.93 * weich((tk - 0.7) / 1.5);
         u.a.value = i ? 1 - weich((tk - 0.35) / 0.25) : 1 - 0.9 * weich((tk - 1) / 1.5); u.farbe.value.setRGB(1.5, 1.5, 1.5).multiplyScalar(d); u.farbe.value.r += glut.intensity * 0.18 * d; });
-      // Schreck: das Gesicht springt in einem Satz nach vorn und zittert, danach schwarz
-      const s = los - SCHRECK.an, da2 = s >= 0 && los < SCHRECK.aus, fu = fratze.material.uniforms; fratze.visible = los > (ruhe ? SCHRECK.dreh : SCHRECK.an) && los < SCHRECK.ende + 0.5;
-      if (fratze.visible) { const sprung = 1 - Math.pow(1 - klemm(s / 0.2), 3), z = ruhe ? 0 : 1; fu.a.value = a; fu.schwarz.value = klemm(ruhe ? (los - SCHRECK.dreh) / 0.17 : (los - SCHRECK.aus) / 0.04) * (1 - weich((los - SCHRECK.ende) / 0.5));
-        fu.hell.value = da2 ? (1.5 + 0.5 * sin(s * 61) * z) * (z && s > 0.36 && s < 0.42 ? 0.1 : 1) : 0; fu.n.value = 2 * klemm(s / 0.17); fu.gross.value = misch(ruhe ? 1.05 : 0.5, ruhe ? 1.1 : 1.32, sprung) + klemm(s) * 0.25; fu.ruck.value.set(sin(s * 83) * 0.018 * z, cos(s * 97) * 0.022 * z); }
-      optik.zeichne(renderer, szene, cam, { tempo: ruhe ? 0 : um180 > 0 ? 0.9 * (1 - klemm(s / 0.4)) : (1 - weg) * 0.75, zeit: t, stufe: tk > 3.6 ? min(stufe, 1) : stufe }); // scharf stellen erst, wenn das Ticket steht: ein Wechsel der Auflösung ruckelt
+      optik.zeichne(renderer, szene, cam, { tempo: ruhe ? 0 : um180 > 0 ? 0.55 * sin(wieWeit * PI) : (1 - weg) * 0.75, zeit: t, stufe: tk > 3.6 ? min(stufe, 1) : stufe }); // scharf stellen erst, wenn das Ticket steht: ein Wechsel der Auflösung ruckelt
  },
     // Vorbereitung: Raum, Tischlicht und Ticket einmal rechnen, dann alles zurücksetzen
-    probe(optik, w, h, stufe) { for (const [t, l] of [[0.4, 3], [FAHRZEIT, 2.2], [FAHRZEIT, 3.2], [FAHRZEIT + 1, -1], [FAHRZEIT, SCHRECK.dauer + 1.2]]) { vorher = t; los = l; fund = l < 0 ? -1 : 9; halle.zeichne(optik, t, w, h, false, [0, 0], stufe); } halle.neu(); },
+    probe(optik, w, h, stufe) { for (const [t, l] of [[0.4, 3], [FAHRZEIT, 2.2], [FAHRZEIT, 3.2], [FAHRZEIT + 1, -1], [FAHRZEIT, UEBERGABE.dauer + 1.2]]) { vorher = t; los = l; fund = l < 0 ? -1 : 9; halle.zeichne(optik, t, w, h, false, [0, 0], stufe); } halle.neu(); },
     weg() { umwelt.dispose(); },
   };
   return halle;
