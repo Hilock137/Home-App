@@ -1,7 +1,7 @@
 // Das Leichenschauhaus am Ende der Fahrt: eigener Raum mit Kühlfächern, Leichentisch, Laken und Ticket.
 // Ursprung liegt auf dem Boden in der Tür, der Raum erstreckt sich nach -z.
 import * as THREE from "./three.module.min.js";
-import { baueTuch } from "./tuch.js?v=74";
+import { baueTuch } from "./tuch.js?v=75";
 
 const { sin, cos, PI, min, max, abs, floor, hypot } = Math;
 const klemm = (x, a = 0, b = 1) => min(b, max(a, x)), weich = x => { x = klemm(x); return x * x * (3 - 2 * x); }, misch = (a, b, t) => a + (b - a) * t;
@@ -20,7 +20,7 @@ export function baueHalle({ renderer, rnd, medien, stoff, kiste, ticket }) {
   const stahl = new THREE.MeshStandardMaterial({ color: 0xa9b4b8, metalness: 0.92, roughness: 0.36, ...(medien ? { roughnessMap: medien.t.rost_a } : {}) }), dunkel = new THREE.MeshStandardMaterial({ color: 0x0a0d0e, roughness: 0.9 });
 
   // In Blender vorausberechnetes Licht (R = Röhren 1 und 3, G = Röhre 2, B = Tischlampe und Rückwand); ersetzt das diffuse Licht auf festen Flächen
-  const raum = { lmR: { value: new THREE.Color() }, lmG: { value: new THREE.Color() }, lmB: { value: new THREE.Color() }, lmRot: { value: 0 }, lmOrt: { value: V(0, 1.4, TZ) } };
+  const raum = { lmR: { value: new THREE.Color() }, lmG: { value: new THREE.Color() }, lmB: { value: new THREE.Color() }, lmRot: { value: 0 }, lmOrt: { value: V(0, 1.4, TZ) }, lmTl: { value: 0 } }; // lmTl = 1: nur die Taschenlampe leuchtet
   const LMUV = { boden: "vec2(w.x/7.+.5,-w.z/21.)", decke: "vec2(.5-w.x/7.,-w.z/21.)", links: "vec2(-w.z/21.,w.y/3.3)", rechts: "vec2(w.z/21.+1.,w.y/3.3)", stirn: "vec2(w.x/7.+.5,w.y/3.3)" };
   const gebacken = (mat, name) => {
     if (!medien) return mat; const m = mat.clone(), k = medien.t["raum_" + name]; k.wrapS = k.wrapT = THREE.ClampToEdgeWrapping; k.needsUpdate = true;
@@ -31,9 +31,9 @@ export function baueHalle({ renderer, rnd, medien, stoff, kiste, ticket }) {
         w=instanceMatrix*w;
         #endif
         w=modelMatrix*w;lmP=w.xyz;lmUv=${LMUV[name]};}`);
-      s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec2 lmUv;varying vec3 lmP;uniform sampler2D lmKarte;uniform vec3 lmR,lmG,lmB;uniform float lmRot;uniform vec3 lmOrt;").replace("#include <lights_fragment_end>", `#include <lights_fragment_end>
+      s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec2 lmUv;varying vec3 lmP;uniform sampler2D lmKarte;uniform vec3 lmR,lmG,lmB;uniform float lmRot,lmTl;uniform vec3 lmOrt;").replace("#include <lights_fragment_end>", `#include <lights_fragment_end>
         { vec3 k=texture2D(lmKarte,lmUv).rgb;k*=k;vec3 e=k.r*lmR+k.g*lmG+k.b*lmB,r=lmP-lmOrt;e+=vec3(1.,.09,.12)*lmRot/(.6+dot(r,r));
-        reflectedLight.directDiffuse=vec3(0.);reflectedLight.indirectDiffuse=e*diffuseColor.rgb;float o=clamp(dot(e,vec3(.33))*2.2,.12,1.3);reflectedLight.indirectSpecular*=o;reflectedLight.directSpecular*=min(1.,o*1.5);}`); };
+        reflectedLight.directDiffuse*=lmTl;reflectedLight.indirectDiffuse=e*diffuseColor.rgb;float o=clamp(dot(e,vec3(.33))*2.2,.12,1.3);o=mix(o,1.,lmTl);reflectedLight.indirectSpecular*=o;reflectedLight.directSpecular*=min(1.,o*1.5);}`); };
     m.customProgramCacheKey = () => "raum_" + name; return m;
   };
   // Raum
@@ -72,7 +72,7 @@ export function baueHalle({ renderer, rnd, medien, stoff, kiste, ticket }) {
   // Licht: flackernde Röhren, Strahler über dem Tisch, Glut unter dem Laken
   const roehre = new THREE.BoxGeometry(0.09, 0.05, 1.5), roehren = [-3, -8, -13].map(z => { const m = new THREE.Mesh(roehre, new THREE.MeshBasicMaterial({ fog: false })), l = new THREE.PointLight(0xd3f2e6, 0, 11, 1.5); m.position.set(0, HOCH - 0.06, z); l.position.set(0, HOCH - 0.35, z); szene.add(m, l); return { m, l }; });
   const strahler = new THREE.SpotLight(0xf1fbff, 7, 9, 1.05, 0.7, 1.4); strahler.position.set(-1.7, 2.15, TZ - 0.75); strahler.target.position.set(0.1, 0.8, TZ); strahler.castShadow = true; strahler.shadow.mapSize.set(1024, 1024); strahler.shadow.camera.near = 0.2; strahler.shadow.camera.far = 6; strahler.shadow.bias = -0.002; strahler.shadow.normalBias = 0.02; strahler.shadow.radius = 4;
-  const glut = new THREE.PointLight(0xff3040, 0, 5, 1.2); glut.position.set(0, TISCH.y + 0.5, TZ + 0.1); szene.add(strahler, strahler.target, glut, new THREE.HemisphereLight(0x9fc4c0, 0x101615, 0.22));
+  const glut = new THREE.PointLight(0xff3040, 0, 5, 1.2); glut.position.set(0, TISCH.y + 0.5, TZ + 0.1); const grund = new THREE.HemisphereLight(0x9fc4c0, 0x101615, 0.22); szene.add(strahler, strahler.target, glut, grund);
   const hinten = new THREE.PointLight(0x9fd8d0, 1.6, 8, 1.6); hinten.position.set(0, 2.5, -LANG + 1.6); szene.add(hinten);
 
   // Pendeltür mit Bullaugen
@@ -104,13 +104,19 @@ export function baueHalle({ renderer, rnd, medien, stoff, kiste, ticket }) {
     vertexShader: "attribute vec3 farbton;varying vec3 c;void main(){c=farbton*(farbton*(farbton*.305306+.682171)+.012523);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}", // Farbton ist sRGB
     fragmentShader: "uniform vec3 farbe;uniform float a;varying vec3 c;void main(){gl_FragColor=vec4(c*farbe,a);}" })) : null; if (kopf) { kopf.renderOrder = 3; kopf.frustumCulled = false; kopf.visible = false; szene.add(kopf); }
 
+  // Stromausfall kurz vor dem Tisch: Der Strahler wird zur Taschenlampe am Finger, bis ihr Licht den Tisch gefunden hat
+  const AUSFALL = 2.7, DREH0 = 1.35, DREHMAX = 2, lampeOrt = strahler.position.clone(), lampeZiel = strahler.target.position.clone(), zielt = [0, 0], finger = [0, 0]; let fund = -1, trifft = 0, dreh = DREH0, leuchtet = false;
+
   // ---------- Ablauf ----------
   const FAHRZEIT = 3.6; let gefasst = -9, los = -1, tk = 0, rest = 0, vorher = 0, zug = null, start = null, seite = 1, abstand = 3.4, W = 1, H = 1; const strahl = new THREE.Raycaster(), ebene = new THREE.Plane(), hand = V(0, 0, 0), blick = V(0, 0, 0), qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), rot90 = new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), -PI / 2), vor = V(0, 0, 1), quer = V(1, 0, 0), rot180 = new THREE.Quaternion().setFromAxisAngle(hoch, PI), xm = V(0, 0, 0);
   const lokal = (nx, ny) => { strahl.setFromCamera(new THREE.Vector2(nx, ny), cam); };
   const halle = {
     szene, cam, FAHRZEIT, SCHRECK,
-    neu() { gefasst = -9; los = -1; tk = 0; rest = 0; vorher = 0; zug = null; tuch.neu(); if (ticket) ticket.visible = false; },
-    get tk() { return tk; }, get los() { return los; }, get geloest() { return los >= 0; },
+    AUSFALL,
+    neu() { fund = -1; trifft = 0; dreh = DREH0; leuchtet = false; zielt.fill(0); finger.fill(0); gefasst = -9; los = -1; tk = 0; rest = 0; vorher = 0; zug = null; tuch.neu(); if (ticket) ticket.visible = false; },
+    get tk() { return tk; }, get los() { return los; }, get geloest() { return los >= 0; }, get fund() { return fund; },
+    leuchte(nx, ny) { leuchtet = nx !== null; if (leuchtet) { finger[0] = klemm(nx, -1, 1); finger[1] = klemm(ny, -1, 1); } }, // Finger im Bild, null = losgelassen
+    finde() { if (fund < 0) fund = 0; },
     greif(nx, ny) { // Finger auf dem Laken?
       if (los >= 0) return false; lokal(nx, ny); tuch.mesh.geometry.computeBoundingSphere(); const t = strahl.intersectObject(tuch.mesh)[0] || strahl.intersectObject(flaeche)[0]; if (!t) return false;
       let d = 9, a = V(0, 0, 0); start = V(0, 0, 0); tisch.worldToLocal(t.point); for (let k = 0; k < tuch.pos.length; k += 3) { a.fromArray(tuch.pos, k); const e = a.distanceTo(t.point); if (e < d) { d = e; start.copy(a); } } const naechster = start.clone(); start.add(tisch.position); hand.copy(start); ebene.setFromNormalAndCoplanarPoint(cam.getWorldDirection(blick).negate(), start); zug = tuch.fassen(naechster, 0.17); return zug;
@@ -128,18 +134,33 @@ export function baueHalle({ renderer, rnd, medien, stoff, kiste, ticket }) {
       // nach dem Wegziehen fährt der Blick herum zur Gestalt (bei reduzierter Bewegung im Dunkeln)
       const mit = SCHRECK.dauer > 0, um180 = ruhe ? (los > SCHRECK.aus ? 1 : 0) : weich((los - SCHRECK.dreh) / 0.34), zF = zEnde + NAH - 0.16 * weich((los - SCHRECK.ende) / 2); // beim Hinhalten kommt die Gestalt langsam näher
       if (um180 > 0) { cam.position.y += (1.75 - AUGE - 0.5) * um180; const w = PI * um180; cam.lookAt(cam.position.x + sin(w) * NAH - kipp[0] * 0.2 * um180, cam.position.y + misch((0.9 - AUGE - 0.5) / abstand, -0.19 - kipp[1] * 0.04, um180) * NAH, cam.position.z - cos(w) * NAH); }
+      const dunkel = t > AUSFALL && fund < 0.35, sucht = t > FAHRZEIT - 0.1 && fund < 0.35;
+      if (fund >= 0) fund += dt; else if (sucht) {
+        for (let k = 0; k < 2; k++) zielt[k] += (finger[k] - zielt[k]) * min(1, dt * 11);
+        if (leuchtet) dreh = klemm(dreh - Math.sign(finger[0]) * klemm((abs(finger[0]) - 0.18) / 0.6) * (trifft > 0 ? 0.25 : 1.3) * dt, -DREHMAX, DREHMAX); // am Bildrand dreht sich der Blick mit, auf dem Tisch bleibt er fast stehen
+      }
+      const wende = t < AUSFALL ? 0 : dreh * weich((t - AUSFALL) / 0.8) * (1 - weich((fund - 0.1) / 1.1)); if (wende) cam.quaternion.premultiply(qb.setFromAxisAngle(hoch, wende));
       if (mit) { glut.position.set(0, 1.35, zF - 0.8); raum.lmOrt.value.copy(glut.position); }
       cam.updateMatrixWorld();
       fluegel.forEach((g, i) => { const k = i ? 1 : -1, w2 = t <= 0 ? 0 : 1.75 * (1 - Math.exp(-t * 9)) * (0.86 + 0.14 * cos(t * 3) * Math.exp(-t * 0.6)); g.rotation.y = k * w2; });
 
       // Licht
-      const hell = 1 - 0.72 * weich((tk - 0.3) / 1.2);
+      const an2 = los >= 0 ? 1 : dunkel ? 0 : fund >= 0 ? (ruhe ? weich((fund - 0.35) / 0.8) : fund < 1 ? (sin(fund * 47) * sin(fund * 19) > 0 ? 0.75 : 0.06) : 1) : ruhe || t < AUSFALL - 0.45 ? 1 : sin(t * 53) > 0 ? 0.9 : 0.15; // Strom weg und wieder da
+      const hell = (1 - 0.72 * weich((tk - 0.3) / 1.2)) * an2;
       roehren.forEach(({ m, l }, i) => { const s = t * 11 + i * 17, f = i === 1 ? (sin(s) * sin(s * 2.7 + 1) * sin(s * 0.31) > 0.12 ? 0.12 : 1) : i === 2 && t > 4 ? (sin(t * 1.3) > 0.93 ? 0.3 : 1) : 1, v = (ruhe || los > SCHRECK.aus && SCHRECK.dauer ? 1 : f) * klemm(t * 4 - i * 0.7) * hell; m.material.color.setRGB(5 * v, 6 * v, 5.6 * v); l.intensity = 8 * v; });
       const an = roehren.map(({ l }) => l.intensity / 8); raum.lmR.value.setRGB(0.86, 1.04, 0.95).multiplyScalar(1.45 * (an[0] + an[2]) / 2); raum.lmG.value.setRGB(0.86, 1.04, 0.95).multiplyScalar(1.45 * an[1]); raum.lmRot.value = glut.intensity * 0.28;
       const zucken = ruhe ? 1 : los >= 0 && mit ? 1 - 0.2 * weich(los / 1.2) : 1 - 0.35 * max(0, sin(t * 23)) * (sin(t * 0.9) > 0.9 ? 1 : 0); strahler.intensity = 7 * zucken * hell; raum.lmB.value.setRGB(1, 1.04, 1).multiplyScalar(1.6 * zucken * hell); birne.material.color.setRGB(4 * hell * zucken, 4 * hell * zucken, 3.6 * hell * zucken);
       glut.intensity = nach < 0 ? 0 : 2.6 * weich(nach / 0.5) * (1 - weich((tk - 1.6) / 1.4) * 0.7);
 
-      hinten.intensity = los < 0 ? 1.6 : 0.35; // sonst spiegelt sich das Licht grell im leeren Tisch
+      raum.lmTl.value = dunkel ? 1 : 0; grund.intensity = 0.03 + 0.19 * an2; szene.environmentIntensity = 0.55 * max(0.03, an2);
+      if (dunkel) { // Taschenlampe in der rechten Hand, der Kegel folgt dem Finger
+        lokal(zielt[0], zielt[1]); const r = strahl.ray, w = ruhe ? 0 : 0.012; blick.set(0.2, -0.24, 0).applyQuaternion(cam.quaternion);
+        strahler.position.copy(cam.position).add(blick); strahler.target.position.copy(r.origin).addScaledVector(r.direction, 5); strahler.target.position.x += sin(t * 2.3) * w * 3; strahler.target.position.y += sin(t * 3.1) * w * 3;
+        strahler.angle = 0.27; strahler.penumbra = 0.75; strahler.distance = 16; strahler.intensity = !sucht ? 0 : 18 * (fund >= 0 ? 1 - weich(fund / 0.3) : t < FAHRZEIT + 0.25 && !ruhe && sin(t * 60) > 0.3 ? 0.2 : 1);
+        if (sucht && fund < 0 && !optik.probe) { trifft = strahl.intersectObject(flaeche)[0] ? trifft + dt : max(0, trifft - dt * 2); if (trifft > (abs(dreh) < 0.32 ? 0.5 : 2)) fund = 0; }
+      } else { strahler.position.copy(lampeOrt); strahler.target.position.copy(lampeZiel); strahler.angle = 1.05; strahler.penumbra = 0.7; strahler.distance = 9; }
+
+      hinten.intensity = los < 0 ? 1.6 * an2 : 0.35; // sonst spiegelt sich das Licht grell im leeren Tisch
 
       biegung.value.set(ruhe ? 0 : sin(t * 1.05) * 0.009, 0.022 * weich((los - SCHRECK.ende) / 2.4) + (ruhe ? 0 : sin(t * 1.7) * 0.0015));
       const vorne = um180 < 1; tisch.visible = birne.visible = vorne; moebel.forEach(m => { m.visible = vorne; }); // hinter der Kamera nichts zeichnen
@@ -175,7 +196,7 @@ export function baueHalle({ renderer, rnd, medien, stoff, kiste, ticket }) {
       optik.zeichne(renderer, szene, cam, { tempo: ruhe ? 0 : um180 > 0 ? 0.9 * (1 - klemm(s / 0.4)) : (1 - weg) * 0.75, zeit: t, stufe: tk > 3.6 ? min(stufe, 1) : stufe }); // scharf stellen erst, wenn das Ticket steht: ein Wechsel der Auflösung ruckelt
  },
     // Vorbereitung: Raum, Tischlicht und Ticket einmal rechnen, dann alles zurücksetzen
-    probe(optik, w, h, stufe) { for (const [t, l] of [[0.4, 3], [FAHRZEIT, 2.2], [FAHRZEIT, 3.2], [FAHRZEIT, SCHRECK.dauer + 1.2]]) { vorher = t; los = l; halle.zeichne(optik, t, w, h, false, [0, 0], stufe); } halle.neu(); },
+    probe(optik, w, h, stufe) { for (const [t, l] of [[0.4, 3], [FAHRZEIT, 2.2], [FAHRZEIT, 3.2], [FAHRZEIT + 1, -1], [FAHRZEIT, SCHRECK.dauer + 1.2]]) { vorher = t; los = l; fund = l < 0 ? -1 : 9; halle.zeichne(optik, t, w, h, false, [0, 0], stufe); } halle.neu(); },
     weg() { umwelt.dispose(); },
   };
   return halle;
