@@ -1,7 +1,7 @@
 // Das Leichenschauhaus am Ende der Fahrt: eigener Raum mit Kühlfächern, Leichentisch, Laken und Ticket.
 // Ursprung liegt auf dem Boden in der Tür, der Raum erstreckt sich nach -z.
 import * as THREE from "./three.module.min.js";
-import { baueTuch } from "./tuch.js?v=65";
+import { baueTuch } from "./tuch.js?v=66";
 
 const { sin, cos, PI, min, max, abs, floor, hypot } = Math;
 const klemm = (x, a = 0, b = 1) => min(b, max(a, x)), weich = x => { x = klemm(x); return x * x * (3 - 2 * x); }, misch = (a, b, t) => a + (b - a) * t;
@@ -129,7 +129,8 @@ export function baueHalle({ renderer, rnd, medien, stoff, kiste, ticket }) {
           ticket.children.forEach(c => { c.material.depthTest = k < 0.25; c.material.opacity = 1; });
         }
       }
-      optik.zeichne(renderer, szene, cam, { tempo: ruhe ? 0 : (1 - weg) * 0.75, zeit: t, stufe }); },
+      optik.zeichne(renderer, szene, cam, { tempo: ruhe ? 0 : (1 - weg) * 0.75, zeit: t, stufe: tk > 2.4 ? min(stufe, 1) : stufe }); // das Ticket selbst bleibt immer scharf
+ },
     // Vorbereitung: Raum, Tischlicht und Ticket einmal rechnen, dann alles zurücksetzen
     probe(optik, w, h, stufe) { for (const t of [0.4, FAHRZEIT]) { vorher = t; los = 1.2; halle.zeichne(optik, t, w, h, false, [0, 0], stufe); } halle.neu(); },
     weg() { umwelt.dispose(); },
