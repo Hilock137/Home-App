@@ -1,8 +1,8 @@
 // Geschenk zum Öffnen: Code eingeben, Schleife aufziehen, Trailer, Laken wegziehen, dann das Ticket.
 // Der Inhalt liegt nur verschlüsselt in daten.js; erst der richtige Code entschlüsselt ihn (PBKDF2 + AES-GCM).
 // Aufruf: const { openGeschenk } = await import("./geschenk/geschenk.js"); openGeschenk({ name, onClose });
-import { GESCHENK_DATEN } from "./daten.js?v=68";
-import { baueSzene, weich } from "./szene.js?v=68";
+import { GESCHENK_DATEN } from "./daten.js?v=69";
+import { baueSzene, weich } from "./szene.js?v=69";
 
 const normCode = c => String(c || "").replace(/\s+/g, "").toUpperCase();
 const bytes = b => Uint8Array.from(atob(b), c => c.charCodeAt(0));
@@ -238,7 +238,7 @@ export function openGeschenk({ name = "", onClose = () => {}, manuell = false } 
     S.paketBild({ u, zug, auf, tauch, kipp, zeit, ruhe });
   }
   let takt = 0; // Bildabstand ohne Last, Vergleichswert für die Fahrt
-  const lauf = t => { if (weg) return; if (filmT >= 0) plan.wache(t - vorher, takt || undefined); else if (phase === "offen" && t - vorher < 60) takt += ((t - vorher) - takt) * (takt ? 0.1 : 1); schritt(Math.min(0.05, (t - vorher) / 1000)); vorher = t; raf = requestAnimationFrame(lauf); };
+  const lauf = t => { if (weg) return; if (filmT >= 0) plan.halle.geloest || plan.wache(t - vorher, takt || undefined); else if (phase === "offen" && t - vorher < 60) takt += ((t - vorher) - takt) * (takt ? 0.1 : 1); schritt(Math.min(0.05, (t - vorher) / 1000)); vorher = t; raf = requestAnimationFrame(lauf); };
   if (manuell) schritt(0); else { vorher = performance.now(); raf = requestAnimationFrame(lauf); }
 
   geschrieben.then(() => weg || S?.vorbereiten().catch(() => {}));

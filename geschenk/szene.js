@@ -1,7 +1,7 @@
 // 3D-Szene für das Geschenk: Paket mit Stoffschleife und das Ticket; Fahrt und Leichenschauhaus liegen in fahrt.js und halle.js (three.js, liegt lokal daneben).
 import * as THREE from "./three.module.min.js";
-import { baueFahrt } from "./fahrt.js?v=68";
-import { ladeMedien } from "./medien.js?v=68";
+import { baueFahrt } from "./fahrt.js?v=69";
+import { ladeMedien } from "./medien.js?v=69";
 
 const { sin, cos, PI, min, max, hypot, abs } = Math;
 const klemm = (x, a = 0, b = 1) => min(b, max(a, x));
@@ -192,7 +192,7 @@ export function baueSzene(canvas) {
   })();
   const tgeo = new THREE.ShapeGeometry(form, 16), tp = tgeo.attributes.position, tuv = tgeo.attributes.uv;
   for (let i = 0; i < tp.count; i++) tuv.setXY(i, tp.getX(i) / TB + 0.5, tp.getY(i) / TH + 0.5);
-  const tmat = () => new THREE.MeshPhysicalMaterial({ roughness: 0.4, clearcoat: 1, clearcoatRoughness: 0.18, iridescence: 0.5, iridescenceIOR: 1.6, envMapIntensity: 0.5, emissive: 0xffffff, emissiveIntensity: 0.85, fog: false, transparent: true, depthTest: false, depthWrite: false });
+  const tmat = () => new THREE.MeshStandardMaterial({ roughness: 0.34, envMapIntensity: 0.5, emissive: 0xffffff, emissiveIntensity: 0.85, fog: false, transparent: true, depthTest: false, depthWrite: false });
   const vorn = new THREE.Mesh(tgeo, tmat()), hinten = new THREE.Mesh(tgeo, tmat()); hinten.rotation.y = PI; hinten.position.z = -0.006; vorn.renderOrder = hinten.renderOrder = 11; ticket.add(vorn, hinten);
   async function ticketBild(g) {
     let plakat = null; if (g.bild) { plakat = new Image(); plakat.src = g.bild; try { await plakat.decode(); } catch { plakat = null; } }
