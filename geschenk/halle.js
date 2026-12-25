@@ -1,7 +1,7 @@
 // Das Leichenschauhaus am Ende der Fahrt: eigener Raum mit Kühlfächern, Leichentisch, Laken und Ticket.
 // Ursprung liegt auf dem Boden in der Tür, der Raum erstreckt sich nach -z.
 import * as THREE from "./three.module.min.js";
-import { baueTuch } from "./tuch.js?v=69";
+import { baueTuch } from "./tuch.js?v=70";
 
 const { sin, cos, PI, min, max, abs, floor, hypot } = Math;
 const klemm = (x, a = 0, b = 1) => min(b, max(a, x)), weich = x => { x = klemm(x); return x * x * (3 - 2 * x); }, misch = (a, b, t) => a + (b - a) * t;
@@ -95,15 +95,17 @@ export function baueHalle({ renderer, rnd, medien, stoff, kiste, ticket }) {
     vertexShader: "varying vec2 q;void main(){q=position.xy+vec2(0.,1.5);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
     fragmentShader: `uniform float k;varying vec2 q;void main(){float g=.75+.35*k,m=.55+1.22*k;vec2 p=(q-vec2(.42-.2*k,m))/g,r=p/vec2(.3,.4);float kopf=1.-smoothstep(.78,1.12,length(r)+.3*max(0.,r.y)*abs(r.x));
       float b=.16+.5*sqrt(clamp((-.24-p.y)/.42,0.,1.))+.05*max(0.,-p.y-.6),leib=(1.-smoothstep(b-.07,b+.07,abs(p.x)))*smoothstep(-.2,-.34,p.y);gl_FragColor=vec4(0.,.004,.005,.9*max(kopf,leib)*smoothstep(0.,.3,k));}` })); schatten.position.set(0, 1.5, -LANG + 0.14); schatten.visible = false; szene.add(schatten);
-  // Die Gestalt mit dem Ticket (Blender, 1,2 x 2,1 m, Blick aus 2,3 m): Bild 0 ganze Gestalt, 2 nur die Daumen vor dem Ticket; der Kopf bewegt sich über acht eigene Bilder (n = 0 bis 7)
-  const NAH = 2.3, geber = [0, 2].map(n => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 2.1), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: !n, uniforms: { bild: { value: medien?.t.geber || null }, kopf: { value: medien?.t.geber_kopf || null }, teil: { value: n }, n: { value: 0 }, farbe: { value: new THREE.Color() }, a: { value: 1 } },
-    vertexShader: "varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-    fragmentShader: `uniform sampler2D bild,kopf;uniform float teil,n,a;uniform vec3 farbe;varying vec2 u;vec4 b(float k){return texture2D(bild,vec2((clamp(u.x,.004,.996)+k)/3.,u.y));}
-      vec4 ko(float k){vec2 p=vec2((u.x-.2)/.6,(u.y-.6572)/.3428);return texture2D(kopf,vec2((clamp(p.x,.004,.996)+mod(k,4.))/4.,(clamp(p.y,.004,.996)+1.-floor(k/4.))/2.));}
-      void main(){vec4 c=b(teil);if(teil<1.){float k=floor(n),h=smoothstep(.66,.672,u.y)*step(.2,u.x)*step(u.x,.8);vec4 x=ko(k),y=ko(min(7.,k+1.));float f=n-k,al=mix(x.a,y.a,f);c=mix(c,vec4(mix(x.rgb*x.a,y.rgb*y.a,f)/max(al,.001),al),h);}gl_FragColor=vec4(c.rgb*farbe,c.a*a*smoothstep(0.,.22,u.y));}` })); m.rotation.y = PI; m.renderOrder = n ? 6 : 1; m.visible = false; szene.add(m); return m; });
+  // Die Gestalt mit dem Ticket (Blender, 1,2 x 2,1 m, Blick aus 2,3 m): Körper und Daumen sind Bilder, die sich in der Höhe biegen, der Kopf ist ein echtes Netz und dreht sich stufenlos
+  const NAH = 2.3, biegung = { value: new THREE.Vector2() }, biegt = h => [biegung.value.x * h * h, -biegung.value.y * h * h], geber = [0, 1].map(n => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 2.1, 1, 24), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: !n, uniforms: { bild: { value: medien?.t.geber || null }, teil: { value: n }, farbe: { value: new THREE.Color() }, a: { value: 1 }, biegung },
+    vertexShader: "uniform vec2 biegung;varying vec2 u;void main(){u=uv;vec4 w=modelMatrix*vec4(position,1.);float h=position.y+1.05;w.x+=biegung.x*h*h;w.z-=biegung.y*h*h;gl_Position=projectionMatrix*viewMatrix*w;}",
+    fragmentShader: `uniform sampler2D bild;uniform float teil,a;uniform vec3 farbe;varying vec2 u;
+      void main(){vec4 c=texture2D(bild,vec2((clamp(u.x,.004,.996)+teil)/2.,u.y));gl_FragColor=vec4(c.rgb*farbe,c.a*a*smoothstep(0.,.22,u.y));}` })); m.frustumCulled = false; m.rotation.y = PI; m.renderOrder = n ? 6 : 1; m.visible = false; szene.add(m); return m; });
+  const kopf = medien ? new THREE.Mesh(medien.geo.geber_kopf, new THREE.ShaderMaterial({ transparent: true, side: THREE.DoubleSide, forceSinglePass: true, uniforms: { farbe: geber[0].material.uniforms.farbe, a: geber[0].material.uniforms.a },
+    vertexShader: "attribute vec3 farbton;varying vec3 c;void main(){c=farbton*(farbton*(farbton*.305306+.682171)+.012523);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}", // Farbton ist sRGB
+    fragmentShader: "uniform vec3 farbe;uniform float a;varying vec3 c;void main(){gl_FragColor=vec4(c*farbe,a);}" })) : null; if (kopf) { kopf.renderOrder = 3; kopf.frustumCulled = false; kopf.visible = false; szene.add(kopf); }
 
   // ---------- Ablauf ----------
-  const FAHRZEIT = 3.6; let gefasst = -9, los = -1, tk = 0, rest = 0, vorher = 0, zug = null, start = null, seite = 1, abstand = 3.4, W = 1, H = 1; const strahl = new THREE.Raycaster(), ebene = new THREE.Plane(), hand = V(0, 0, 0), blick = V(0, 0, 0), qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), rot90 = new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), -PI / 2), rot180 = new THREE.Quaternion().setFromAxisAngle(hoch, PI), xm = V(0, 0, 0);
+  const FAHRZEIT = 3.6; let gefasst = -9, los = -1, tk = 0, rest = 0, vorher = 0, zug = null, start = null, seite = 1, abstand = 3.4, W = 1, H = 1; const strahl = new THREE.Raycaster(), ebene = new THREE.Plane(), hand = V(0, 0, 0), blick = V(0, 0, 0), qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), rot90 = new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), -PI / 2), vor = V(0, 0, 1), quer = V(1, 0, 0), rot180 = new THREE.Quaternion().setFromAxisAngle(hoch, PI), xm = V(0, 0, 0);
   const lokal = (nx, ny) => { strahl.setFromCamera(new THREE.Vector2(nx, ny), cam); };
   const halle = {
     szene, cam, FAHRZEIT, SCHRECK,
@@ -139,6 +141,7 @@ export function baueHalle({ renderer, rnd, medien, stoff, kiste, ticket }) {
 
       hinten.intensity = los < 0 ? 1.6 : 0.35; // sonst spiegelt sich das Licht grell im leeren Tisch
 
+      biegung.value.set(ruhe ? 0 : sin(t * 1.05) * 0.009, 0.022 * weich((los - SCHRECK.ende) / 2.4) + (ruhe ? 0 : sin(t * 1.7) * 0.0015));
       const vorne = um180 < 1; tisch.visible = birne.visible = vorne; moebel.forEach(m => { m.visible = vorne; }); // hinter der Kamera nichts zeichnen
 
       // Laken: einmal hebt sich die Brust, beim Wegziehen sinkt die Gestalt in sich zusammen
@@ -154,15 +157,17 @@ export function baueHalle({ renderer, rnd, medien, stoff, kiste, ticket }) {
         ticket.visible = mit ? los > SCHRECK.aus : nach > 0.12; if (ticket.visible) {
           const D = 2.1, vh = 2 * D * Math.tan(cam.fov * PI / 360), gross = min(0.8 * vh * a / 1.5, 0.58 * vh / 2.55), k = weich((tk - 0.35) / 1.7), um = weich((tk - 1.35) / 1.35), frei = weich((tk - 2.6) / 0.8), sw = ruhe ? 0 : 1;
           cam.getWorldDirection(blick); const ziel = cam.position.clone().addScaledVector(blick, D).addScaledVector(V(0, 1, 0).applyQuaternion(cam.quaternion), vh * 0.045);
-          if (mit) ticket.position.set(0, 1.306, zF - 0.02); else ticket.position.set(0, TISCH.y + 0.012, TZ); ticket.position.lerp(ziel, k); ticket.position.y += sin(k * PI) * (mit ? 0.05 : 0.22); ticket.scale.setScalar(misch(mit ? 0.2 : 0.27, gross, k));
+          if (mit) { const [bx, bz] = biegt(1.306); ticket.position.set(bx, 1.306 + (ruhe ? 0 : sin(t * 1.7) * 0.003), zF - 0.02 + bz); } else ticket.position.set(0, TISCH.y + 0.012, TZ); ticket.position.lerp(ziel, k); ticket.position.y += sin(k * PI) * (mit ? 0.05 : 0.22); ticket.scale.setScalar(misch(mit ? 0.2 : 0.27, gross, k));
           qa.copy(mit ? rot180 : rot90).slerp(cam.quaternion, weich(k * 1.25)); ticket.quaternion.copy(qa).multiply(qb.setFromEuler(new THREE.Euler((kipp[1] * 0.5 + sin(t * 0.8) * 0.03 * sw) * frei, PI * (1 - um) + (kipp[0] * 0.55 + sin(t * 0.55) * 0.09 * sw) * frei, 0)));
           ticket.children.forEach(c => { c.material.depthTest = k < 0.25; c.material.opacity = 1; });
         }
       }
       schatten.visible = los > SCHRECK.schatten && los < SCHRECK.aus; if (schatten.visible) { const x = klemm((los - SCHRECK.schatten) / 2.3); schatten.material.uniforms.k.value = misch(weich(x), sin(x * PI / 2), 0.35); } // wächst in einem Zug und kommt bis zum Umdrehen nicht zum Stehen
       // Übergabe: Kopf hebt und neigt sich, sobald das Ticket weg ist, versinkt die Gestalt im Dunkeln
+      if (kopf) { kopf.visible = mit && los > SCHRECK.aus && tk < 4; if (kopf.visible) { const l = ruhe ? 0 : 1, hebt = weich((los - SCHRECK.ende + 0.15) / 2.3), neigt = weich((los - SCHRECK.ende - 0.5) / 2.6), [bx, bz] = biegt(1.61);
+        kopf.position.set(bx, 1.61 + (ruhe ? 0 : sin(t * 1.7) * 0.003), zF + bz); kopf.quaternion.setFromAxisAngle(vor, (neigt * 13 + sin(t * 0.9) * 1.6 * l) * PI / 180).multiply(qb.setFromAxisAngle(quer, -(20 - 17 * hebt + sin(t * 1.25 + 1) * 1.2 * l) * PI / 180)); } }
       geber.forEach((m, i) => { m.visible = mit && los > SCHRECK.aus && (i ? tk < 0.8 : tk < 4); if (!m.visible) return; m.position.set(0, 1.05 + (ruhe ? 0 : sin(t * 1.7) * 0.003), i ? zF - 0.03 : zF); const u = m.material.uniforms, d = 1 - 0.93 * weich((tk - 0.7) / 1.5);
-        if (!i) u.n.value = 7 * weich((los - SCHRECK.ende + 0.1) / 2.1); u.a.value = i ? 1 - weich((tk - 0.35) / 0.25) : 1 - 0.9 * weich((tk - 1) / 1.5); u.farbe.value.setRGB(1.5, 1.5, 1.5).multiplyScalar(d); u.farbe.value.r += glut.intensity * 0.18 * d; });
+        u.a.value = i ? 1 - weich((tk - 0.35) / 0.25) : 1 - 0.9 * weich((tk - 1) / 1.5); u.farbe.value.setRGB(1.5, 1.5, 1.5).multiplyScalar(d); u.farbe.value.r += glut.intensity * 0.18 * d; });
       // Schreck: das Gesicht springt in einem Satz nach vorn und zittert, danach schwarz
       const s = los - SCHRECK.an, da2 = s >= 0 && los < SCHRECK.aus, fu = fratze.material.uniforms; fratze.visible = los > (ruhe ? SCHRECK.dreh : SCHRECK.an) && los < SCHRECK.ende + 0.5;
       if (fratze.visible) { const sprung = 1 - Math.pow(1 - klemm(s / 0.2), 3), z = ruhe ? 0 : 1; fu.a.value = a; fu.schwarz.value = klemm(ruhe ? (los - SCHRECK.dreh) / 0.17 : (los - SCHRECK.aus) / 0.04) * (1 - weich((los - SCHRECK.ende) / 0.5));

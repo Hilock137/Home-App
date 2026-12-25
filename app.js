@@ -1,6 +1,6 @@
-import { store, safeLS, newId } from "./store.js?v=69";
-import { weihnachtsSzene, baumLichter } from "./weihnachten.js?v=69";
-import { DISH_RECIPES, CATEGORIES } from "./recipes-data.js?v=69";
+import { store, safeLS, newId } from "./store.js?v=70";
+import { weihnachtsSzene, baumLichter } from "./weihnachten.js?v=70";
+import { DISH_RECIPES, CATEGORIES } from "./recipes-data.js?v=70";
 
 // ============================================================
 //  Hilfsfunktionen
@@ -358,7 +358,7 @@ async function openGift() {
   if (giftOpen) return; giftOpen = true;
   const done = () => { giftOpen = false; if (location.hash === "#/geschenk") location.hash = "#/"; };
   try {
-    const { openGeschenk } = await import("./geschenk/geschenk.js?v=69");
+    const { openGeschenk } = await import("./geschenk/geschenk.js?v=70");
     openGeschenk({ name: Object.values(names()).find(n => /^anna\b/i.test(n)) || "", onClose: done });
   } catch (e) { console.warn("Geschenk", e); done(); toast("Dafür brauchst du kurz Internet"); }
 }
