@@ -6,7 +6,7 @@ const OBERFLAECHEN = ["laub", "rinde", "fels", "beton", "holz", "rost", "asphalt
 const FASSUNG = new URL(import.meta.url).search; // gleiche ?v=NN wie dieses Modul: sonst mischt der Browser alte Bilder mit neuem Programm
 
 export async function ladeMedien() {
-  const { MODELLE } = await import("./modelle.js?v=75"), lader = new THREE.TextureLoader(), t = {}, weg = [];
+  const { MODELLE } = await import("./modelle.js?v=76"), lader = new THREE.TextureLoader(), t = {}, weg = [];
   const geo = {};
   // Netz aus Blender: Anzahl Punkte und Indizes, Punkte in 1/20000 m, Dreiecke, Farben mit eingerechnetem Licht
   const netz = async name => {
