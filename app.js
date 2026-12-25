@@ -1,5 +1,5 @@
-import { store, safeLS, newId } from "./store.js?v=62";
-import { DISH_RECIPES, CATEGORIES } from "./recipes-data.js?v=62";
+import { store, safeLS, newId } from "./store.js?v=63";
+import { DISH_RECIPES, CATEGORIES } from "./recipes-data.js?v=63";
 
 // ============================================================
 //  Hilfsfunktionen
@@ -155,10 +155,21 @@ function viewSetup() {
 }
 
 // ---------- Hauptmenü ----------
+// Weihnachtsmützen für die Katzen (1. Dezember bis 6. Januar)
+const weihnacht = () => { const d = new Date(), m = d.getMonth(), t = d.getDate(); return m === 11 || (m === 0 && t <= 6); };
+function santaHat(cx, cy, rx, h) {
+  if (!weihnacht()) return "";
+  const tx = cx + rx * 1.3, ty = cy - h * 0.1;
+  return `<g class="santa" transform="rotate(-8 ${cx} ${cy})">
+    <path d="M${cx - rx} ${cy} Q${cx - rx * 0.7} ${cy - h * 1.35} ${cx + rx * 0.3} ${cy - h} Q${cx + rx * 1.05} ${cy - h * 0.75} ${tx} ${ty} Q${cx + rx * 0.95} ${cy - h * 0.25} ${cx + rx} ${cy} Z" fill="#d62839"/>
+    <path d="M${cx - rx * 0.4} ${cy - h * 0.55} Q${cx} ${cy - h * 0.9} ${cx + rx * 0.5} ${cy - h * 0.78}" fill="none" stroke="#f0586a" stroke-width="${rx * 0.16}" stroke-linecap="round"/>
+    <ellipse cx="${cx}" cy="${cy}" rx="${rx * 1.1}" ry="${h * 0.2}" fill="#fff"/>
+    <circle cx="${tx}" cy="${ty}" r="${rx * 0.22}" fill="#fff"/></g>`;
+}
 // Unsere 4 Katzen für die Startseite (nach Cedis Fotos; Schwanz, Blinzeln, Ohren/Kopf animiert)
 function catSvg(o, i) {
   const f = o.fur, w = "#fbfbfd";
-  return `<svg class="cat cat${i}" viewBox="0 0 120 124" aria-hidden="true">
+  return `<svg class="cat cat${i}" viewBox="0 0 120 124" aria-hidden="true" style="overflow:visible">
   <path class="cat-tail" d="M84 98 C112 96 116 66 100 58 C94 55 90 60 95 64 C104 70 100 88 82 90 Z" fill="${f}" ${o.stroke ? `stroke="${o.stroke}" stroke-width="1.5"` : ""}/>
   <ellipse cx="60" cy="92" rx="30" ry="26" fill="${f}" ${o.stroke ? `stroke="${o.stroke}" stroke-width="1.5"` : ""}/>
   ${o.bib === "v" ? `<path d="M48 70 L60 96 L72 70 Z" fill="${w}"/>` : ""}
@@ -175,6 +186,7 @@ function catSvg(o, i) {
     <path d="M56 52 h8 l-4 4 z" fill="${o.nose}"/>
     <path d="M60 56 q-3 4 -7 2 M60 56 q3 4 7 2" stroke="${o.mouth}" stroke-width="1.5" fill="none" stroke-linecap="round"/>
     <path d="M42 54 l-16 -3 M42 58 l-16 2 M78 54 l16 -3 M78 58 l16 2" stroke="${o.whisker}" stroke-width="1.2" opacity=".85" stroke-linecap="round"/>
+    ${santaHat(60, 23, 20, 26)}
   </g>
   <ellipse cx="48" cy="117" rx="9" ry="6" fill="${o.paw}"/><ellipse cx="72" cy="117" rx="9" ry="6" fill="${o.paw}"/>
 </svg>`;
@@ -244,6 +256,7 @@ function realCat(o, w, edge) {
       <path d="M30 27.8 v1.2 M30 29 c-1 1 -2 1 -2.6 0.4 M30 29 c1 1 2 1 2.6 0.4" fill="none" stroke="#777" stroke-width="0.5"/>
       <ellipse class="rc-yawn" cx="30" cy="30.5" rx="2.2" ry="2.4" fill="#8A3A4A"/>
       <path d="M24 27 L13 25.5 M24 28.2 L13 29 M36 27 L47 25.5 M36 28.2 L47 29" stroke="${dark ? "#E5E7EB" : "#9AA0AD"}" stroke-width="0.45"/>
+      ${santaHat(30, 14.5, 9.5, 12)}
     </g>
   </svg>`;
 }
@@ -321,6 +334,7 @@ function viewHomeMiami() {
       <div class="mh-head"><div><div class="mh-date">${p.date}</div><h1 class="mh-hello">Hallo ${p.name}</h1></div>
         <button class="mh-gear" data-act="openSettings" aria-label="Einstellungen">${ticon("gear", 20)}</button></div>
     </div>
+    ${giftCard()}
     ${essen}
     <div class="mh-grid with-lern">
       ${tile("#/sport", "sport", "sport", "Sport", "Fortschritte & Workout", 150)}
@@ -331,6 +345,20 @@ function viewHomeMiami() {
       ${isAnna() ? tile("#/ausbildung", "ausbildung", "buch", "Ausbildung", lernSub(), 90) : tile("#/studium", "studium", "buch", "Studium", studiumSub(), 90)}
     </div>
     ${p.below}`;
+}
+
+// ---------- Geschenk: nur auf Annas Startseite, öffnet erst mit Code (Inhalt verschlüsselt in geschenk/daten.js) ----------
+const giftCard = () => isAnna() ? `<button type="button" class="gift-card" data-act="openGift">
+    <svg width="64" height="64" viewBox="0 0 64 64" aria-hidden="true"><rect x="9" y="28" width="46" height="30" rx="3" fill="#F6F1EA"/><rect x="5" y="20" width="54" height="12" rx="3" fill="#FFFFFF"/><path d="M27 20h10v38H27z" fill="#C8102E"/><path d="M32 20C22 20 11 16 14 8c3-7 15-1 18 12Zm0 0c10 0 21-4 18-12-3-7-15-1-18 12Z" fill="#E8213F"/><circle cx="32" cy="19" r="4.5" fill="#A50D24"/></svg>
+    <span><b>Für dich</b><span>Hier wartet ein Geschenk</span></span></button>` : "";
+let giftOpen = false;
+async function openGift() {
+  if (giftOpen) return; giftOpen = true;
+  const done = () => { giftOpen = false; if (location.hash === "#/geschenk") location.hash = "#/"; };
+  try {
+    const { openGeschenk } = await import("./geschenk/geschenk.js?v=63");
+    openGeschenk({ name: Object.values(names()).find(n => /^anna\b/i.test(n)) || "", onClose: done });
+  } catch (e) { console.warn("Geschenk", e); done(); toast("Dafür brauchst du kurz Internet"); }
 }
 
 // ---------- Startseite Kühlschranktür ----------
@@ -358,6 +386,7 @@ function viewHomePinnwand() {
     <div class="ph-head"><div><div class="ph-hand ph-date">${p.date}</div><h1 class="ph-hello">Hallo ${p.name}</h1></div>
       <button class="ph-gear" data-act="openSettings" aria-label="Einstellungen">${ticon("gear", 20)}</button></div>
     <div class="ph-catrow"><div class="ph-cloudbox"><svg class="ph-cloud" width="250" height="56" viewBox="0 0 250 56" aria-hidden="true"><path d="M18 52 C2 52 0 30 18 28 C16 12 40 6 52 18 C60 2 92 2 100 18 C110 6 136 8 140 22 C150 8 178 10 182 24 C196 12 222 18 220 32 C240 30 248 52 230 52 Z" fill="#FFFFFF"/><path d="M18 52 C8 52 4 44 8 38 C14 48 30 50 60 50 L200 50 C220 50 236 46 242 40 C246 48 240 52 230 52 Z" fill="#E3EEF7"/></svg>${realCats(50, "#1F2A44", "ph-cats")}</div>${napfSvg()}</div>
+    ${giftCard()}
     ${essen}
     <div class="ph-grid">
       ${note("#/sport", "sport", "sport", "Sport", "Fortschritte & Workout", "#1F2A44")}
@@ -2457,6 +2486,7 @@ function settingsSheet() {
 const actions = {
   closeSheet,
   openSettings: settingsSheet,
+  openGift,
   setDesign(ds) {
     safeLS.set("zuhause-design", ds.val);
     document.querySelectorAll(".design-opt").forEach(b => { const on = b.dataset.val === ds.val; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
@@ -3218,6 +3248,7 @@ function renderNow() {
   }
   drawWheel();
   if (themesSheet.refresh) themesSheet.refresh();
+  if (area === "geschenk" && settings().nameA) openGift();
 }
 
 // ============================================================
