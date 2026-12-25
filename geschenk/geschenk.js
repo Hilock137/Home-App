@@ -1,0 +1,223 @@
+// Geschenk zum Öffnen: Code eingeben, Schleife aufziehen, Trailer, Laken wegziehen, dann das Ticket.
+// Der Inhalt liegt nur verschlüsselt in daten.js; erst der richtige Code entschlüsselt ihn (PBKDF2 + AES-GCM).
+// Aufruf: const { openGeschenk } = await import("./geschenk/geschenk.js"); openGeschenk({ name, onClose });
+import { GESCHENK_DATEN } from "./daten.js";
+import { baueSzene, weich } from "./szene.js";
+
+const normCode = c => String(c || "").replace(/\s+/g, "").toUpperCase();
+const bytes = b => Uint8Array.from(atob(b), c => c.charCodeAt(0));
+async function entschluesseln(code) {
+  const { salt, iv, data, runden } = GESCHENK_DATEN;
+  const basis = await crypto.subtle.importKey("raw", new TextEncoder().encode(normCode(code)), "PBKDF2", false, ["deriveKey"]);
+  const key = await crypto.subtle.deriveKey({ name: "PBKDF2", salt: bytes(salt), iterations: runden, hash: "SHA-256" }, basis, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+  return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: bytes(iv) }, key, bytes(data))));
+}
+const klemm = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), misch = (a, b, t) => a + (b - a) * t;
+
+const CSS = `
+@font-face{font-family:Archivo;src:url(${new URL("archivo.woff2", import.meta.url)}) format("woff2");font-weight:100 900;font-stretch:62% 125%}
+.gk{position:fixed;inset:0;z-index:9999;overflow:hidden;background:#9e0f1e;color:#f6f1ea;font:500 17px/1.4 Archivo,system-ui,sans-serif;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;
+  --l:max(24px,env(safe-area-inset-left));--u:max(28px,calc(env(safe-area-inset-bottom) + 14px));--o:max(22px,calc(env(safe-area-inset-top) + 10px))}
+.gk canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.gk button,.gk input{font:inherit;color:inherit;margin:0}
+.gk button:focus-visible,.gk input:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.gk-zu{position:absolute;top:var(--o);right:20px;width:44px;height:44px;border:0;border-radius:50%;background:none;display:grid;place-items:center;z-index:5}
+.gk-zu svg{width:24px;height:24px;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.gk-kopf{position:absolute;left:var(--l);right:76px;top:var(--o);transition:opacity .5s}
+.gk-kopf h1{margin:0;font-size:clamp(52px,17vw,104px);line-height:.86;font-weight:800;font-stretch:72%;letter-spacing:-.02em}
+.gk-fuss{position:absolute;left:var(--l);right:var(--l);bottom:var(--u);max-width:420px;margin:auto;transition:opacity .45s,transform .45s}
+.gk [hidden]{display:none!important}
+.gk .aus{opacity:0;pointer-events:none;transform:translateY(10px)}
+.gk-code label{display:block;margin-bottom:10px}
+.gk-code div{display:flex;gap:8px}
+.gk-code input{flex:1;min-width:0;height:56px;padding:0 18px;border:0;border-radius:12px;background:#6f0813;font-size:22px;font-weight:650;-webkit-user-select:text;user-select:text;text-transform:uppercase}
+.gk-code input::placeholder{color:#e2a9ab;text-transform:none;font-weight:500}
+.gk button.gk-k{height:56px;padding:0 22px;border:0;border-radius:12px;background:#f6f1ea;color:#7b0a16;font-weight:700}
+.gk button.gk-k:active{transform:scale(.97)}
+.gk-code p{margin:10px 0 0;min-height:24px;font-weight:600}
+.gk-code.nein div{animation:gk-nein .4s}
+@keyframes gk-nein{20%,60%{transform:translateX(-9px)}40%,80%{transform:translateX(9px)}}
+.gk button.gk-zieh{display:block;width:100%;border:0;background:none;padding:18px 0;font-size:24px;font-weight:700;font-stretch:85%;text-align:center}
+.gk-da{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.gk-da p{flex:1 0 100%;margin:0 0 4px;text-align:center;font-size:19px;font-weight:650;color:#cfe9fa}
+.gk-da button{flex:1}
+.gk .gk-da button.gk-k{background:#58c7ff;color:#04111c}
+.gk .gk-da button.gk-n{height:56px;border:0;border-radius:12px;background:#0d2a40;font-weight:650}
+.gk-film{position:absolute;left:var(--l);right:var(--l);bottom:calc(var(--u) + 64px);max-width:640px;pointer-events:none;z-index:1}
+.gk-film:before{content:"";position:absolute;z-index:-1;inset:-30px -100vw -140px;background:linear-gradient(rgba(4,17,28,0),rgba(4,17,28,.88) 45%)}
+.gk-film strong{display:block;font-weight:850;line-height:.84;letter-spacing:-.02em;word-spacing:.1em;transform-origin:0 100%;white-space:nowrap}
+.gk-film b{display:block;margin-top:14px;font-size:25px;line-height:1.1;font-weight:700;font-stretch:88%}
+.gk-film b:empty,.gk-film span:empty{display:none}
+.gk-film span{display:block;margin-top:6px;max-width:30ch;font-size:20px;line-height:1.32;color:#a9cde2;text-wrap:balance}
+.gk button.gk-weiter{position:absolute;z-index:2;left:calc(var(--l) - 12px);bottom:calc(var(--u) - 10px);height:44px;padding:0 12px;border:0;background:none;color:#a9cde2;font-size:16px}
+.gk-blende{position:absolute;inset:0;background:#c9ecff;opacity:0;pointer-events:none}
+.gk-notfall{position:absolute;inset:18% var(--l) auto;padding:26px;border-radius:14px;background:#eaf0f3;color:#062338}
+.gk-notfall h2{margin:0 0 14px;font-size:44px;line-height:.9;font-weight:900;font-stretch:70%}
+.gk-notfall p{margin:4px 0}
+`;
+
+// Musik: eigene Stücke in medien/musik_*.mp3. Schleifen haben vorn und hinten je eine Sekunde Rand, damit der Übergang nicht knackt.
+const STUECKE = { box: { von: 1, bis: 20.2, laut: 0.55 }, fahrt: { laut: 0.95 }, halle: { von: 1, bis: 27, laut: 0.9 }, schluss: { laut: 0.95 } };
+const holeMusik = () => Object.fromEntries(Object.keys(STUECKE).map(n => [n, fetch(new URL(`medien/musik_${n}.mp3`, import.meta.url)).then(r => r.ok ? r.arrayBuffer() : null).catch(() => null)]));
+
+// Geräusche entstehen im Browser, die Musik kommt aus den Dateien
+function klang(dateien) {
+  try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch { /* ältere Browser */ } // iPhone: auch bei Stummschalter hörbar
+  const C = window.AudioContext || window.webkitAudioContext; if (!C) return null;
+  const c = new C(), aus = c.createGain(); aus.gain.value = 0.8; const grenze = c.createDynamicsCompressor(); grenze.threshold.value = -8; grenze.ratio.value = 12; grenze.knee.value = 6; grenze.attack.value = 0.003; grenze.release.value = 0.2; aus.connect(grenze).connect(c.destination);
+  const stuecke = {}; let spielt = null;
+  for (const [n, d] of Object.entries(dateien)) d.then(b => b && c.decodeAudioData(b.slice(0))).then(b => { if (b) stuecke[n] = b; }).catch(e => console.warn("Musik fehlt", n, e));
+  const ruheGeben = weich => { if (!spielt) return; const { q, g } = spielt, t = c.currentTime; spielt = null; g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0, t, weich / 3); q.stop(t + weich * 2); };
+  const buf = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  const huelle = (v, an, ab) => { const g = c.createGain(), t = c.currentTime; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + an); g.gain.exponentialRampToValueAtTime(0.0001, t + an + ab); g.connect(aus); return g; };
+  const ton = (f, bis, v, an, ab, art = "sine") => { const o = c.createOscillator(); o.type = art; o.frequency.setValueAtTime(f, c.currentTime); if (bis) o.frequency.exponentialRampToValueAtTime(bis, c.currentTime + an + ab); o.connect(huelle(v, an, ab)); o.start(); o.stop(c.currentTime + an + ab + 0.05); };
+  const rausch = (f, v, an, ab) => { const s = c.createBufferSource(), b = c.createBiquadFilter(); s.buffer = buf; s.loop = true; b.type = "bandpass"; b.frequency.value = f; b.Q.value = 0.8; s.connect(b).connect(huelle(v, an, ab)); s.start(); s.stop(c.currentTime + an + ab + 0.05); };
+  let flaeche = null;
+  return {
+    wach: () => c.resume(), pause: () => c.suspend(), stille: (weich = 1) => ruheGeben(weich),
+    // Stück spielen und am Film halten: ab = Stelle in Sekunden (nur bei Stücken ohne Schleife), weich = Überblendung
+    musik(n, ab, weich = 0.05) {
+      const b = stuecke[n], s = STUECKE[n], t = c.currentTime; if (!b || c.state !== "running") return;
+      if (spielt?.n === n && (s.bis || t - spielt.seit < 2 || Math.abs(t - spielt.null - ab) < 0.3)) return;
+      if (!s.bis && ab >= b.duration - 0.1) return;
+      if (spielt?.n === n) weich = 0.15; ruheGeben(Math.max(weich, 0.15)); if (flaeche) flaeche.g.gain.setTargetAtTime(0, t, 0.4);
+      const q = c.createBufferSource(), g = c.createGain(); q.buffer = b; if (s.bis) { q.loop = true; q.loopStart = s.von; q.loopEnd = s.bis; }
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(s.laut, t + weich); q.connect(g).connect(aus); q.start(t, s.bis ? s.von : ab); spielt = { n, q, g, null: t - ab, seit: t };
+    },
+    leiern: d => spielt && spielt.q.playbackRate.setTargetAtTime(0.45, c.currentTime, d / 2), // Spieluhr läuft aus
+    laeuft: () => spielt && { n: spielt.n, stelle: c.currentTime - spielt.null },
+    stoff: () => rausch(2600, 0.16, 0.08, 0.9),
+    auf: () => { rausch(700, 0.2, 0.05, 0.5); [220, 330, 440, 660].forEach((f, i) => ton(f, 0, 0.07, 1.2 + i * 0.25, 3.2)); },
+    tauchen: () => { rausch(480, 0.3, 1.3, 0.7); ton(60, 210, 0.16, 1.2, 0.6); },
+    schlag: () => { ton(105, 34, 0.75, 0.01, 1.5); rausch(180, 0.22, 0.01, 0.5); },
+    sturz: () => { ton(520, 90, 0.05, 0.2, 2.2, "sawtooth"); rausch(1500, 0.22, 0.5, 1.8); },
+    donner: () => { rausch(90, 0.9, 0.03, 2.4); rausch(300, 0.25, 0.01, 0.7); },
+    geist: () => { ton(900, 140, 0.12, 0.05, 1.1, "sawtooth"); rausch(1200, 0.4, 0.12, 0.8); },
+    tuer: () => { ton(130, 40, 0.8, 0.005, 0.7); ton(420, 380, 0.12, 0.005, 1.6, "square"); rausch(900, 0.5, 0.005, 0.35); setTimeout(() => c.state === "running" && ton(210, 160, 0.1, 0.1, 0.9, "sawtooth"), 420); },
+    laken: () => { rausch(2300, 0.3, 0.25, 0.9); rausch(700, 0.2, 0.4, 0.7); },
+    flaecheAn() {
+      const g = c.createGain(), f = c.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 260; g.gain.setValueAtTime(0, c.currentTime); g.gain.linearRampToValueAtTime(0.12, c.currentTime + 3); f.connect(g).connect(aus);
+      const o = [55, 58.3, 82.4, 116.5].map(h => { const x = c.createOscillator(); x.type = "sawtooth"; x.frequency.value = h; x.connect(f); x.start(); return x; }); // enge Halbtöne: unbehaglich
+      const w = c.createBufferSource(), wf = c.createBiquadFilter(), wg = c.createGain(); w.buffer = buf; w.loop = true; wf.type = "bandpass"; wf.Q.value = 0.6; wg.gain.value = 0; w.connect(wf).connect(wg).connect(aus); w.start(); flaeche = { g, o: [...o, w], wf, wg, takt: 0, herz: 0 };
+    },
+    fahrt(v, lift, stollen, dt) { // Fahrtwind, Kettenklacken, Herzschlag
+      if (!flaeche) return; const k = klemm((v - 8) / 15), t = c.currentTime; flaeche.wg.gain.setTargetAtTime(v ? 0.05 + k * 0.34 : 0, t, 0.15); flaeche.wf.frequency.setTargetAtTime(260 + k * 900, t, 0.15);
+      if (v && lift && (flaeche.takt += dt) > 0.21) { flaeche.takt = 0; rausch(2100, 0.2, 0.002, 0.05); ton(170, 90, 0.16, 0.002, 0.06, "square"); }
+      if (stollen && (flaeche.herz += dt) > 0.72) { flaeche.herz = 0; ton(68, 38, 0.7, 0.01, 0.2); setTimeout(() => c.state === "running" && ton(60, 34, 0.5, 0.01, 0.22), 190); }
+    },
+    flaecheAus() { if (!flaeche) return; const { g, o, wg } = flaeche, t = c.currentTime; flaeche = null; [g, wg].forEach(x => { x.gain.cancelScheduledValues(t); x.gain.setTargetAtTime(0, t, 0.5); }); o.forEach(x => x.stop(t + 2.5)); },
+    ende: () => { c.close(); try { if (navigator.audioSession) navigator.audioSession.type = "auto"; } catch { /* egal */ } },
+  };
+}
+
+export function openGeschenk({ name = "", onClose = () => {}, manuell = false } = {}) {
+  const css = document.createElement("style"); css.textContent = CSS;
+  const el = document.createElement("div"); el.className = "gk"; el.setAttribute("role", "dialog"); el.setAttribute("aria-label", "Geschenk");
+  el.innerHTML = `<canvas aria-hidden="true"></canvas><div class="gk-blende"></div>
+    <div class="gk-kopf"><h1></h1></div>
+    <form class="gk-fuss gk-code"><label for="gk-feld">Mit deinem Code geht das Geschenk auf.</label>
+      <div><input id="gk-feld" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go" placeholder="Code"><button class="gk-k">Aufschließen</button></div><p role="status"></p></form>
+    <div class="gk-fuss aus" data-teil="zieh"><button class="gk-zieh" type="button">Zieh an der Schleife</button></div>
+    <div class="gk-fuss aus" data-teil="decke"><button class="gk-zieh" type="button">Zieh die Decke weg</button></div>
+    <div class="gk-fuss gk-da aus" data-teil="da"><p></p><button class="gk-k" type="button">Trailer noch mal</button><button class="gk-n" type="button">Schließen</button></div>
+    <div class="gk-film" hidden><strong></strong><b></b><span></span></div><button class="gk-weiter" type="button" hidden>Überspringen</button>
+    <button class="gk-zu" type="button" aria-label="Schließen"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button>`;
+  document.head.append(css); document.body.append(el);
+  const $ = s => el.querySelector(s), form = $("form"), feld = $("input"), zieh = $("[data-teil=zieh]"), da = $("[data-teil=da]"), decke = $("[data-teil=decke]"), film = $(".gk-film"), weiter = $(".gk-weiter"), blende = $(".gk-blende");
+  $("h1").textContent = name ? `Für ${name}` : "Für dich";
+
+  const ruhe = matchMedia("(prefers-reduced-motion: reduce)").matches, musik = holeMusik();
+  let S = null, ton = null, inhalt = null, phase = "zu", zeit = 0, u = 0, auf = -1, plan = null, griff = null, zug = [0, 0], los = false, filmT = -1, sprung = 9, haelt = false, zuletzt = -1, dtZuletzt = 0, raf = 0, vorher = 0, weg = false;
+  const kipp = [0, 0], kippZiel = [0, 0], gemacht = {};
+  const einmal = (k, fn) => { if (!gemacht[k]) { gemacht[k] = 1; fn(); } };
+  try { S = baueSzene($("canvas")); } catch (e) { console.warn("3D nicht verfügbar", e); }
+  const messen = () => S?.groesse(el.clientWidth, el.clientHeight, Math.min(devicePixelRatio || 1, 2));
+  messen(); addEventListener("resize", messen);
+
+  form.addEventListener("submit", async e => {
+    e.preventDefault(); if (!normCode(feld.value) || phase !== "zu") return;
+    const p = form.querySelector("p"); ton = ton || klang(musik); ton?.wach();
+    try { inhalt = await entschluesseln(feld.value); }
+    catch { p.textContent = "Der Code passt nicht. Schau noch mal genau hin."; form.classList.remove("nein"); void form.offsetWidth; form.classList.add("nein"); feld.select(); return; }
+    feld.blur(); form.classList.add("aus"); form.inert = true;
+    const [j, m, t] = inhalt.g.datum.split("-").map(Number), h = new Date(), tage = Math.round((new Date(j, m - 1, t) - new Date(h.getFullYear(), h.getMonth(), h.getDate())) / 864e5);
+    da.querySelector("p").textContent = tage > 1 ? `Noch ${tage} Tage` : tage === 1 ? "Morgen ist es so weit" : tage === 0 ? "Heute ist es so weit" : "";
+    if (!S) return notfall();
+    try { await Promise.all(["900 80px Archivo", "700 40px Archivo"].map(f => document.fonts.load(f))); } catch { /* Ersatzschrift */ }
+    await S.medienDa(); if (weg) return; await S.ticketBild(inhalt.g); if (weg) return; plan = S.fahrtBauen();
+    phase = "offen"; zieh.classList.remove("aus");
+  });
+  function notfall() {
+    const k = document.createElement("div"); k.className = "gk-notfall"; const g = inhalt.g;
+    const h = document.createElement("h2"); h.textContent = g.titel; k.append(h, ...[g.person, g.datumLang, g.ort, g.uhrzeit, g.hinweis].map(t => { const p = document.createElement("p"); p.textContent = t; return p; })); el.append(k); phase = "ticket";
+  }
+
+  const loesen = () => { if (phase !== "offen") return; los = true; griff = null; zieh.classList.add("aus"); ton?.stoff(); };
+  zieh.querySelector("button").addEventListener("click", loesen);
+  el.addEventListener("pointerdown", e => {
+    if (e.target.closest("button,form")) return;
+    if (phase === "decke" && plan.halle.greif(...S.imBild(e.clientX, e.clientY))) { haelt = true; el.setPointerCapture(e.pointerId); ton?.stoff(); }
+    else if (phase === "offen" && !los && S.trifftSchleife(e.clientX, e.clientY)) { griff = [e.clientX, e.clientY]; el.setPointerCapture(e.pointerId); ton?.stoff(); }
+    else if (phase === "zu" && S?.trifftSchleife(e.clientX, e.clientY)) feld.focus();
+  });
+  el.addEventListener("pointermove", e => {
+    if (haelt) return plan.halle.ziehe(...S.imBild(e.clientX, e.clientY));
+    if (griff) { const m = S.meterProPixel(); zug = [(e.clientX - griff[0]) * m, -(e.clientY - griff[1]) * m]; return; }
+    if (e.pointerType === "mouse" || e.buttons) { kippZiel[0] = klemm(e.clientX / el.clientWidth * 2 - 1, -1, 1); kippZiel[1] = klemm(e.clientY / el.clientHeight * 2 - 1, -1, 1); }
+  });
+  const ende = () => { if (haelt) { haelt = false; plan.halle.lassLos(); } if (!griff) return; griff = null; if (u > 0.45) loesen(); };
+  el.addEventListener("pointerup", ende); el.addEventListener("pointercancel", ende);
+
+  decke.querySelector("button").addEventListener("click", () => phase === "decke" && plan.halle.loesen());
+
+  // ---------- Trailer ----------
+  const starten = () => { ["sturz", "geist", "tuer", "halle", "gezogen", "loesung", "schluss", "da", ...plan.blitze.map((_, k) => "donner" + k)].forEach(k => { gemacht[k] = 0; }); plan.halle.neu(); filmT = 0; zuletzt = -1; phase = "film"; da.hidden = true; da.classList.add("aus"); film.hidden = weiter.hidden = false; ton?.flaecheAn(); };
+  const vorspulen = () => { if (phase !== "film" || filmT >= plan.tuer) return; filmT = plan.tuer + 1.2; sprung = 0; }; // direkt ins Leichenschauhaus
+  function filmSchritt() {
+    const liste = inhalt.t, ab = [0.9, ...plan.starts.map(x => x + 0.5)], H = plan.halle, drin = filmT >= plan.tuer; sprung += dtZuletzt;
+    let i = 0; while (i < 4 && filmT >= plan.starts[i]) i++;
+    const s = liste[i], t = filmT - ab[i], rest = i < 4 ? plan.starts[i] - filmT : plan.tuer - filmT - 0.4;
+    const st = film.querySelector("strong"), b = film.querySelector("b"), sp = film.querySelector("span");
+    if (zuletzt !== i) { zuletzt = i; st.textContent = s.gross; b.textContent = s.zeile || ""; sp.textContent = s.satz || ""; gemacht.schlag = 0; }
+    if (t > 0 && !drin) einmal("schlag", () => ton?.schlag());
+    const rein = 1 - Math.pow(1 - klemm(t / 0.6), 4), raus = klemm(Math.min(rest, 5.5 - t) / 0.35);
+    film.style.opacity = rein * raus; st.style.fontStretch = `${misch(125, 68, rein)}%`; st.style.fontSize = `min(${s.lang ? 16.5 : 31}vw,${s.lang ? 110 : 180}px)`; st.style.color = s.rot ? "#ff4557" : "#f2f8fc";
+    b.style.opacity = klemm((t - 0.15) / 0.4); sp.style.opacity = klemm((t - 0.3) / 0.4);
+    if (!H.geloest) drin ? ton?.musik("halle", 0, 2.5) : ton?.musik("fahrt", filmT); else if (H.los < 4) ton?.musik("schluss", H.los);
+    ton?.fahrt(plan.tempo(filmT), filmT < plan.lift, filmT > plan.starts[3] + 1.5 && !H.geloest, dtZuletzt);
+    if (filmT > plan.sturz - 0.4) einmal("sturz", () => ton?.sturz());
+    plan.blitze.forEach((x, k) => { if (filmT > x + 0.25 && filmT < x + 1) einmal("donner" + k, () => ton?.donner()); });
+    if (filmT > plan.geist - 0.25) einmal("geist", () => !drin && ton?.geist());
+    if (drin) { einmal("tuer", () => ton?.tuer()); film.hidden = weiter.hidden = true; if (filmT > plan.DAUER - 0.3) einmal("halle", () => { phase = "decke"; decke.classList.remove("aus"); }); }
+    if (H.geloest) { einmal("gezogen", () => { haelt = false; decke.classList.add("aus"); phase = "gezogen"; ton?.laken(); }); if (H.tk > 0.5) einmal("loesung", () => ton?.laeuft()?.n !== "schluss" && ton?.auf()); if (H.tk > 2) einmal("schluss", () => ton?.schlag()); if (H.tk > 3.1) einmal("da", () => { phase = "ticket"; da.hidden = false; void da.offsetWidth; da.classList.remove("aus"); ton?.flaecheAus(); }); }
+    blende.style.opacity = Math.max(1 - weich(filmT / 1.1), 1 - weich(sprung / 0.7)); S.fahrtZeigen(filmT, ruhe, kipp);
+  }
+
+  function schritt(dt) {
+    dtZuletzt = dt;
+    zeit += dt;
+    for (let k = 0; k < 2; k++) kipp[k] += (kippZiel[k] - kipp[k]) * Math.min(1, dt * 5);
+    if (!S) return;
+    if (filmT >= 0) { filmT += dt; return filmSchritt(); }
+    if (phase === "offen") ton?.musik("box", 0, 1.5);
+    if (los) u = Math.min(1, u + dt * 1.5);
+    else if (griff) { u += (klemm(Math.hypot(...zug) / 2.1) - u) * Math.min(1, dt * 16); if (u > 0.93) loesen(); }
+    else { u += (0 - u) * Math.min(1, dt * 7); zug = zug.map(v => v * Math.max(0, 1 - dt * 7)); }
+    if (los && u >= 1 && auf < 0) { auf = 0; phase = "auf"; $(".gk-kopf").classList.add("aus"); }
+    let tauch = 0;
+    if (auf >= 0) { auf += dt; if (auf > 0.7) einmal("auf", () => ton?.auf()); 
+      // Deckel offen, Licht an: erst der Trailer, danach steigt das Ticket auf
+      if (auf > 2.1) einmal("tauchen", () => { ton?.tauchen(); ton?.leiern(1.6); });
+      tauch = ruhe ? 0 : Math.pow(klemm((auf - 2.1) / 1.9), 1.7); blende.style.opacity = weich((auf - 3.65) / 0.3); if (auf > 4) return starten(); }
+    S.paketBild({ u, zug, auf, tauch, kipp, zeit, ruhe });
+  }
+  const lauf = t => { if (weg) return; if (filmT >= 0) plan.wache(t - vorher); schritt(Math.min(0.05, (t - vorher) / 1000)); vorher = t; raf = requestAnimationFrame(lauf); };
+  if (manuell) schritt(0); else { vorher = performance.now(); raf = requestAnimationFrame(lauf); }
+
+  const zu = () => { if (weg) return; weg = true; cancelAnimationFrame(raf); removeEventListener("resize", messen); removeEventListener("keydown", taste); document.removeEventListener("visibilitychange", sicht); ton?.flaecheAus(); ton?.ende(); S?.weg(); el.remove(); css.remove(); onClose(); };
+  const sicht = () => document.hidden ? ton?.pause() : ton?.wach(); document.addEventListener("visibilitychange", sicht);
+  const taste = e => { if (e.key === "Escape") phase === "film" ? vorspulen() : zu(); };
+  addEventListener("keydown", taste);
+  $(".gk-zu").addEventListener("click", zu); $(".gk-n").addEventListener("click", zu); da.querySelector(".gk-k").addEventListener("click", () => S && starten()); weiter.addEventListener("click", vorspulen);
+  return { zu, schritt, klang: () => ton?.laeuft(), plan: () => plan && { dauer: plan.DAUER, starts: plan.starts, lift: plan.lift, sturz: plan.sturz, tuer: plan.tuer, geist: plan.geist } };
+}

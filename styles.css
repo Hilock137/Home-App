@@ -1020,3 +1020,10 @@ body[data-theme="miami"] .rate-stars .star.on { color: #FFC94A; text-shadow: 0 0
 body[data-theme="miami"] .book-mini b { color: #FFC94A; }
 body[data-theme="pinnwand"] .book-mini b, body[data-theme="pinnwand"] .rate-stars .star.on { color: #F2A900; }
 @media (max-width: 380px) { .rate-stars .star { width: 34px; font-size: 25px; } }
+
+/* Geschenk auf der Startseite */
+.gift-card { display: flex; align-items: center; gap: 16px; width: 100%; margin: 0 0 18px; padding: 14px 18px; border: 0; border-radius: 16px; background: #9E0F1E; color: #F6F1EA; font: inherit; text-align: left; cursor: pointer; }
+.gift-card svg { flex: none; }
+.gift-card b { display: block; font-size: 22px; line-height: 1.15; }
+.gift-card span span { font-size: 15px; }
+.gift-card:active { transform: scale(0.98); }
