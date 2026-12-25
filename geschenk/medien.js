@@ -3,16 +3,18 @@ import * as THREE from "./three.module.min.js";
 
 const OBERFLAECHEN = ["laub", "rinde", "fels", "beton", "holz", "rost", "asphalt", "sand", "fliesen", "kacheln", "leinen"];
 
+const FASSUNG = new URL(import.meta.url).search; // gleiche ?v=NN wie dieses Modul: sonst mischt der Browser alte Bilder mit neuem Programm
+
 export async function ladeMedien() {
-  const { MODELLE } = await import("./modelle.js?v=70"), lader = new THREE.TextureLoader(), t = {}, weg = [];
+  const { MODELLE } = await import("./modelle.js?v=71"), lader = new THREE.TextureLoader(), t = {}, weg = [];
   const geo = {};
   // Netz aus Blender: Anzahl Punkte und Indizes, Punkte in 1/20000 m, Dreiecke, Farben mit eingerechnetem Licht
   const netz = async name => {
-    const r = await fetch(new URL(`medien/${name}.bin`, import.meta.url)); if (!r.ok) throw new Error(name); const d = await r.arrayBuffer(), [n, m] = new Uint32Array(d, 0, 2), g = new THREE.BufferGeometry(), f = new Uint8Array(d, 8 + n * 6 + m * 2, n * 3);
+    const r = await fetch(new URL(`medien/${name}.bin${FASSUNG}`, import.meta.url)); if (!r.ok) throw new Error(name); const d = await r.arrayBuffer(), [n, m] = new Uint32Array(d, 0, 2), g = new THREE.BufferGeometry(), f = new Uint8Array(d, 8 + n * 6 + m * 2, n * 3);
     g.setAttribute("position", new THREE.BufferAttribute(Float32Array.from(new Int16Array(d, 8, n * 3), v => v / 20000), 3)); g.setIndex(new THREE.BufferAttribute(new Uint16Array(d.slice(8 + n * 6, 8 + n * 6 + m * 2)), 1)); g.setAttribute("farbton", new THREE.BufferAttribute(f, 3, true)); weg.push(g); geo[name] = g;
   };
   const hole = async (name, farbig, gltf) => {
-    const x = await lader.loadAsync(new URL(`medien/${name}.webp`, import.meta.url).href); weg.push(x);
+    const x = await lader.loadAsync(new URL(`medien/${name}.webp${FASSUNG}`, import.meta.url).href); weg.push(x);
     x.wrapS = x.wrapT = THREE.RepeatWrapping; x.anisotropy = 4; if (farbig) x.colorSpace = THREE.SRGBColorSpace; if (gltf) x.flipY = false; t[name] = x;
   };
   await Promise.all([...OBERFLAECHEN.map(n => [n, false]), ...Object.keys(MODELLE).map(n => [n, true])].flatMap(([n, g]) => [hole(n + "_d", true, g), hole(n + "_n", false, g), hole(n + "_a", false, g)])

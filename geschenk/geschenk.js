@@ -1,8 +1,8 @@
 // Geschenk zum Öffnen: Code eingeben, Schleife aufziehen, Trailer, Laken wegziehen, dann das Ticket.
 // Der Inhalt liegt nur verschlüsselt in daten.js; erst der richtige Code entschlüsselt ihn (PBKDF2 + AES-GCM).
 // Aufruf: const { openGeschenk } = await import("./geschenk/geschenk.js"); openGeschenk({ name, onClose });
-import { GESCHENK_DATEN } from "./daten.js?v=70";
-import { baueSzene, weich } from "./szene.js?v=70";
+import { GESCHENK_DATEN } from "./daten.js?v=71";
+import { baueSzene, weich } from "./szene.js?v=71";
 
 const normCode = c => String(c || "").replace(/\s+/g, "").toUpperCase();
 const bytes = b => Uint8Array.from(atob(b), c => c.charCodeAt(0));
@@ -71,7 +71,7 @@ const CSS = `
 
 // Musik: eigene Stücke in medien/musik_*.mp3. Schleifen haben vorn und hinten je eine Sekunde Rand, damit der Übergang nicht knackt.
 const STUECKE = { box: { von: 1, bis: 20.2, laut: 0.55 }, fahrt: { laut: 0.95 }, halle: { von: 1, bis: 27, laut: 0.9 }, schluss: { laut: 0.95 }, hinter: { laut: 0.9 }, schreck: { laut: 1 } };
-const holeMusik = () => Object.fromEntries(Object.keys(STUECKE).map(n => [n, fetch(new URL(`medien/musik_${n}.mp3`, import.meta.url)).then(r => r.ok ? r.arrayBuffer() : null).catch(() => null)]));
+const holeMusik = () => Object.fromEntries(Object.keys(STUECKE).map(n => [n, fetch(new URL(`medien/musik_${n}.mp3${new URL(import.meta.url).search}`, import.meta.url)).then(r => r.ok ? r.arrayBuffer() : null).catch(() => null)]));
 
 // Geräusche entstehen im Browser, die Musik kommt aus den Dateien
 function klang(dateien) {
