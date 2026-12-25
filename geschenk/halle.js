@@ -1,7 +1,7 @@
 // Das Leichenschauhaus am Ende der Fahrt: eigener Raum mit Kühlfächern, Leichentisch, Laken und Ticket.
 // Ursprung liegt auf dem Boden in der Tür, der Raum erstreckt sich nach -z.
 import * as THREE from "./three.module.min.js";
-import { baueTuch } from "./tuch.js?v=64";
+import { baueTuch } from "./tuch.js?v=65";
 
 const { sin, cos, PI, min, max, abs, floor, hypot } = Math;
 const klemm = (x, a = 0, b = 1) => min(b, max(a, x)), weich = x => { x = klemm(x); return x * x * (3 - 2 * x); }, misch = (a, b, t) => a + (b - a) * t;
