@@ -1,7 +1,7 @@
 // 3D-Szene für das Geschenk: Paket mit Stoffschleife und das Ticket; Fahrt und Leichenschauhaus liegen in fahrt.js und halle.js (three.js, liegt lokal daneben).
 import * as THREE from "./three.module.min.js";
-import { baueFahrt } from "./fahrt.js?v=72";
-import { ladeMedien } from "./medien.js?v=72";
+import { baueFahrt } from "./fahrt.js?v=73";
+import { ladeMedien } from "./medien.js?v=73";
 
 const { sin, cos, PI, min, max, hypot, abs } = Math;
 const klemm = (x, a = 0, b = 1) => min(b, max(a, x));
@@ -150,15 +150,21 @@ export function baueSzene(canvas) {
   const enden = [[1.02, 1], [2.2, -1]].map(([w, seite]) => {
     const m = band(48, satin); schleife.add(m);
     return (u, f, zug) => {
-      const lang = 1.0 + u * 0.75;
+      const lang = 1.0 + u * (seite > 0 ? 0 : 0.35), n = seite > 0 && zug ? weich(hypot(zug.x, zug.y, zug.z) / 0.45) : 0; let weg = null;
+      if (n) { // gezogenes Band: vom Knoten straff über den Deckel, um die Kante herum und weiter bis zum Finger, nie durch das Paket
+        const wt = w + 0.22 * sin(2.4), T = [cos(wt) + zug.x, 0.05 + zug.y, sin(wt) + zug.z], fern = max(0.001, hypot(T[0], T[2])), cx = T[0] / fern, cz = T[2] / fern, pw = Math.atan2(cz, cx) + 0.5, R = LB / max(abs(cos(pw)), abs(sin(pw))) + 0.05;
+        const rt = max(fern, (R + 0.16) * weich((0.35 - T[1]) / 0.3)), ye = max(0.05, T[1] * R / max(rt, R)), auss = rt > R, l1 = hypot(auss ? R : rt, (auss ? ye : T[1]) - 0.08), l2 = auss ? hypot(rt - R, T[1] - ye) : 0, ecke = l1 / (l1 + l2);
+        const bei = q => q < ecke || !l2 ? [misch(0, auss ? R : rt, q / ecke), misch(0.08, auss ? ye : T[1], q / ecke)] : [misch(R, rt, (q - ecke) / (1 - ecke)), misch(ye, T[1], (q - ecke) / (1 - ecke))];
+        weg = q => { const a = bei(max(0, q - 0.03)), b = bei(min(1, q + 0.03)), m = bei(q), e = sin(q * PI) * 0.03; return [cx * ((a[0] + b[0]) / 2 * 0.5 + m[0] * 0.5), (a[1] + b[1]) / 4 + m[1] / 2 + e, cz * ((a[0] + b[0]) / 2 * 0.5 + m[0] * 0.5), cx, cz]; };
+      }
       m.legen(s => {
         const d = s * lang; let r = d, y = 0.045 + 0.1 * sin(d * 3) ** 2 * (1 - s * 0.5);
         const bieg = seite * 0.22 * sin(s * 2.4), pw = w + bieg + 0.5, kante = LB / max(abs(cos(pw)), abs(sin(pw))) + 0.02;
         if (r > kante) { y = 0.03 - (r - kante) * 0.95; r = kante + 0.03 + (r - kante) * 0.22; }
         let x = cos(w + bieg) * r, z = sin(w + bieg) * r;
-        if (seite > 0 && zug) { const k = Math.pow(s, 1.4); x += zug.x * k; y += zug.y * k; z += zug.z * k; }
-        if (f > 0) { const k = raus(f * 1.4 - 0.4 * (1 - s)), R = 1.5 + d * 0.9, bx = cos(w + seite * -0.35 + 0.15 * sin(d * 5)) * R, bz = sin(w + seite * -0.35 + 0.15 * sin(d * 5)) * R; x = misch(x, bx, k); z = misch(z, bz, k); y = misch(y, 0.04 - TOP + 0.05 * abs(sin(d * 5)), k * k); }
-        const br = misch(0.09, 0.16, klemm(s * 5)); return [x, y, z, -sin(w) * br, 0.02, cos(w) * br];
+        let qx = -sin(w), qz = cos(w), kipp = 0.02; if (weg) { const p = weg(s); x = misch(x, p[0], n); y = misch(y, p[1], n); z = misch(z, p[2], n); qx = misch(qx, -p[4], n); qz = misch(qz, p[3], n); }
+        if (f > 0) { const k = raus(f * 1.4 - 0.4 * (1 - s)), R = LB * 0.85 + d * (seite > 0 ? 2.3 : 1.7), wl = w + seite * -0.35 + 0.1 * sin(d * 3.5), bx = cos(wl) * R, bz = sin(wl) * R; /* liegt danach unter dem Paket hervor */ x = misch(x, bx, k); z = misch(z, bz, k); y = misch(y, 0.04 - TOP + 0.05 * abs(sin(d * 5)), k * k); qx = misch(qx, -sin(wl), k); qz = misch(qz, cos(wl), k); kipp = 0.02 * (1 - k); }
+        const br = misch(0.09, 0.16, klemm(s * 5)); return [x, y, z, qx * br, kipp, qz * br];
       });
     };
   });
@@ -231,9 +237,10 @@ export function baueSzene(canvas) {
   function paketBild(z) {
     const a = z.auf < 0 ? 0 : z.auf, f = klemm(a / 1.5), nacht = weich((a - 1.15) / 1.3), d = klemm((a - 0.75) / 1.6);
     paket.rotation.y = -0.5 + z.kipp[0] * 0.5 + (z.ruhe ? 0 : sin(z.zeit * 0.6) * 0.07 * (1 - klemm(a)));
-    let zug = null; if (z.zug && z.u < 1) zug = achse.set(z.zug[0], z.zug[1], 0.35 * hypot(...z.zug)).applyAxisAngle(new THREE.Vector3(0, 1, 0), -(paket.rotation.y + schleife.rotation.y)).clone();
+    let zug = null; const selbst = weich(z.u) * (1 - klemm(hypot(...(z.zug || [0, 0])))), zx = (z.zug?.[0] || 0) + 0.9 * selbst, zy = (z.zug?.[1] || 0) - 0.8 * selbst; // ohne Finger zieht sich das Band von allein
+    if (zx || zy) zug = achse.set(zx, zy, 0.6 * hypot(zx, zy)).applyAxisAngle(new THREE.Vector3(0, 1, 0), -(paket.rotation.y + schleife.rotation.y)).clone();
     schlaufen.forEach(s => s(z.u)); enden.forEach(e => e(z.u, f, zug)); bahnen.forEach(b => b(f));
-    knoten.scale.set(1, 1, 1).multiplyScalar(max(0.001, 1 - weich((z.u - 0.75) * 4))); knoten.visible = z.u < 0.99;
+    knoten.scale.set(1, 1, 1).multiplyScalar(max(0.001, 1 - weich((z.u - 0.6) * 2.6))); knoten.visible = z.u < 0.99;
     const e = weich(d); deckel.position.set(-3.1 * e, OBEN + sin(min(1, d * 1.02) * PI) * 1.7 - (OBEN - 0.55) * weich(d * 1.5 - 0.5), -1.9 * e); deckel.rotation.set(-0.5 * sin(d * PI), 0.9 * e, 0.95 * e);
     farbe.copy(vRot).lerp(vNacht, nacht); szene.background.copy(farbe); szene.fog.color.copy(farbe); bodenMat.color.set(BODEN).lerp(vNacht, nacht * 0.7);
     sonne.intensity = misch(2.6, 0.12, nacht); szene.environmentIntensity = misch(1, 0.13, nacht);

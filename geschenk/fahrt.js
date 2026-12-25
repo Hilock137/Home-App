@@ -1,8 +1,8 @@
 // Die Reise als nächtliche Achterbahnfahrt aus der Ich-Perspektive.
 // Lift → Wald → Welle → Hochhausschlucht → Stollen → Leichenschauhaus (halle.js). Oberflächen und Modelle sind Scans aus medien.js; ohne sie läuft die Fahrt mit einfachen Farben.
 import * as THREE from "./three.module.min.js";
-import { baueOptik } from "./optik.js?v=72";
-import { baueHalle } from "./halle.js?v=72";
+import { baueOptik } from "./optik.js?v=73";
+import { baueHalle } from "./halle.js?v=73";
 
 const { sin, cos, PI, min, max, hypot, abs, floor, sqrt } = Math;
 const klemm = (x, a = 0, b = 1) => min(b, max(a, x)), weich = x => { x = klemm(x); return x * x * (3 - 2 * x); }, misch = (a, b, t) => a + (b - a) * t;
@@ -74,7 +74,7 @@ export function baueFahrt(renderer, rnd, abdruckBild, medien, ticket) {
   // Gelände: Laub, Sand, Asphalt; neben der Strecke leicht hügelig
   const mitte = z => { let a = 0, b = N; while (b - a > 1) { const m = (a + b) >> 1; if (P[m].z >= z) a = m; else b = m; } return P[a].x; };
   const gelaende = (x, z) => { const a = weich((abs(x - mitte(z)) - 2.5) / 14); return -0.6 + a * (1.1 + sin(x * 0.19 + z * 0.07) * 0.9 + sin(x * 0.07 - z * 0.13) * 1.1) + (sin(x * 1.3 + z * 0.7) + sin(z * 1.7 - x * 0.5)) * 0.045; };
-  const boeden = [[40, -252, "laub", 3.2, 0x0c1a22, 0x9a8f86], [-252, -436, "sand", 5, 0x16242c, 0xa9adb0], [-436, -625, "asphalt", 4.5, 0x0c1218, 0x8d959c]].map(([z0, z1, name, m, ersatz, farbe]) => {
+  const boeden = [[40, -252, "laub", 3.2, 0x0c1a22, 0x9a8f86], [-252, -436, "sand", 5, 0x16242c, 0xa9adb0], [-436, -604.5, "asphalt", 4.5, 0x0c1218, 0x8d959c]].map(([z0, z1, name, m, ersatz, farbe]) => {
     const g = new THREE.PlaneGeometry(200, z0 - z1, 90, floor((z0 - z1) / 1.6)); g.rotateX(-PI / 2); g.translate(0, 0, (z0 + z1) / 2); const p = g.attributes.position, u = g.attributes.uv, eben = name === "asphalt";
     for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); p.setY(i, eben ? -0.6 : gelaende(x, z)); u.setXY(i, x, z); } g.computeVertexNormals();
     const o = new THREE.Mesh(g, stoff(name, m, ersatz, medien ? { color: farbe, roughness: eben ? 0.55 : 1 } : {})); o.receiveShadow = true; szene.add(o); return o;
@@ -122,14 +122,18 @@ export function baueFahrt(renderer, rnd, abdruckBild, medien, ticket) {
   // 2 | Welle: Palmen, dann mitten durch die Röhre
   const palme = (() => { const t = []; let p = V(0, -0.6, 0); for (let k = 0; k < 7; k++) { const q = p.clone().add(V(0.12 + k * 0.1, 1.5, 0)); t.push(ast(p, q, 0.24 - k * 0.018, 0.22 - k * 0.018, 6)); p = q; } for (let k = 0; k < 9; k++) { const w = k / 9 * 2 * PI; let a = p.clone(); for (let j = 1; j < 5; j++) { const b = p.clone().add(V(cos(w) * j * 0.95, 0.7 * j - 0.24 * j * j, sin(w) * j * 0.95)), g = ast(a, b, 0.34 - j * 0.05, 0.26 - j * 0.05, 3); t.push(g); a = b; } } return verschmelzen(t); })();
   wirft(viele(palme, stoff("rinde", 1.2, 0x3d5a5e, medien ? { color: 0x8d9a86, side: THREE.DoubleSide } : {}), Array.from({ length: 34 }, () => { const p = an(misch(zuS(-266), zuS(-306), rnd())); return [V(p.x + (rnd() < 0.5 ? -1 : 1) * (4 + rnd() * 16), 0, p.z), dreh(rnd() * 6), V(1, 1, 1).multiplyScalar(0.8 + rnd() * 0.5)]; })));
-  const wA = floor(zuS(-300) / LANG * N), wB = floor(zuS(-398) / LANG * N), WM = 40, wp = [], wu = [], wi = []; let wr = 0;
-  for (let i = wA; i <= wB; i += 3, wr++) for (let k = 0; k <= WM; k++) { const u = (i - wA) / (wB - wA), th = misch(-0.55, 3.75, k / WM) * 1, auf = weich(u * 5), R = misch(16, 5.6, auf) + 0.7 * sin(u * 26 + k * 0.3), p = P[i]; wp.push(p.x + cos(th) * R * 1.05, max(-0.5, p.y + 1.6 + sin(th) * R), p.z); wu.push(u, k / WM); }
+  const wA = floor(zuS(-300) / LANG * N), wB = floor(zuS(-398) / LANG * N), WM = 60, WW = 44, wp = [], wu = [], wt = [], wi = []; let wr = 0;
+  for (let i = wA; i <= wB; i += 3, wr++) for (let k = 0; k <= WM; k++) { // k bis WW: Wand mit Auslauf nach unten, danach die Wasserfläche unter den Schienen zurück zum Anfang
+    const u = (i - wA) / (wB - wA), p = P[i], unten = max(0, p.y - 3.2) - 1.4 * (1 - weich(u * 7)) - 5 * weich((u - 0.88) / 0.12);
+    const wand = w => { const th = misch(-0.55, 3.75, klemm((w - 0.08) / 0.84)), R = misch(16, 5.6, weich(u * 5)) + 0.7 * sin(u * 26 + w * WW * 0.3), a = max(0, 1 - w / 0.08, (w - 0.92) / 0.08), y = max(unten, p.y + 1.6 + sin(th) * R); return [p.x + cos(th) * R * 1.05 + (w < 0.5 ? 1 : -1) * 0.7 * a * a, misch(y, unten, a)]; };
+    const f = (k - WW) / (WM - WW), [x, y] = f <= 0 ? wand(k / WW) : [misch(wand(1)[0], wand(0)[0], f), unten + 0.16 * sin(u * 70 + k * 1.3) * sin(f * PI)];
+    wp.push(x, y, p.z); wt.push(y - gelaende(x, p.z)); /* Wassertiefe, für den Schaum am Ufer */ wu.push(u, f <= 0 ? k / WW : 1 - f); }
   for (let i = 0; i < wr - 1; i++) for (let k = 0; k < WM; k++) { const a = i * (WM + 1) + k; wi.push(a, a + WM + 1, a + 1, a + 1, a + WM + 1, a + WM + 2); }
-  const wg = new THREE.BufferGeometry(); wg.setAttribute("position", new THREE.Float32BufferAttribute(wp, 3)); wg.setAttribute("uv", new THREE.Float32BufferAttribute(wu, 2)); wg.setIndex(wi);
+  const wg = new THREE.BufferGeometry(); wg.setAttribute("position", new THREE.Float32BufferAttribute(wp, 3)); wg.setAttribute("uv", new THREE.Float32BufferAttribute(wu, 2)); wg.setAttribute("tiefe", new THREE.Float32BufferAttribute(wt, 1)); wg.setIndex(wi);
   const wellenMat = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { zeit: { value: 0 }, nacht: { value: new THREE.Color(NACHT) } },
-    vertexShader: "varying vec2 q;varying float d;void main(){q=uv;vec4 p=modelViewMatrix*vec4(position,1.);d=length(p.xyz);gl_Position=projectionMatrix*p;}",
-    fragmentShader: `uniform float zeit;uniform vec3 nacht;varying vec2 q;varying float d;float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
-      void main(){vec2 p=vec2(q.x*26.+q.y*5.,q.y*30.-zeit*3.2);float a=n(p)+.5*n(p*2.3+7.)+.25*n(p*5.1);float l=smoothstep(.82,1.,1.-abs(a-.9)*1.7);float s=smoothstep(.8,1.,q.y+n(vec2(q.x*70.,zeit*2.))*.16);
+    vertexShader: "attribute float tiefe;varying float tf;varying vec2 q;varying float d;void main(){tf=tiefe;q=uv;vec4 p=modelViewMatrix*vec4(position,1.);d=length(p.xyz);gl_Position=projectionMatrix*p;}",
+    fragmentShader: `uniform float zeit;uniform vec3 nacht;varying vec2 q;varying float d,tf;float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+      void main(){float ufer=n(vec2(q.x*90.,q.y*46.)+zeit*.6)*.6+n(vec2(q.x*260.,q.y*130.)-zeit)*.3;if(tf<ufer*.45)discard;vec2 p=vec2(q.x*26.+q.y*5.,q.y*30.-zeit*3.2);float a=n(p)+.5*n(p*2.3+7.)+.25*n(p*5.1);float l=smoothstep(.82,1.,1.-abs(a-.9)*1.7);float s=smoothstep(.8,1.,q.y+n(vec2(q.x*70.,zeit*2.))*.16);s=max(s,.8*smoothstep(.13,.0,q.y+n(vec2(q.x*70.,zeit*2.+9.))*.1));s=max(s,1.25*smoothstep(1.,.1,tf-ufer*.7));
       vec2 e=vec2(.22,.3);float b=n(p+e)+.5*n((p+e)*2.3+7.)+.25*n((p+e)*5.1),hang=clamp((b-a)*1.6,-1.,1.);float fein=n(p*9.)*.6+n(p*21.)*.4,nah=1./(1.+d*d*.006);
       vec3 c=mix(vec3(.004,.028,.04),vec3(.012,.12,.15),smoothstep(.3,1.3,a))*(1.+hang*.9);c+=vec3(.10,.30,.36)*pow(max(0.,hang),2.)*1.1*(.4+nah);c+=vec3(.7,.85,.9)*pow(max(0.,hang*.75+fein*.45),7.)*(.25+1.6*nah);c+=vec3(.2,.42,.46)*l*.16;
       c=mix(c,vec3(.42,.52,.56)*(.35+.65*fein)*(.45+.6*n(p*2.7)+.4*hang),clamp(s*(.55+.7*n(p*3.1)),0.,1.));gl_FragColor=vec4(mix(nacht,c,exp(-pow(d*${(NEBEL * 0.9).toFixed(4)},2.))),1.);
@@ -170,9 +174,9 @@ export function baueFahrt(renderer, rnd, abdruckBild, medien, ticket) {
     if ((i - tA) % 27 === 0) { laternen.push([an(s, 0.9, 2.18), q, V(2.4, 2.4, 2.4)]); const p = an(s, 0.9, 2.5); licht.push([p.x, p.y, p.z, 1, 0.16, 0.08, 0.5, 0, 2]); }
   }
   wirft(viele(kiste(0.32, 4.1, 0.32), holz, pfosten)); wirft(viele(kiste(5.5, 0.36, 0.34, "x"), holz, balken)); modell("laterne", laternen, {}, 0xff2a14);
-  { // Portal: Betonwand mit Öffnung, dahinter verschwindet die Stadt
-    const f = new THREE.Shape([[-60, -6], [60, -6], [60, 46], [-60, 46]].map(q => new THREE.Vector2(...q))), loch = new THREE.Path(), o = new THREE.Mesh(undefined, stoff("beton", 5, 0x1b2a36, medien ? { color: 0x6d747a, side: THREE.DoubleSide } : {})); loch.absarc(0, 1, 3.25, 0, 2 * PI); f.holes.push(loch);
-    o.geometry = new THREE.ExtrudeGeometry(f, { depth: 1.2, bevelEnabled: false, curveSegments: 24 }); o.position.copy(P[tA]); o.quaternion.copy(dreh(Math.atan2(-T[tA].x, -T[tA].z))); o.translateZ(-0.2); o.receiveShadow = true; szene.add(o);
+  { // Portal: Betonwand, Öffnung etwas enger als der Stollen und gleich ausgerichtet, damit ringsum keine Lücke bleibt
+    const f = new THREE.Shape([[-60, -6], [60, -6], [60, 46], [-60, 46]].map(q => new THREE.Vector2(...q))), loch = new THREE.Path(), o = new THREE.Mesh(undefined, stoff("beton", 5, 0x1b2a36, medien ? { color: 0x6d747a, side: THREE.DoubleSide } : {})); loch.setFromPoints(Array.from({ length: 41 }, (_, k) => { const w = misch(-0.5, PI + 0.5, k / 40); return new THREE.Vector2(cos(w) * 3.05, 1 + sin(w) * 3.05); })); f.holes.push(loch);
+    o.geometry = new THREE.ExtrudeGeometry(f, { depth: 1.2, bevelEnabled: false, curveSegments: 24 }); o.position.copy(P[tA]); o.quaternion.copy(lage(tA)); o.translateZ(-0.2); o.receiveShadow = true; szene.add(o);
   }
   const rotlicht = new THREE.PointLight(0xff3a22, 0, 24, 1.3); szene.add(rotlicht);
   const fc = document.createElement("canvas"); fc.width = 512; fc.height = 1024; { const g = fc.getContext("2d"); g.fillStyle = "#02060a"; g.beginPath(); g.ellipse(256, 128, 58, 74, 0, 0, 7); g.fill(); g.fillRect(228, 180, 56, 60);
