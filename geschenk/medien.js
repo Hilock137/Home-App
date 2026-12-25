@@ -4,13 +4,13 @@ import * as THREE from "./three.module.min.js";
 const OBERFLAECHEN = ["laub", "rinde", "fels", "beton", "holz", "rost", "asphalt", "sand", "fliesen", "kacheln", "leinen"];
 
 export async function ladeMedien() {
-  const { MODELLE } = await import("./modelle.js?v=66"), lader = new THREE.TextureLoader(), t = {}, weg = [];
+  const { MODELLE } = await import("./modelle.js?v=67"), lader = new THREE.TextureLoader(), t = {}, weg = [];
   const hole = async (name, farbig, gltf) => {
     const x = await lader.loadAsync(new URL(`medien/${name}.webp`, import.meta.url).href); weg.push(x);
     x.wrapS = x.wrapT = THREE.RepeatWrapping; x.anisotropy = 4; if (farbig) x.colorSpace = THREE.SRGBColorSpace; if (gltf) x.flipY = false; t[name] = x;
   };
   await Promise.all([...OBERFLAECHEN.map(n => [n, false]), ...Object.keys(MODELLE).map(n => [n, true])].flatMap(([n, g]) => [hole(n + "_d", true, g), hole(n + "_n", false, g), hole(n + "_a", false, g)])
-    .concat(["boden", "decke", "links", "rechts", "stirn"].map(n => hole("raum_" + n, false)), hole("gestalt", true), hole("tannen", true), hole("tannen_n", false), hole("himmel", true)));
+    .concat(["boden", "decke", "links", "rechts", "stirn"].map(n => hole("raum_" + n, false)), hole("gestalt", true), hole("schreck", true), hole("geber", true), hole("tannen", true), hole("tannen_n", false), hole("himmel", true)));
   const geo = {};
   for (const [name, teile] of Object.entries(MODELLE)) { geo[name] = {}; for (const [teil, m] of Object.entries(teile)) {
     const b = Uint8Array.from(atob(m.b), c => c.charCodeAt(0)).buffer, g = new THREE.BufferGeometry(); let o = 0;
