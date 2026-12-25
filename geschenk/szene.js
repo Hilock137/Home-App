@@ -1,7 +1,7 @@
 // 3D-Szene für das Geschenk: Paket mit Stoffschleife und das Ticket; Fahrt und Leichenschauhaus liegen in fahrt.js und halle.js (three.js, liegt lokal daneben).
 import * as THREE from "./three.module.min.js";
-import { baueFahrt } from "./fahrt.js?v=70";
-import { ladeMedien } from "./medien.js?v=70";
+import { baueFahrt } from "./fahrt.js?v=71";
+import { ladeMedien } from "./medien.js?v=71";
 
 const { sin, cos, PI, min, max, hypot, abs } = Math;
 const klemm = (x, a = 0, b = 1) => min(b, max(a, x));
@@ -112,7 +112,7 @@ export function baueSzene(canvas) {
   paket.add(koerper, grund, deckel); szene.add(boden, paket);
   // Kontaktschatten aus Blender und roter Widerschein des Bodens unten am Papier
   let kontakt = null; const kontaktAn = t => { kontakt = new THREE.Mesh(new THREE.PlaneGeometry(7, 7), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, blending: THREE.MultiplyBlending, premultipliedAlpha: true, toneMapped: false, fog: false })); kontakt.rotation.x = -PI / 2; kontakt.position.y = 0.004; kontakt.renderOrder = 1; paket.add(kontakt); };
-  new THREE.TextureLoader().load(new URL("medien/paket_schatten.webp", import.meta.url).href, kontaktAn, undefined, () => {});
+  new THREE.TextureLoader().load(new URL(`medien/paket_schatten.webp${new URL(import.meta.url).search}`, import.meta.url).href, kontaktAn, undefined, () => {});
   papier.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying float hoehe;").replace("#include <project_vertex>", "#include <project_vertex>\nhoehe=(modelMatrix*vec4(transformed,1.)).y;"); s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying float hoehe;").replace("#include <map_fragment>", "#include <map_fragment>\nfloat nah=exp(-max(hoehe,0.)*3.2);diffuseColor.rgb*=mix(vec3(1.),vec3(.78,.34,.33),nah*.75);"); };
   const TOP = OBEN + 0.03;
 
