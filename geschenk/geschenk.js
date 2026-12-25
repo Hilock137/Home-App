@@ -1,8 +1,8 @@
 // Geschenk zum Öffnen: Code eingeben, Schleife aufziehen, Trailer, Laken wegziehen, dann das Ticket.
 // Der Inhalt liegt nur verschlüsselt in daten.js; erst der richtige Code entschlüsselt ihn (PBKDF2 + AES-GCM).
 // Aufruf: const { openGeschenk } = await import("./geschenk/geschenk.js"); openGeschenk({ name, onClose });
-import { GESCHENK_DATEN } from "./daten.js?v=73";
-import { baueSzene, weich } from "./szene.js?v=73";
+import { GESCHENK_DATEN } from "./daten.js?v=74";
+import { baueSzene, weich } from "./szene.js?v=74";
 
 const normCode = c => String(c || "").replace(/\s+/g, "").toUpperCase();
 const bytes = b => Uint8Array.from(atob(b), c => c.charCodeAt(0));
@@ -25,7 +25,7 @@ const CSS = `
 .gk-zu{position:absolute;top:var(--o);right:20px;width:44px;height:44px;border:0;border-radius:50%;background:none;display:grid;place-items:center;z-index:5}
 .gk-zu svg{width:24px;height:24px;stroke:currentColor;stroke-width:2;stroke-linecap:round}
 .gk-kopf{position:absolute;left:0;right:0;top:calc(var(--o) + 34px);transition:opacity .5s;pointer-events:none;text-align:center}
-.gk-kopf h1{display:inline-block;margin:0;padding:.22em .3em .3em;font:400 min(21.5vw,15vh,150px)/1 "Mea Culpa",cursive;white-space:nowrap;color:transparent;background:linear-gradient(100deg,#b9812b 4%,#f6dc97 22%,#d9a648 38%,#fff3cf 52%,#cf9738 66%,#f3d48a 82%,#a8701f 98%);-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 2px 1px rgba(20,0,4,.55))}
+.gk-kopf h1{display:inline-block;margin:0;padding:.22em .72em .3em .4em;font:400 min(17.5vw,15vh,150px)/1 "Mea Culpa",cursive;white-space:nowrap;color:transparent;background:linear-gradient(100deg,#b9812b 4%,#f6dc97 22%,#d9a648 38%,#fff3cf 52%,#cf9738 66%,#f3d48a 82%,#a8701f 98%);-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 2px 1px rgba(20,0,4,.55))}
 /* Aufdecken nur über Verschiebungen: läuft auch dann weiter, wenn die Seite gerade rechnet */
 .gk-kopf span{display:inline-block;overflow:hidden;transform:translateX(-101%);will-change:transform}
 .gk-kopf h1{transform:translateX(101%);will-change:transform}
