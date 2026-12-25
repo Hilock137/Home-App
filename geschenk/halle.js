@@ -1,7 +1,7 @@
 // Das Leichenschauhaus am Ende der Fahrt: eigener Raum mit Kühlfächern, Leichentisch, Laken und Ticket.
 // Ursprung liegt auf dem Boden in der Tür, der Raum erstreckt sich nach -z.
 import * as THREE from "./three.module.min.js";
-import { baueTuch } from "./tuch.js?v=71";
+import { baueTuch } from "./tuch.js?v=72";
 
 const { sin, cos, PI, min, max, abs, floor, hypot } = Math;
 const klemm = (x, a = 0, b = 1) => min(b, max(a, x)), weich = x => { x = klemm(x); return x * x * (3 - 2 * x); }, misch = (a, b, t) => a + (b - a) * t;
@@ -99,7 +99,7 @@ export function baueHalle({ renderer, rnd, medien, stoff, kiste, ticket }) {
   const NAH = 2.3, biegung = { value: new THREE.Vector2() }, biegt = h => [biegung.value.x * h * h, -biegung.value.y * h * h], geber = [0, 1].map(n => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 2.1, 1, 24), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: !n, uniforms: { bild: { value: medien?.t.geber || null }, teil: { value: n }, farbe: { value: new THREE.Color() }, a: { value: 1 }, biegung },
     vertexShader: "uniform vec2 biegung;varying vec2 u;void main(){u=uv;vec4 w=modelMatrix*vec4(position,1.);float h=position.y+1.05;w.x+=biegung.x*h*h;w.z-=biegung.y*h*h;gl_Position=projectionMatrix*viewMatrix*w;}",
     fragmentShader: `uniform sampler2D bild;uniform float teil,a;uniform vec3 farbe;varying vec2 u;
-      void main(){vec4 c=texture2D(bild,vec2((clamp(u.x,.004,.996)+teil)/2.,u.y));gl_FragColor=vec4(c.rgb*farbe,c.a*a*smoothstep(0.,.22,u.y));}` })); m.frustumCulled = false; m.rotation.y = PI; m.renderOrder = n ? 6 : 1; m.visible = false; szene.add(m); return m; });
+      void main(){vec4 c=texture2D(bild,vec2((clamp(u.x,.004,.996)+teil)/2.,u.y));gl_FragColor=vec4(c.rgb*farbe,c.a*a*smoothstep(0.,.22,u.y));}` })); m.frustumCulled = false; m.rotation.y = PI; m.renderOrder = n ? 12 : 1; m.visible = false; szene.add(m); return m; });
   const kopf = medien ? new THREE.Mesh(medien.geo.geber_kopf, new THREE.ShaderMaterial({ transparent: true, side: THREE.DoubleSide, forceSinglePass: true, uniforms: { farbe: geber[0].material.uniforms.farbe, a: geber[0].material.uniforms.a },
     vertexShader: "attribute vec3 farbton;varying vec3 c;void main(){c=farbton*(farbton*(farbton*.305306+.682171)+.012523);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}", // Farbton ist sRGB
     fragmentShader: "uniform vec3 farbe;uniform float a;varying vec3 c;void main(){gl_FragColor=vec4(c*farbe,a);}" })) : null; if (kopf) { kopf.renderOrder = 3; kopf.frustumCulled = false; kopf.visible = false; szene.add(kopf); }
@@ -157,9 +157,9 @@ export function baueHalle({ renderer, rnd, medien, stoff, kiste, ticket }) {
         ticket.visible = mit ? los > SCHRECK.aus : nach > 0.12; if (ticket.visible) {
           const D = 2.1, vh = 2 * D * Math.tan(cam.fov * PI / 360), gross = min(0.8 * vh * a / 1.5, 0.58 * vh / 2.55), k = weich((tk - 0.35) / 1.7), um = weich((tk - 1.35) / 1.35), frei = weich((tk - 2.6) / 0.8), sw = ruhe ? 0 : 1;
           cam.getWorldDirection(blick); const ziel = cam.position.clone().addScaledVector(blick, D).addScaledVector(V(0, 1, 0).applyQuaternion(cam.quaternion), vh * 0.045);
-          if (mit) { const [bx, bz] = biegt(1.306); ticket.position.set(bx, 1.306 + (ruhe ? 0 : sin(t * 1.7) * 0.003), zF - 0.02 + bz); } else ticket.position.set(0, TISCH.y + 0.012, TZ); ticket.position.lerp(ziel, k); ticket.position.y += sin(k * PI) * (mit ? 0.05 : 0.22); ticket.scale.setScalar(misch(mit ? 0.2 : 0.27, gross, k));
+          if (mit) { const [bx, bz] = biegt(1.306); ticket.position.set(bx, 1.306 + (ruhe ? 0 : sin(t * 1.7) * 0.003), zF - 0.02 + bz); } else ticket.position.set(0, TISCH.y + 0.012, TZ); ticket.position.lerp(ziel, k); ticket.position.y += sin(k * PI) * (mit ? -0.05 : 0.22); ticket.scale.setScalar(misch(mit ? 0.2 : 0.27, gross, k));
           qa.copy(mit ? rot180 : rot90).slerp(cam.quaternion, weich(k * 1.25)); ticket.quaternion.copy(qa).multiply(qb.setFromEuler(new THREE.Euler((kipp[1] * 0.5 + sin(t * 0.8) * 0.03 * sw) * frei, PI * (1 - um) + (kipp[0] * 0.55 + sin(t * 0.55) * 0.09 * sw) * frei, 0)));
-          ticket.children.forEach(c => { c.material.depthTest = k < 0.25; c.material.opacity = 1; });
+          ticket.children.forEach(c => { c.material.depthTest = !mit && k < 0.25; /* der Kopf ragt nach vorn, das Ticket liegt trotzdem immer davor */ c.material.opacity = 1; });
         }
       }
       schatten.visible = los > SCHRECK.schatten && los < SCHRECK.aus; if (schatten.visible) { const x = klemm((los - SCHRECK.schatten) / 2.3); schatten.material.uniforms.k.value = misch(weich(x), sin(x * PI / 2), 0.35); } // wächst in einem Zug und kommt bis zum Umdrehen nicht zum Stehen
