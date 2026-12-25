@@ -1,8 +1,8 @@
 // Geschenk zum Öffnen: Code eingeben, Schleife aufziehen, Trailer, Laken wegziehen, dann das Ticket.
 // Der Inhalt liegt nur verschlüsselt in daten.js; erst der richtige Code entschlüsselt ihn (PBKDF2 + AES-GCM).
 // Aufruf: const { openGeschenk } = await import("./geschenk/geschenk.js"); openGeschenk({ name, onClose });
-import { GESCHENK_DATEN } from "./daten.js?v=74";
-import { baueSzene, weich } from "./szene.js?v=74";
+import { GESCHENK_DATEN } from "./daten.js?v=75";
+import { baueSzene, weich } from "./szene.js?v=75";
 
 const normCode = c => String(c || "").replace(/\s+/g, "").toUpperCase();
 const bytes = b => Uint8Array.from(atob(b), c => c.charCodeAt(0));
@@ -26,6 +26,14 @@ const CSS = `
 .gk-zu svg{width:24px;height:24px;stroke:currentColor;stroke-width:2;stroke-linecap:round}
 .gk-kopf{position:absolute;left:0;right:0;top:calc(var(--o) + 34px);transition:opacity .5s;pointer-events:none;text-align:center}
 .gk-kopf h1{display:inline-block;margin:0;padding:.22em .72em .3em .4em;font:400 min(17.5vw,15vh,150px)/1 "Mea Culpa",cursive;white-space:nowrap;color:transparent;background:linear-gradient(100deg,#b9812b 4%,#f6dc97 22%,#d9a648 38%,#fff3cf 52%,#cf9738 66%,#f3d48a 82%,#a8701f 98%);-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 2px 1px rgba(20,0,4,.55))}
+/* Fingerabdruck: blasse Linien, darüber dieselben in Gold, die der Scan von unten freigibt */
+.gk-scan{text-align:center;font-size:18px}
+.gk button.gk-finger{position:relative;display:block;width:124px;height:158px;margin:0 auto 12px;padding:0;border:0;border-radius:62px;background:rgba(20,0,5,.5);box-shadow:inset 0 0 0 1.5px rgba(232,190,110,.45);touch-action:none;-webkit-touch-callout:none;overflow:hidden;--s:0}
+.gk-finger svg{position:absolute;inset:14px 14px;width:96px;height:130px;fill:none;stroke:#e8be6e;stroke-width:2.6;stroke-linecap:round;opacity:.38;pointer-events:none}
+.gk-finger svg+svg{stroke:#ffe9b0;opacity:1;clip-path:inset(calc((1 - var(--s))*100%) 0 0 0)}
+.gk-finger i{position:absolute;left:0;right:0;top:0;height:3px;background:#fff3cf;box-shadow:0 0 18px 5px rgba(255,214,130,.75);transform:translateY(calc(144px - var(--s)*130px));opacity:0;transition:opacity .2s;pointer-events:none}
+.gk-finger.an i{opacity:1}
+.gk-finger.fertig{box-shadow:inset 0 0 0 3px #ffe9b0,0 0 34px rgba(255,205,110,.55)}
 /* Aufdecken nur über Verschiebungen: läuft auch dann weiter, wenn die Seite gerade rechnet */
 .gk-kopf span{display:inline-block;overflow:hidden;transform:translateX(-101%);will-change:transform}
 .gk-kopf h1{transform:translateX(101%);will-change:transform}
@@ -69,6 +77,18 @@ const CSS = `
 .gk-notfall p{margin:4px 0}
 `;
 
+// Linien eines Fingerabdrucks: Schlaufen um einen Kern, die nach unten auslaufen, mit kleinen Unterbrechungen
+function abdruck() {
+  const linien = []; let z = 11; const zufall = () => (z = z * 16807 % 2147483647) / 2147483647;
+  for (let r = 3.4; r < 56; r += 5.6) { let teil = [], bis = 18 + zufall() * 70; const fertig = () => { if (teil.length > 3) linien.push(teil); teil = []; };
+    for (let l = -90; l <= Math.PI * r + 90; l += 1.6) { // linker Schenkel hoch, Bogen, rechter Schenkel hinunter
+      const w = klemm(l / r, 0, Math.PI), tief = l < 0 ? -l : Math.max(0, l - Math.PI * r); let x = 48 - Math.cos(w) * r * 0.9, y = 54 - Math.sin(w) * r * 1.08 + tief;
+      x += tief * tief * 0.0042 * (1 - r / 90) + Math.sin(y * 0.09 + r * 0.2) * 1.1; bis -= 1.6; if (bis < 0) { fertig(); if (bis < -5) bis = 24 + zufall() * 80; continue; }
+      if (((x - 48) / 46.5) ** 2 + ((y - 65) / 63.5) ** 2 < 1) teil.push(`${x.toFixed(1)} ${y.toFixed(1)}`); else fertig(); }
+    fertig(); }
+  return `<svg viewBox="0 0 96 130" aria-hidden="true"><path d="${linien.map(l => "M" + l.join("L")).join("")}"/></svg>`;
+}
+
 // Musik: eigene Stücke in medien/musik_*.mp3. Schleifen haben vorn und hinten je eine Sekunde Rand, damit der Übergang nicht knackt.
 const STUECKE = { box: { von: 1, bis: 20.2, laut: 0.55 }, fahrt: { laut: 0.95 }, halle: { von: 1, bis: 27, laut: 0.9 }, schluss: { laut: 0.95 }, hinter: { laut: 0.9 }, schreck: { laut: 1 } };
 const holeMusik = () => Object.fromEntries(Object.keys(STUECKE).map(n => [n, fetch(new URL(`medien/musik_${n}.mp3${new URL(import.meta.url).search}`, import.meta.url)).then(r => r.ok ? r.arrayBuffer() : null).catch(() => null)]));
@@ -107,6 +127,11 @@ function klang(dateien) {
     donner: () => { rausch(90, 0.9, 0.03, 2.4); rausch(300, 0.25, 0.01, 0.7); },
     geist: () => { ton(900, 140, 0.12, 0.05, 1.1, "sawtooth"); rausch(1200, 0.4, 0.12, 0.8); },
     tuer: () => { ton(130, 40, 0.8, 0.005, 0.7); ton(420, 380, 0.12, 0.005, 1.6, "square"); rausch(900, 0.5, 0.005, 0.35); setTimeout(() => c.state === "running" && ton(210, 160, 0.1, 0.1, 0.9, "sawtooth"), 420); },
+    scan: () => { ton(320, 760, 0.05, 0.5, 1); rausch(3200, 0.05, 0.3, 1.1); },
+    erkannt: () => { ton(880, 0, 0.12, 0.01, 0.35); setTimeout(() => c.state === "running" && ton(1320, 0, 0.12, 0.01, 0.7), 130); },
+    ausfall: () => { ton(120, 28, 0.8, 0.005, 1.4); rausch(1800, 0.35, 0.003, 0.25); ton(100, 40, 0.14, 0.01, 1.8, "sawtooth"); },
+    klick: () => { rausch(3000, 0.4, 0.002, 0.04); ton(1500, 700, 0.12, 0.002, 0.04, "square"); },
+    strom: () => { [0, 130, 300, 420].forEach(ms => setTimeout(() => c.state === "running" && (ton(100, 0, 0.12, 0.004, 0.12, "square"), rausch(4200, 0.16, 0.002, 0.07)), ms)); setTimeout(() => c.state === "running" && ton(105, 36, 0.5, 0.01, 0.9), 480); },
     laken: () => { rausch(2300, 0.3, 0.25, 0.9); rausch(700, 0.2, 0.4, 0.7); },
     flaecheAn() {
       const g = c.createGain(), f = c.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 260; g.gain.setValueAtTime(0, c.currentTime); g.gain.linearRampToValueAtTime(0.12, c.currentTime + 3); f.connect(g).connect(aus);
@@ -131,13 +156,15 @@ export function openGeschenk({ name = "", onClose = () => {}, manuell = false } 
     <form class="gk-fuss gk-code"><label for="gk-feld">${stellen ? "Gib deinen Code ein" : "Mit deinem Code geht das Geschenk auf."}</label>
       <div${stellen ? ' class="gk-ziffern"' : ""}>${"<i></i>".repeat(stellen)}<input id="gk-feld" ${stellen ? `inputmode="numeric" maxlength="${stellen + 3}"` : ""} autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go" placeholder="Code"><button class="gk-k">Aufschließen</button></div><p role="status"></p></form>
     <div class="gk-fuss gk-warte aus" role="status">Dein Geschenk wird vorbereitet …</div>
+    <div class="gk-fuss gk-scan aus" data-teil="finger"><button class="gk-finger" type="button" aria-label="Finger auflegen">${abdruck().repeat(2)}<i></i></button><span role="status">Leg deinen Finger auf</span></div>
     <div class="gk-fuss aus" data-teil="zieh"><button class="gk-zieh" type="button">Zieh an der Schleife</button></div>
+    <div class="gk-fuss aus" data-teil="suche"><button class="gk-zieh" type="button">Leuchte mit dem Finger</button></div>
     <div class="gk-fuss aus" data-teil="decke"><button class="gk-zieh" type="button">Zieh die Decke weg</button></div>
     <div class="gk-fuss gk-da aus" data-teil="da"><p></p><button class="gk-k" type="button">Trailer noch mal</button><button class="gk-n" type="button">Schließen</button></div>
     <div class="gk-film" hidden><strong></strong><b></b><span></span></div><button class="gk-weiter" type="button" hidden>Überspringen</button>
     <button class="gk-zu" type="button" aria-label="Schließen"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button>`;
   document.head.append(css); document.body.append(el);
-  const $ = s => el.querySelector(s), form = $("form"), feld = $("input"), zieh = $("[data-teil=zieh]"), da = $("[data-teil=da]"), decke = $("[data-teil=decke]"), film = $(".gk-film"), warte = $(".gk-warte"), weiter = $(".gk-weiter"), blende = $(".gk-blende");
+  const $ = s => el.querySelector(s), form = $("form"), feld = $("input"), zieh = $("[data-teil=zieh]"), da = $("[data-teil=da]"), decke = $("[data-teil=decke]"), scan = $("[data-teil=finger]"), abdruckFeld = $(".gk-finger"), suche = $("[data-teil=suche]"), film = $(".gk-film"), warte = $(".gk-warte"), weiter = $(".gk-weiter"), blende = $(".gk-blende");
   $("h1").textContent = name ? `Für ${name}` : "Für dich";
 
   // Kästchen für die Ziffern; nach der letzten wird sofort geprüft
@@ -169,33 +196,48 @@ export function openGeschenk({ name = "", onClose = () => {}, manuell = false } 
     if (!S) return notfall();
     try { await Promise.all(["900 80px Archivo", "700 40px Archivo"].map(f => document.fonts.load(f))); } catch { /* Ersatzschrift */ }
     p.textContent = ""; warte.classList.remove("aus"); await geschrieben; if (weg) return; const f = await S.vorbereiten().catch(() => null); if (weg || !f) return; await S.ticketBild(inhalt.g); if (weg) return; plan = f; warte.classList.add("aus");
-    phase = "offen"; zieh.classList.remove("aus");
+    phase = "finger"; scan.classList.remove("aus");
   });
   function notfall() {
     const k = document.createElement("div"); k.className = "gk-notfall"; const g = inhalt.g;
     const h = document.createElement("h2"); h.textContent = g.titel; k.append(h, ...[g.person, g.datumLang, g.ort, g.uhrzeit, g.hinweis].map(t => { const p = document.createElement("p"); p.textContent = t; return p; })); el.append(k); phase = "ticket";
   }
 
+  // Finger auflegen und halten; beim Loslassen läuft der Scan zurück. Tastatur und Bedienungshilfen lösen ihn mit einem Klick aus.
+  let gescannt = 0, liegt = false, vonSelbst = false, suchzeit = 0, leuchtet = false;
+  const auflegen = () => { if (phase !== "finger" || liegt || gescannt >= 1) return; liegt = true; abdruckFeld.classList.add("an"); scan.querySelector("span").textContent = "Halten …"; ton?.scan(); };
+  const abheben = () => { if (!liegt || vonSelbst || gescannt >= 1) return; liegt = false; abdruckFeld.classList.remove("an"); scan.querySelector("span").textContent = "Leg deinen Finger auf und halte ihn"; };
+  abdruckFeld.addEventListener("pointerdown", e => { e.preventDefault(); abdruckFeld.setPointerCapture(e.pointerId); auflegen(); });
+  ["pointerup", "pointercancel"].forEach(n => abdruckFeld.addEventListener(n, abheben)); abdruckFeld.addEventListener("contextmenu", e => e.preventDefault());
+  abdruckFeld.addEventListener("click", e => { if (e.detail === 0) { vonSelbst = true; auflegen(); } });
+  function scannen(dt) {
+    if (gescannt < 1) { gescannt = klemm(gescannt + (liegt ? dt / 1.5 : -dt * 1.4)); abdruckFeld.style.setProperty("--s", gescannt.toFixed(3)); if (gescannt < 1) return; abdruckFeld.classList.remove("an"); abdruckFeld.classList.add("fertig"); scan.querySelector("span").textContent = "Abdruck erkannt"; ton?.erkannt(); return; }
+    if ((gescannt += dt) > 1.9) { phase = "offen"; scan.classList.add("aus"); scan.inert = true; zieh.classList.remove("aus"); }
+  }
+  suche.querySelector("button").addEventListener("click", () => phase === "suche" && suchzeit > 14 && plan.halle.finde()); // Notausgang, falls der Tisch nicht gefunden wird
+
   const loesen = () => { if (phase !== "offen") return; los = true; griff = null; zieh.classList.add("aus"); ton?.stoff(); };
   zieh.querySelector("button").addEventListener("click", loesen);
   el.addEventListener("pointerdown", e => {
+    if (phase === "suche" && !(suchzeit > 14 && e.target.closest("button")) && !e.target.closest(".gk-zu")) { leuchtet = true; el.setPointerCapture(e.pointerId); return plan.halle.leuchte(...S.imBild(e.clientX, e.clientY)); }
     if (e.target.closest("button,form")) return;
     if (phase === "decke" && plan.halle.greif(...S.imBild(e.clientX, e.clientY))) { haelt = true; el.setPointerCapture(e.pointerId); ton?.stoff(); }
     else if (phase === "offen" && !los && S.trifftSchleife(e.clientX, e.clientY)) { griff = [e.clientX, e.clientY]; el.setPointerCapture(e.pointerId); ton?.stoff(); }
     else if (phase === "zu" && S?.trifftSchleife(e.clientX, e.clientY)) feld.focus();
   });
   el.addEventListener("pointermove", e => {
+    if (phase === "suche" && (leuchtet || e.pointerType === "mouse")) return plan.halle.leuchte(...S.imBild(e.clientX, e.clientY));
     if (haelt) return plan.halle.ziehe(...S.imBild(e.clientX, e.clientY));
     if (griff) { const m = S.meterProPixel(); zug = [(e.clientX - griff[0]) * m, -(e.clientY - griff[1]) * m]; return; }
     if (e.pointerType === "mouse" || e.buttons) { kippZiel[0] = klemm(e.clientX / el.clientWidth * 2 - 1, -1, 1); kippZiel[1] = klemm(e.clientY / el.clientHeight * 2 - 1, -1, 1); }
   });
-  const ende = () => { if (haelt) { haelt = false; plan.halle.lassLos(); } if (!griff) return; griff = null; if (u > 0.45) loesen(); };
+  const ende = () => { if (leuchtet) { leuchtet = false; plan.halle.leuchte(null); } if (haelt) { haelt = false; plan.halle.lassLos(); } if (!griff) return; griff = null; if (u > 0.45) loesen(); };
   el.addEventListener("pointerup", ende); el.addEventListener("pointercancel", ende);
 
   decke.querySelector("button").addEventListener("click", () => phase === "decke" && plan.halle.loesen());
 
   // ---------- Trailer ----------
-  const starten = () => { ["stille", "schreck", "sturz", "geist", "tuer", "halle", "gezogen", "loesung", "schluss", "da", ...plan.blitze.map((_, k) => "donner" + k)].forEach(k => { gemacht[k] = 0; }); plan.halle.neu(); filmT = 0; zuletzt = -1; phase = "film"; da.hidden = true; da.classList.add("aus"); film.hidden = weiter.hidden = false; ton?.flaecheAn(); };
+  const starten = () => { ["stille", "schreck", "sturz", "geist", "tuer", "dunkel", "klick", "strom", "halle", "tisch", "gezogen", "loesung", "schluss", "da", ...plan.blitze.map((_, k) => "donner" + k)].forEach(k => { gemacht[k] = 0; }); plan.halle.neu(); filmT = 0; suchzeit = 0; suche.querySelector("button").textContent = "Leuchte mit dem Finger"; zuletzt = -1; phase = "film"; da.hidden = true; da.classList.add("aus"); film.hidden = weiter.hidden = false; ton?.flaecheAn(); };
   const vorspulen = () => { if (phase !== "film" || filmT >= plan.tuer) return; filmT = plan.tuer + 1.2; sprung = 0; }; // direkt ins Leichenschauhaus
   function filmSchritt() {
     const liste = inhalt.t, ab = [0.9, ...plan.starts.map(x => x + 0.5)], H = plan.halle, drin = filmT >= plan.tuer; sprung += dtZuletzt;
@@ -214,7 +256,11 @@ export function openGeschenk({ name = "", onClose = () => {}, manuell = false } 
     if (filmT > plan.sturz - 0.4) einmal("sturz", () => ton?.sturz());
     plan.blitze.forEach((x, k) => { if (filmT > x + 0.25 && filmT < x + 1) einmal("donner" + k, () => ton?.donner()); });
     if (filmT > plan.geist - 0.25) einmal("geist", () => !drin && ton?.geist());
-    if (drin) { einmal("tuer", () => ton?.tuer()); film.hidden = weiter.hidden = true; if (filmT > plan.DAUER - 0.3) einmal("halle", () => { phase = "decke"; decke.classList.remove("aus"); }); }
+    if (drin) { einmal("tuer", () => ton?.tuer()); film.hidden = weiter.hidden = true; const dr = filmT - plan.tuer; if (dr > H.AUSFALL) einmal("dunkel", () => ton?.ausfall()); if (dr > H.FAHRZEIT - 0.1) einmal("klick", () => ton?.klick());
+      if (filmT > plan.DAUER) einmal("halle", () => { phase = "suche"; suche.classList.remove("aus"); });
+      if (phase === "suche" && (suchzeit += dtZuletzt) > 14 && H.fund < 0) suche.querySelector("button").textContent = "Licht einschalten";
+      if (H.fund >= 0) einmal("strom", () => { suche.classList.add("aus"); H.leuchte(null); leuchtet = false; phase = "licht"; ton?.strom(); });
+      if (H.fund > 1.2) einmal("tisch", () => { phase = "decke"; decke.classList.remove("aus"); }); }
     if (H.geloest) { einmal("gezogen", () => { haelt = false; decke.classList.add("aus"); phase = "gezogen"; ton?.laken(); }); if (H.tk > 0.5) einmal("loesung", () => ton?.laeuft()?.n !== "schluss" && ton?.auf()); if (H.tk > 2) einmal("schluss", () => ton?.schlag()); if (H.tk > 3.1) einmal("da", () => { phase = "ticket"; da.hidden = false; void da.offsetWidth; da.classList.remove("aus"); ton?.flaecheAus(); }); }
     blende.style.opacity = Math.max(1 - weich(filmT / 1.1), 1 - weich(sprung / 0.7)); S.fahrtZeigen(filmT, ruhe, kipp);
   }
@@ -225,7 +271,8 @@ export function openGeschenk({ name = "", onClose = () => {}, manuell = false } 
     for (let k = 0; k < 2; k++) kipp[k] += (kippZiel[k] - kipp[k]) * Math.min(1, dt * 5);
     if (!S) return;
     if (filmT >= 0) { filmT += dt; return filmSchritt(); }
-    if (phase === "offen") ton?.musik("box", 0, 1.5);
+    if (phase === "finger" || phase === "offen") ton?.musik("box", 0, 1.5);
+    if (phase === "finger") scannen(dt);
     if (los) u = Math.min(1, u + dt * 1.5);
     else if (griff) { u += (klemm(Math.hypot(...zug) / 2.1) - u) * Math.min(1, dt * 16); if (u > 0.93) loesen(); }
     else { u += (0 - u) * Math.min(1, dt * 7); zug = zug.map(v => v * Math.max(0, 1 - dt * 7)); }
@@ -238,7 +285,7 @@ export function openGeschenk({ name = "", onClose = () => {}, manuell = false } 
     S.paketBild({ u, zug, auf, tauch, kipp, zeit, ruhe });
   }
   let takt = 0; // Bildabstand ohne Last, Vergleichswert für die Fahrt
-  const lauf = t => { if (weg) return; if (filmT >= 0) plan.halle.geloest || plan.wache(t - vorher, takt || undefined); else if (phase === "offen" && t - vorher < 60) takt += ((t - vorher) - takt) * (takt ? 0.1 : 1); schritt(Math.min(0.05, (t - vorher) / 1000)); vorher = t; raf = requestAnimationFrame(lauf); };
+  const lauf = t => { if (weg) return; if (filmT >= 0) plan.halle.geloest || plan.wache(t - vorher, takt || undefined); else if ((phase === "offen" || phase === "finger") && t - vorher < 60) takt += ((t - vorher) - takt) * (takt ? 0.1 : 1); schritt(Math.min(0.05, (t - vorher) / 1000)); vorher = t; raf = requestAnimationFrame(lauf); };
   if (manuell) schritt(0); else { vorher = performance.now(); raf = requestAnimationFrame(lauf); }
 
   geschrieben.then(() => weg || S?.vorbereiten().catch(() => {}));
