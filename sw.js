@@ -1,8 +1,8 @@
 // Offline-Cache: die App startet auch ohne Internet.
 // Bei jeder neuen Version die Nummer erhöhen, dann holen sich die Handys das Update.
 // Die neue Version wartet, bis man in der App auf "Jetzt aktualisieren" tippt.
-const CACHE = "zuhause-v64";
-const FILES = ["./", "index.html", "styles.css", "app.js", "store.js", "recipes-data.js", "config.js",
+const CACHE = "zuhause-v65";
+const FILES = ["./", "index.html", "styles.css", "app.js", "store.js", "recipes-data.js", "config.js", "weihnachten.js",
   "manifest.webmanifest", "icons/apple-touch-icon.png", "icons/icon-192.png", "icons/icon-512.png"];
 
 self.addEventListener("install", e => {

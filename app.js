@@ -1,5 +1,6 @@
-import { store, safeLS, newId } from "./store.js?v=64";
-import { DISH_RECIPES, CATEGORIES } from "./recipes-data.js?v=64";
+import { store, safeLS, newId } from "./store.js?v=65";
+import { weihnachtsSzene, baumLichter } from "./weihnachten.js?v=65";
+import { DISH_RECIPES, CATEGORIES } from "./recipes-data.js?v=65";
 
 // ============================================================
 //  Hilfsfunktionen
@@ -348,15 +349,16 @@ function viewHomeMiami() {
 }
 
 // ---------- Geschenk: nur auf Annas Startseite, öffnet erst mit Code (Inhalt verschlüsselt in geschenk/daten.js) ----------
-const giftCard = () => isAnna() ? `<button type="button" class="gift-card" data-act="openGift">
+// In der Weihnachtszeit liegt das Geschenk unter dem Tannenbaum, danach bleibt nur die Karte
+const giftCard = () => !isAnna() ? "" : weihnacht() ? weihnachtsSzene(OUR_CATS) : `<button type="button" class="gift-card" data-act="openGift">
     <svg width="64" height="64" viewBox="0 0 64 64" aria-hidden="true"><rect x="9" y="28" width="46" height="30" rx="3" fill="#F6F1EA"/><rect x="5" y="20" width="54" height="12" rx="3" fill="#FFFFFF"/><path d="M27 20h10v38H27z" fill="#C8102E"/><path d="M32 20C22 20 11 16 14 8c3-7 15-1 18 12Zm0 0c10 0 21-4 18-12-3-7-15-1-18 12Z" fill="#E8213F"/><circle cx="32" cy="19" r="4.5" fill="#A50D24"/></svg>
-    <span><b>Für dich</b><span>Hier wartet ein Geschenk</span></span></button>` : "";
+    <span><b>Für dich</b><span>Hier wartet ein Geschenk</span></span></button>`;
 let giftOpen = false;
 async function openGift() {
   if (giftOpen) return; giftOpen = true;
   const done = () => { giftOpen = false; if (location.hash === "#/geschenk") location.hash = "#/"; };
   try {
-    const { openGeschenk } = await import("./geschenk/geschenk.js?v=64");
+    const { openGeschenk } = await import("./geschenk/geschenk.js?v=65");
     openGeschenk({ name: Object.values(names()).find(n => /^anna\b/i.test(n)) || "", onClose: done });
   } catch (e) { console.warn("Geschenk", e); done(); toast("Dafür brauchst du kurz Internet"); }
 }
@@ -2487,6 +2489,7 @@ const actions = {
   closeSheet,
   openSettings: settingsSheet,
   openGift,
+  baumLichter() { const b = $(".xm-baum"), an = baumLichter(); b?.classList.toggle("aus", !an); b?.setAttribute("aria-pressed", an); },
   setDesign(ds) {
     safeLS.set("zuhause-design", ds.val);
     document.querySelectorAll(".design-opt").forEach(b => { const on = b.dataset.val === ds.val; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });

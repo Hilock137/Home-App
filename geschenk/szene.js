@@ -1,7 +1,7 @@
 // 3D-Szene für das Geschenk: Paket mit Stoffschleife und das Ticket; Fahrt und Leichenschauhaus liegen in fahrt.js und halle.js (three.js, liegt lokal daneben).
 import * as THREE from "./three.module.min.js";
-import { baueFahrt } from "./fahrt.js?v=64";
-import { ladeMedien } from "./medien.js?v=64";
+import { baueFahrt } from "./fahrt.js?v=65";
+import { ladeMedien } from "./medien.js?v=65";
 
 const { sin, cos, PI, min, max, hypot, abs } = Math;
 const klemm = (x, a = 0, b = 1) => min(b, max(a, x));

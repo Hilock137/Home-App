@@ -1027,3 +1027,27 @@ body[data-theme="pinnwand"] .book-mini b, body[data-theme="pinnwand"] .rate-star
 .gift-card b { display: block; font-size: 22px; line-height: 1.15; }
 .gift-card span span { font-size: 15px; }
 .gift-card:active { transform: scale(0.98); }
+
+/* Weihnachtsschmuck auf Annas Startseite */
+.xm { --schnee: #FFFFFF; --schnee2: #EAF3FA; --schrift: #1F2A44; position: relative; height: 236px; margin: -14px 0 20px; }
+.xm-schnee { position: absolute; left: 0; bottom: 0; width: 100%; height: 128px; border-radius: 0 0 16px 16px; }
+.xm-h1 { fill: var(--schnee2); }
+.xm-h2 { fill: var(--schnee); }
+.xm-baum, .xm-geschenk { position: absolute; border: 0; padding: 0; background: none; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.xm-baum { right: 0; bottom: 14px; width: 180px; height: 226px; }
+.xm-baum > * { position: absolute; inset: 0; display: block; }
+.xm-licht > g { animation: xmFunkeln 3.9s ease-in-out infinite; }
+.xm-baum.aus .xm-licht { opacity: .12; }
+.xm-licht { transition: opacity .5s; }
+@keyframes xmFunkeln { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
+.xm-geschenk { left: 18px; bottom: 14px; z-index: 1; width: 160px; color: var(--schrift); text-align: left; }
+.xm-paket { display: block; margin: 0 0 4px -4px; transition: transform .2s; }
+.xm-geschenk:active .xm-paket { transform: rotate(-3deg) scale(.97); }
+.xm-geschenk b { display: block; font-size: 23px; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; }
+.xm-geschenk span { font-size: 15px; }
+.xm-baum:focus-visible, .xm-geschenk:focus-visible { outline: 3px solid #1F2A44; outline-offset: 2px; border-radius: 10px; }
+.xm-flocken { position: absolute; inset: -190px 0 0; overflow: hidden; pointer-events: none; }
+.xm-flocken i { position: absolute; top: -8px; width: var(--g); height: var(--g); border-radius: 50%; background: #fff; animation: xmSchnee linear infinite; }
+@keyframes xmSchnee { from { transform: translate(0, 0); } 50% { transform: translate(14px, 210px); } to { transform: translate(-4px, 420px); } }
+body[data-theme="miami"] .xm { --schnee: #4A2379; --schnee2: #37175F; --schrift: #FFF0F7; }
+@media (prefers-reduced-motion: reduce) { .xm-licht > g { animation: none; } .xm-flocken { display: none; } }
