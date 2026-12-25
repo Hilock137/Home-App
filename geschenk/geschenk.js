@@ -1,8 +1,8 @@
 // Geschenk zum Öffnen: Code eingeben, Schleife aufziehen, Trailer, Laken wegziehen, dann das Ticket.
 // Der Inhalt liegt nur verschlüsselt in daten.js; erst der richtige Code entschlüsselt ihn (PBKDF2 + AES-GCM).
 // Aufruf: const { openGeschenk } = await import("./geschenk/geschenk.js"); openGeschenk({ name, onClose });
-import { GESCHENK_DATEN } from "./daten.js?v=66";
-import { baueSzene, weich } from "./szene.js?v=66";
+import { GESCHENK_DATEN } from "./daten.js?v=67";
+import { baueSzene, weich } from "./szene.js?v=67";
 
 const normCode = c => String(c || "").replace(/\s+/g, "").toUpperCase();
 const bytes = b => Uint8Array.from(atob(b), c => c.charCodeAt(0));
@@ -68,7 +68,7 @@ const CSS = `
 `;
 
 // Musik: eigene Stücke in medien/musik_*.mp3. Schleifen haben vorn und hinten je eine Sekunde Rand, damit der Übergang nicht knackt.
-const STUECKE = { box: { von: 1, bis: 20.2, laut: 0.55 }, fahrt: { laut: 0.95 }, halle: { von: 1, bis: 27, laut: 0.9 }, schluss: { laut: 0.95 } };
+const STUECKE = { box: { von: 1, bis: 20.2, laut: 0.55 }, fahrt: { laut: 0.95 }, halle: { von: 1, bis: 27, laut: 0.9 }, schluss: { laut: 0.95 }, hinter: { laut: 0.9 }, schreck: { laut: 1 } };
 const holeMusik = () => Object.fromEntries(Object.keys(STUECKE).map(n => [n, fetch(new URL(`medien/musik_${n}.mp3`, import.meta.url)).then(r => r.ok ? r.arrayBuffer() : null).catch(() => null)]));
 
 // Geräusche entstehen im Browser, die Musik kommt aus den Dateien
@@ -190,7 +190,7 @@ export function openGeschenk({ name = "", onClose = () => {}, manuell = false } 
   decke.querySelector("button").addEventListener("click", () => phase === "decke" && plan.halle.loesen());
 
   // ---------- Trailer ----------
-  const starten = () => { ["sturz", "geist", "tuer", "halle", "gezogen", "loesung", "schluss", "da", ...plan.blitze.map((_, k) => "donner" + k)].forEach(k => { gemacht[k] = 0; }); plan.halle.neu(); filmT = 0; zuletzt = -1; phase = "film"; da.hidden = true; da.classList.add("aus"); film.hidden = weiter.hidden = false; ton?.flaecheAn(); };
+  const starten = () => { ["stille", "schreck", "sturz", "geist", "tuer", "halle", "gezogen", "loesung", "schluss", "da", ...plan.blitze.map((_, k) => "donner" + k)].forEach(k => { gemacht[k] = 0; }); plan.halle.neu(); filmT = 0; zuletzt = -1; phase = "film"; da.hidden = true; da.classList.add("aus"); film.hidden = weiter.hidden = false; ton?.flaecheAn(); };
   const vorspulen = () => { if (phase !== "film" || filmT >= plan.tuer) return; filmT = plan.tuer + 1.2; sprung = 0; }; // direkt ins Leichenschauhaus
   function filmSchritt() {
     const liste = inhalt.t, ab = [0.9, ...plan.starts.map(x => x + 0.5)], H = plan.halle, drin = filmT >= plan.tuer; sprung += dtZuletzt;
@@ -202,7 +202,9 @@ export function openGeschenk({ name = "", onClose = () => {}, manuell = false } 
     const rein = 1 - Math.pow(1 - klemm(t / 0.6), 4), raus = klemm(Math.min(rest, 5.5 - t) / 0.35);
     film.style.opacity = rein * raus; st.style.fontStretch = `${misch(125, 68, rein)}%`; st.style.fontSize = `min(${s.lang ? 16.5 : 31}vw,${s.lang ? 110 : 180}px)`; st.style.color = s.rot ? "#ff4557" : "#f2f8fc";
     b.style.opacity = klemm((t - 0.15) / 0.4); sp.style.opacity = klemm((t - 0.3) / 0.4);
-    if (!H.geloest) drin ? ton?.musik("halle", 0, 2.5) : ton?.musik("fahrt", filmT); else if (H.los < 4) ton?.musik("schluss", H.los);
+    if (!H.geloest) drin ? ton?.musik("halle", 0, 2.5) : ton?.musik("fahrt", filmT); else { // Decke weg: Stille, Schritte von hinten, Schrei, dann die Auflösung
+      const X = H.SCHRECK, nach = H.los - X.dauer; if (X.dauer) einmal("stille", () => ton?.stille(0.5)); if (nach >= 0 && nach < 4) ton?.musik("schluss", nach); else if (H.los >= X.schatten && H.los < X.an - 0.03) ton?.musik("hinter", H.los - X.schatten); else if (H.los >= X.an - 0.03 && H.los < X.aus) ton?.musik("schreck", Math.max(0, H.los - X.an + 0.03), 0.005);
+      if (H.los >= X.an) einmal("schreck", () => { try { navigator.vibrate?.([350, 60, 200]); } catch { /* egal */ } }); }
     ton?.fahrt(plan.tempo(filmT), filmT < plan.lift, filmT > plan.starts[3] + 1.5 && !H.geloest, dtZuletzt);
     if (filmT > plan.sturz - 0.4) einmal("sturz", () => ton?.sturz());
     plan.blitze.forEach((x, k) => { if (filmT > x + 0.25 && filmT < x + 1) einmal("donner" + k, () => ton?.donner()); });

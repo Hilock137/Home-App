@@ -1,5 +1,5 @@
 Oberflächen, Modelle und Himmel in diesem Ordner sowie in ../modelle.js stammen von Poly Haven (polyhaven.com), Lizenz CC0.
 Laub dry_decay_leaves, Rinde bark_brown_02, Fels rock_face_03, Beton concrete_wall_008, Holz weathered_planks, Rost rusty_metal_02, Asphalt asphalt_02, Sand coast_sand_rocks_02,
 Himmel kloppenheim_07_puresky, Tannen fir_sapling_medium, Modelle dead_tree_trunk, tree_stump_01, Lantern_01, street_lamp_01, rock_moss_set_01, covered_car, fern_02.
-Raumlicht (raum_*), Gestalt und Paketschatten: selbst in Blender gerechnet.
+Raumlicht (raum_*), Gestalt (gestalt, schreck, geber) und Paketschatten: selbst in Blender gerechnet.
 Musik (musik_*.mp3): eigene Komposition, mit numpy gerechnet.
