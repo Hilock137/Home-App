@@ -1,8 +1,8 @@
 // Geschenk zum Öffnen: Code eingeben, Schleife aufziehen, Trailer, Laken wegziehen, dann das Ticket.
 // Der Inhalt liegt nur verschlüsselt in daten.js; erst der richtige Code entschlüsselt ihn (PBKDF2 + AES-GCM).
 // Aufruf: const { openGeschenk } = await import("./geschenk/geschenk.js"); openGeschenk({ name, onClose });
-import { GESCHENK_DATEN } from "./daten.js";
-import { baueSzene, weich } from "./szene.js";
+import { GESCHENK_DATEN } from "./daten.js?v=64";
+import { baueSzene, weich } from "./szene.js?v=64";
 
 const normCode = c => String(c || "").replace(/\s+/g, "").toUpperCase();
 const bytes = b => Uint8Array.from(atob(b), c => c.charCodeAt(0));
@@ -43,6 +43,7 @@ const CSS = `
 .gk-da button{flex:1}
 .gk .gk-da button.gk-k{background:#58c7ff;color:#04111c}
 .gk .gk-da button.gk-n{height:56px;border:0;border-radius:12px;background:#0d2a40;font-weight:650}
+.gk-warte{padding:18px 0;font-size:19px;font-weight:650;text-align:center}
 .gk-film{position:absolute;left:var(--l);right:var(--l);bottom:calc(var(--u) + 64px);max-width:640px;pointer-events:none;z-index:1}
 .gk-film:before{content:"";position:absolute;z-index:-1;inset:-30px -100vw -140px;background:linear-gradient(rgba(4,17,28,0),rgba(4,17,28,.88) 45%)}
 .gk-film strong{display:block;font-weight:850;line-height:.84;letter-spacing:-.02em;word-spacing:.1em;transform-origin:0 100%;white-space:nowrap}
@@ -117,13 +118,14 @@ export function openGeschenk({ name = "", onClose = () => {}, manuell = false } 
     <div class="gk-kopf"><h1></h1></div>
     <form class="gk-fuss gk-code"><label for="gk-feld">Mit deinem Code geht das Geschenk auf.</label>
       <div><input id="gk-feld" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go" placeholder="Code"><button class="gk-k">Aufschließen</button></div><p role="status"></p></form>
+    <div class="gk-fuss gk-warte aus" role="status">Dein Geschenk wird vorbereitet …</div>
     <div class="gk-fuss aus" data-teil="zieh"><button class="gk-zieh" type="button">Zieh an der Schleife</button></div>
     <div class="gk-fuss aus" data-teil="decke"><button class="gk-zieh" type="button">Zieh die Decke weg</button></div>
     <div class="gk-fuss gk-da aus" data-teil="da"><p></p><button class="gk-k" type="button">Trailer noch mal</button><button class="gk-n" type="button">Schließen</button></div>
     <div class="gk-film" hidden><strong></strong><b></b><span></span></div><button class="gk-weiter" type="button" hidden>Überspringen</button>
     <button class="gk-zu" type="button" aria-label="Schließen"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button>`;
   document.head.append(css); document.body.append(el);
-  const $ = s => el.querySelector(s), form = $("form"), feld = $("input"), zieh = $("[data-teil=zieh]"), da = $("[data-teil=da]"), decke = $("[data-teil=decke]"), film = $(".gk-film"), weiter = $(".gk-weiter"), blende = $(".gk-blende");
+  const $ = s => el.querySelector(s), form = $("form"), feld = $("input"), zieh = $("[data-teil=zieh]"), da = $("[data-teil=da]"), decke = $("[data-teil=decke]"), film = $(".gk-film"), warte = $(".gk-warte"), weiter = $(".gk-weiter"), blende = $(".gk-blende");
   $("h1").textContent = name ? `Für ${name}` : "Für dich";
 
   const ruhe = matchMedia("(prefers-reduced-motion: reduce)").matches, musik = holeMusik();
@@ -144,7 +146,7 @@ export function openGeschenk({ name = "", onClose = () => {}, manuell = false } 
     da.querySelector("p").textContent = tage > 1 ? `Noch ${tage} Tage` : tage === 1 ? "Morgen ist es so weit" : tage === 0 ? "Heute ist es so weit" : "";
     if (!S) return notfall();
     try { await Promise.all(["900 80px Archivo", "700 40px Archivo"].map(f => document.fonts.load(f))); } catch { /* Ersatzschrift */ }
-    await S.medienDa(); if (weg) return; await S.ticketBild(inhalt.g); if (weg) return; plan = S.fahrtBauen();
+    p.textContent = ""; warte.classList.remove("aus"); const f = await S.vorbereiten().catch(() => null); if (weg || !f) return; await S.ticketBild(inhalt.g); if (weg) return; plan = f; warte.classList.add("aus");
     phase = "offen"; zieh.classList.remove("aus");
   });
   function notfall() {
@@ -211,10 +213,12 @@ export function openGeschenk({ name = "", onClose = () => {}, manuell = false } 
       tauch = ruhe ? 0 : Math.pow(klemm((auf - 2.1) / 1.9), 1.7); blende.style.opacity = weich((auf - 3.65) / 0.3); if (auf > 4) return starten(); }
     S.paketBild({ u, zug, auf, tauch, kipp, zeit, ruhe });
   }
-  const lauf = t => { if (weg) return; if (filmT >= 0) plan.wache(t - vorher); schritt(Math.min(0.05, (t - vorher) / 1000)); vorher = t; raf = requestAnimationFrame(lauf); };
+  let takt = 0; // Bildabstand ohne Last, Vergleichswert für die Fahrt
+  const lauf = t => { if (weg) return; if (filmT >= 0) plan.wache(t - vorher, takt || undefined); else if (phase === "offen" && t - vorher < 60) takt += ((t - vorher) - takt) * (takt ? 0.1 : 1); schritt(Math.min(0.05, (t - vorher) / 1000)); vorher = t; raf = requestAnimationFrame(lauf); };
   if (manuell) schritt(0); else { vorher = performance.now(); raf = requestAnimationFrame(lauf); }
 
-  const zu = () => { if (weg) return; weg = true; cancelAnimationFrame(raf); removeEventListener("resize", messen); removeEventListener("keydown", taste); document.removeEventListener("visibilitychange", sicht); ton?.flaecheAus(); ton?.ende(); S?.weg(); el.remove(); css.remove(); onClose(); };
+  const vorlauf = setTimeout(() => S?.vorbereiten().catch(() => {}), 700);
+  const zu = () => { if (weg) return; clearTimeout(vorlauf); weg = true; cancelAnimationFrame(raf); removeEventListener("resize", messen); removeEventListener("keydown", taste); document.removeEventListener("visibilitychange", sicht); ton?.flaecheAus(); ton?.ende(); S?.weg(); el.remove(); css.remove(); onClose(); };
   const sicht = () => document.hidden ? ton?.pause() : ton?.wach(); document.addEventListener("visibilitychange", sicht);
   const taste = e => { if (e.key === "Escape") phase === "film" ? vorspulen() : zu(); };
   addEventListener("keydown", taste);

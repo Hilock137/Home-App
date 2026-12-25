@@ -15,12 +15,16 @@ export function baueOptik() {
       #include <colorspace_fragment>
       gl_FragColor.rgb+=(h(gl_FragCoord.xy*1.13+fract(zeit*7.)*97.)-.5)*.045;}` });
   const szene = new THREE.Scene(), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), flaeche = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat); flaeche.frustumCulled = false; szene.add(flaeche);
-  let gb = 0, gh = 0;
+  let gb = 0, gh = 0; const handy = matchMedia("(pointer: coarse)").matches, punkt = new Uint16Array(4);
   return {
+    // probe: Bild nur rechnen, nicht zeigen (Vorbereitung); stoppe: wartet, bis die Grafikkarte wirklich fertig ist
+    probe: false, stoppe: renderer => renderer.readRenderTargetPixels(ziel, 0, 0, 1, 1, punkt),
+    // Shader so übersetzen, wie sie später gebraucht werden (gleiches Ziel wie bei der Fahrt)
+    uebersetze(renderer, sz, kamera) { renderer.setRenderTarget(ziel); const p = renderer.compileAsync(sz, kamera); renderer.setRenderTarget(null); renderer.compile(szene, cam); return p; },
     zeichne(renderer, sz, kamera, { tempo, zeit, stufe }) {
-      const s = renderer.getDrawingBufferSize(new THREE.Vector2()).multiplyScalar([1, 0.8, 0.66, 0.5][stufe]).floor();
+      const s = renderer.getDrawingBufferSize(new THREE.Vector2()).multiplyScalar([1, 0.8, 0.66, 0.5][stufe]); if (handy) s.multiplyScalar(Math.min(1, Math.sqrt(1e6 / (s.x * s.y)))); s.floor(); // auf dem Handy höchstens 1 Million Bildpunkte
       if (s.x !== gb || s.y !== gh) { gb = s.x; gh = s.y; ziel.setSize(gb, gh); schein.setSize(gb, gh); }
-      renderer.setRenderTarget(ziel); renderer.render(sz, kamera); if (stufe < 3) schein.render(renderer, null, ziel, 0, false);
+      renderer.setRenderTarget(ziel); renderer.render(sz, kamera); if (stufe < 3) schein.render(renderer, null, ziel, 0, false); if (this.probe) return renderer.setRenderTarget(null);
       mat.uniforms.tempo.value = tempo; mat.uniforms.zeit.value = zeit; renderer.setRenderTarget(null); renderer.render(szene, cam);
     },
     weg() { ziel.dispose(); schein.dispose(); mat.dispose(); flaeche.geometry.dispose(); },

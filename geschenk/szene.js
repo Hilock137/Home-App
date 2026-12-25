@@ -1,7 +1,7 @@
 // 3D-Szene für das Geschenk: Paket mit Stoffschleife und das Ticket; Fahrt und Leichenschauhaus liegen in fahrt.js und halle.js (three.js, liegt lokal daneben).
 import * as THREE from "./three.module.min.js";
-import { baueFahrt } from "./fahrt.js";
-import { ladeMedien } from "./medien.js";
+import { baueFahrt } from "./fahrt.js?v=64";
+import { ladeMedien } from "./medien.js?v=64";
 
 const { sin, cos, PI, min, max, hypot, abs } = Math;
 const klemm = (x, a = 0, b = 1) => min(b, max(a, x));
@@ -208,6 +208,7 @@ export function baueSzene(canvas) {
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; vorn.material.map = vorn.material.emissiveMap = t; vorn.material.needsUpdate = true;
     const r = document.createElement("canvas"); r.width = 540; r.height = 918; const q = r.getContext("2d"); q.fillStyle = "#c40d22"; q.fillRect(0, 0, 540, 918); q.globalAlpha = 0.5; q.drawImage(abdruckBild(700, [255, 190, 190]), 11, 109);
     const rt = new THREE.CanvasTexture(r); rt.colorSpace = THREE.SRGBColorSpace; hinten.material.map = hinten.material.emissiveMap = rt; hinten.material.needsUpdate = true;
+    await fahrt?.ticketProbe(W, HO);
   }
 
   let fahrt = null, medien = null; const laedt = ladeMedien().then(m => { medien = m; }, e => console.warn("Scans fehlen, die Fahrt läuft einfacher", e));
@@ -241,16 +242,25 @@ export function baueSzene(canvas) {
       p.set(0, r * r * p.y + 2 * r * t * 8.5 + t * t * 0.35, r * r * p.z + 2 * r * t * 1.6 + 0.04);
       cam.lookAt(0, misch(blick.y, -1.5, weich(t * 1.1)), 0); cam.updateMatrixWorld();
     }
+    if (!geprobt) { geprobt = true; const v = [kegel.visible, staub.visible]; kegel.visible = staub.visible = true; renderer.render(szene, cam); [kegel.visible, staub.visible] = v; } // Lichtkegel und Staub schon jetzt übersetzen
     renderer.render(szene, cam);
   }
+  let geprobt = false, tot = false;
+  const naechstesBild = () => new Promise((f, nein) => requestAnimationFrame(() => tot ? nein(new Error("geschlossen")) : f()));
+  let bereit = null; // Fahrt und Halle bauen und vorrechnen, sobald die Dateien da sind; läuft schon, während der Code getippt wird
+  const vorbereiten = () => bereit ||= (async () => {
+    await Promise.race([laedt, new Promise(f => setTimeout(f, 15000))]); await naechstesBild();
+    fahrt = baueFahrt(renderer, rnd, abdruckBild, medien, ticket); await naechstesBild();
+    try { await fahrt.vorbereiten(W, HO, naechstesBild); } catch (e) { if (!tot) console.warn("Vorbereitung unvollständig", e); }
+    return fahrt;
+  })();
 
   const strahl = new THREE.Raycaster();
   return {
     groesse, paketBild, ticketBild,
-    medienDa: () => Promise.race([laedt, new Promise(f => setTimeout(f, 15000))]),
-    fahrtBauen() { if (!fahrt) { fahrt = baueFahrt(renderer, rnd, abdruckBild, medien, ticket); renderer.compile(fahrt.szene, fahrt.cam); renderer.compile(fahrt.halle.szene, fahrt.halle.cam); } return fahrt; }, fahrtZeigen: (t, ruhe, kipp) => fahrt.zeichne(t, W, HO, ruhe, kipp), imBild: (x, y) => [x / W * 2 - 1, 1 - y / HO * 2],
+    vorbereiten, fahrtZeigen: (t, ruhe, kipp) => fahrt.zeichne(t, W, HO, ruhe, kipp), imBild: (x, y) => [x / W * 2 - 1, 1 - y / HO * 2],
     trifftSchleife(x, y) { strahl.setFromCamera(new THREE.Vector2(x / W * 2 - 1, 1 - y / HO * 2), cam); return strahl.intersectObject(griff).length > 0; },
     meterProPixel: () => 2 * abstand * 0.268 / HO,
-    weg() { fahrt?.weg(); laedt.then(() => medien?.weg()); [szene, fahrt?.szene, fahrt?.halle.szene].filter(Boolean).forEach(s => s.traverse(o => { o.geometry?.dispose(); [].concat(o.material || []).forEach(m => { m.map?.dispose(); m.dispose(); }); })); renderer.dispose(); renderer.forceContextLoss(); },
+    weg() { tot = true; const raeume = () => { fahrt?.weg(); laedt.then(() => medien?.weg()); [szene, fahrt?.szene, fahrt?.halle.szene].filter(Boolean).forEach(s => s.traverse(o => { o.geometry?.dispose(); [].concat(o.material || []).forEach(m => { m.map?.dispose(); m.dispose(); }); })); renderer.dispose(); renderer.forceContextLoss(); }; bereit ? bereit.then(raeume, raeume) : raeume(); }, // läuft die Vorbereitung noch, erst danach aufräumen
   };
 }
