@@ -1,8 +1,8 @@
 // Geschenk zum Öffnen: Code eingeben, Schleife aufziehen, Trailer, Laken wegziehen, dann das Ticket.
 // Der Inhalt liegt nur verschlüsselt in daten.js; erst der richtige Code entschlüsselt ihn (PBKDF2 + AES-GCM).
 // Aufruf: const { openGeschenk } = await import("./geschenk/geschenk.js"); openGeschenk({ name, onClose });
-import { GESCHENK_DATEN } from "./daten.js?v=65";
-import { baueSzene, weich } from "./szene.js?v=65";
+import { GESCHENK_DATEN } from "./daten.js?v=66";
+import { baueSzene, weich } from "./szene.js?v=66";
 
 const normCode = c => String(c || "").replace(/\s+/g, "").toUpperCase();
 const bytes = b => Uint8Array.from(atob(b), c => c.charCodeAt(0));
@@ -15,20 +15,30 @@ async function entschluesseln(code) {
 const klemm = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), misch = (a, b, t) => a + (b - a) * t;
 
 const CSS = `
+@font-face{font-family:"Mea Culpa";src:url(${new URL("mea-culpa.woff2", import.meta.url)}) format("woff2")}
 @font-face{font-family:Archivo;src:url(${new URL("archivo.woff2", import.meta.url)}) format("woff2");font-weight:100 900;font-stretch:62% 125%}
-.gk{position:fixed;inset:0;z-index:9999;overflow:hidden;background:#9e0f1e;color:#f6f1ea;font:500 17px/1.4 Archivo,system-ui,sans-serif;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;
+.gk{position:fixed;inset:0;z-index:9999;overflow:hidden;background:#2c040b;color:#f6f1ea;font:500 17px/1.4 Archivo,system-ui,sans-serif;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;
   --l:max(24px,env(safe-area-inset-left));--u:max(28px,calc(env(safe-area-inset-bottom) + 14px));--o:max(22px,calc(env(safe-area-inset-top) + 10px))}
 .gk canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .gk button,.gk input{font:inherit;color:inherit;margin:0}
 .gk button:focus-visible,.gk input:focus-visible{outline:3px solid #fff;outline-offset:3px}
 .gk-zu{position:absolute;top:var(--o);right:20px;width:44px;height:44px;border:0;border-radius:50%;background:none;display:grid;place-items:center;z-index:5}
 .gk-zu svg{width:24px;height:24px;stroke:currentColor;stroke-width:2;stroke-linecap:round}
-.gk-kopf{position:absolute;left:var(--l);right:76px;top:var(--o);transition:opacity .5s}
-.gk-kopf h1{margin:0;font-size:clamp(52px,17vw,104px);line-height:.86;font-weight:800;font-stretch:72%;letter-spacing:-.02em}
+.gk-kopf{position:absolute;left:0;right:0;top:calc(var(--o) + 34px);transition:opacity .5s;pointer-events:none;text-align:center;filter:drop-shadow(0 2px 1px rgba(20,0,4,.55))}
+.gk-kopf h1{display:inline-block;margin:0;padding:.22em .3em .3em;font:400 min(21.5vw,15vh,150px)/1 "Mea Culpa",cursive;white-space:nowrap;color:transparent;background:linear-gradient(100deg,#b9812b 4%,#f6dc97 22%,#d9a648 38%,#fff3cf 52%,#cf9738 66%,#f3d48a 82%,#a8701f 98%);-webkit-background-clip:text;background-clip:text;
+  -webkit-mask:linear-gradient(100deg,#000 45%,transparent 55%) 100% 0/220% 100% no-repeat;mask:linear-gradient(100deg,#000 45%,transparent 55%) 100% 0/220% 100% no-repeat}
+.gk-kopf.da h1{-webkit-mask-position:0 0;mask-position:0 0;transition:-webkit-mask-position 1.9s cubic-bezier(.45,.1,.3,1),mask-position 1.9s cubic-bezier(.45,.1,.3,1)}
+@media(prefers-reduced-motion:reduce){.gk-kopf.da h1{transition:none}}
 .gk-fuss{position:absolute;left:var(--l);right:var(--l);bottom:var(--u);max-width:420px;margin:auto;transition:opacity .45s,transform .45s}
 .gk [hidden]{display:none!important}
 .gk .aus{opacity:0;pointer-events:none;transform:translateY(10px)}
-.gk-code label{display:block;margin-bottom:10px}
+.gk-code{bottom:calc(var(--u) + var(--tast,0px));text-align:center}
+.gk-code label{display:block;margin-bottom:14px;font-size:18px}
+.gk-code .gk-ziffern{position:relative;display:flex;justify-content:center;gap:12px}
+.gk-ziffern i{width:58px;height:68px;border-radius:10px;background:rgba(20,0,5,.5);box-shadow:inset 0 0 0 1.5px rgba(232,190,110,.45);display:grid;place-items:center;font:650 32px/1 Archivo,sans-serif;font-style:normal;color:#f8e2ac;transition:box-shadow .2s}
+.gk-ziffern:focus-within i.dran{box-shadow:inset 0 0 0 2.5px #f3d48a}
+.gk .gk-ziffern input{position:absolute;inset:0;width:100%;height:100%;opacity:0;padding:0;font-size:22px}
+.gk .gk-ziffern button{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%)}
 .gk-code div{display:flex;gap:8px}
 .gk-code input{flex:1;min-width:0;height:56px;padding:0 18px;border:0;border-radius:12px;background:#6f0813;font-size:22px;font-weight:650;-webkit-user-select:text;user-select:text;text-transform:uppercase}
 .gk-code input::placeholder{color:#e2a9ab;text-transform:none;font-weight:500}
@@ -37,7 +47,7 @@ const CSS = `
 .gk-code p{margin:10px 0 0;min-height:24px;font-weight:600}
 .gk-code.nein div{animation:gk-nein .4s}
 @keyframes gk-nein{20%,60%{transform:translateX(-9px)}40%,80%{transform:translateX(9px)}}
-.gk button.gk-zieh{display:block;width:100%;border:0;background:none;padding:18px 0;font-size:24px;font-weight:700;font-stretch:85%;text-align:center}
+.gk button.gk-zieh{display:block;width:100%;border:0;background:none;padding:18px 0;font-size:21px;font-weight:600;text-align:center;color:#f8e2ac}
 .gk-da{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .gk-da p{flex:1 0 100%;margin:0 0 4px;text-align:center;font-size:19px;font-weight:650;color:#cfe9fa}
 .gk-da button{flex:1}
@@ -112,12 +122,12 @@ function klang(dateien) {
 }
 
 export function openGeschenk({ name = "", onClose = () => {}, manuell = false } = {}) {
-  const css = document.createElement("style"); css.textContent = CSS;
+  const stellen = GESCHENK_DATEN.stellen || 0, css = document.createElement("style"); css.textContent = CSS;
   const el = document.createElement("div"); el.className = "gk"; el.setAttribute("role", "dialog"); el.setAttribute("aria-label", "Geschenk");
   el.innerHTML = `<canvas aria-hidden="true"></canvas><div class="gk-blende"></div>
     <div class="gk-kopf"><h1></h1></div>
-    <form class="gk-fuss gk-code"><label for="gk-feld">Mit deinem Code geht das Geschenk auf.</label>
-      <div><input id="gk-feld" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go" placeholder="Code"><button class="gk-k">Aufschließen</button></div><p role="status"></p></form>
+    <form class="gk-fuss gk-code"><label for="gk-feld">${stellen ? "Gib deinen Code ein" : "Mit deinem Code geht das Geschenk auf."}</label>
+      <div${stellen ? ' class="gk-ziffern"' : ""}>${"<i></i>".repeat(stellen)}<input id="gk-feld" ${stellen ? `inputmode="numeric" maxlength="${stellen + 3}"` : ""} autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go" placeholder="Code"><button class="gk-k">Aufschließen</button></div><p role="status"></p></form>
     <div class="gk-fuss gk-warte aus" role="status">Dein Geschenk wird vorbereitet …</div>
     <div class="gk-fuss aus" data-teil="zieh"><button class="gk-zieh" type="button">Zieh an der Schleife</button></div>
     <div class="gk-fuss aus" data-teil="decke"><button class="gk-zieh" type="button">Zieh die Decke weg</button></div>
@@ -128,6 +138,12 @@ export function openGeschenk({ name = "", onClose = () => {}, manuell = false } 
   const $ = s => el.querySelector(s), form = $("form"), feld = $("input"), zieh = $("[data-teil=zieh]"), da = $("[data-teil=da]"), decke = $("[data-teil=decke]"), film = $(".gk-film"), warte = $(".gk-warte"), weiter = $(".gk-weiter"), blende = $(".gk-blende");
   $("h1").textContent = name ? `Für ${name}` : "Für dich";
 
+  // Kästchen für die Ziffern; nach der letzten wird sofort geprüft
+  const kaesten = [...el.querySelectorAll(".gk-ziffern i")], ziffern = () => { if (!stellen) return; const v = feld.value.replace(/\D/g, "").slice(0, stellen); if (feld.value !== v) feld.value = v; kaesten.forEach((k, i) => { k.textContent = v[i] || ""; k.classList.toggle("dran", i === Math.min(v.length, stellen - 1)); }); return v.length === stellen; };
+  ziffern(); feld.addEventListener("input", () => { form.querySelector("p").textContent = ""; if (ziffern()) form.requestSubmit(); });
+  const tastatur = () => { const v = window.visualViewport; el.style.setProperty("--tast", `${v ? Math.max(0, Math.round(innerHeight - v.height - v.offsetTop)) : 0}px`); }; window.visualViewport?.addEventListener("resize", tastatur); window.visualViewport?.addEventListener("scroll", tastatur); // Eingabe bleibt über der Handytastatur
+  Promise.race([document.fonts.load('80px "Mea Culpa"', "Für"), new Promise(f => setTimeout(f, 1500))]).catch(() => {}).then(() => requestAnimationFrame(() => $(".gk-kopf").classList.add("da")));
+
   const ruhe = matchMedia("(prefers-reduced-motion: reduce)").matches, musik = holeMusik();
   let S = null, ton = null, inhalt = null, phase = "zu", zeit = 0, u = 0, auf = -1, plan = null, griff = null, zug = [0, 0], los = false, filmT = -1, sprung = 9, haelt = false, zuletzt = -1, dtZuletzt = 0, raf = 0, vorher = 0, weg = false;
   const kipp = [0, 0], kippZiel = [0, 0], gemacht = {};
@@ -136,11 +152,12 @@ export function openGeschenk({ name = "", onClose = () => {}, manuell = false } 
   const messen = () => S?.groesse(el.clientWidth, el.clientHeight, Math.min(devicePixelRatio || 1, 2));
   messen(); addEventListener("resize", messen);
 
+  let prueft = false;
   form.addEventListener("submit", async e => {
-    e.preventDefault(); if (!normCode(feld.value) || phase !== "zu") return;
+    e.preventDefault(); if (!normCode(feld.value) || phase !== "zu" || prueft) return; prueft = true;
     const p = form.querySelector("p"); ton = ton || klang(musik); ton?.wach();
     try { inhalt = await entschluesseln(feld.value); }
-    catch { p.textContent = "Der Code passt nicht. Schau noch mal genau hin."; form.classList.remove("nein"); void form.offsetWidth; form.classList.add("nein"); feld.select(); return; }
+    catch { p.textContent = "Der Code passt nicht. Schau noch mal genau hin."; form.classList.remove("nein"); void form.offsetWidth; form.classList.add("nein"); feld.value = ""; ziffern(); feld.focus(); prueft = false; return; }
     feld.blur(); form.classList.add("aus"); form.inert = true;
     const [j, m, t] = inhalt.g.datum.split("-").map(Number), h = new Date(), tage = Math.round((new Date(j, m - 1, t) - new Date(h.getFullYear(), h.getMonth(), h.getDate())) / 864e5);
     da.querySelector("p").textContent = tage > 1 ? `Noch ${tage} Tage` : tage === 1 ? "Morgen ist es so weit" : tage === 0 ? "Heute ist es so weit" : "";
@@ -218,7 +235,7 @@ export function openGeschenk({ name = "", onClose = () => {}, manuell = false } 
   if (manuell) schritt(0); else { vorher = performance.now(); raf = requestAnimationFrame(lauf); }
 
   const vorlauf = setTimeout(() => S?.vorbereiten().catch(() => {}), 700);
-  const zu = () => { if (weg) return; clearTimeout(vorlauf); weg = true; cancelAnimationFrame(raf); removeEventListener("resize", messen); removeEventListener("keydown", taste); document.removeEventListener("visibilitychange", sicht); ton?.flaecheAus(); ton?.ende(); S?.weg(); el.remove(); css.remove(); onClose(); };
+  const zu = () => { if (weg) return; clearTimeout(vorlauf); weg = true; cancelAnimationFrame(raf); removeEventListener("resize", messen); removeEventListener("keydown", taste); window.visualViewport?.removeEventListener("resize", tastatur); window.visualViewport?.removeEventListener("scroll", tastatur); document.removeEventListener("visibilitychange", sicht); ton?.flaecheAus(); ton?.ende(); S?.weg(); el.remove(); css.remove(); onClose(); };
   const sicht = () => document.hidden ? ton?.pause() : ton?.wach(); document.addEventListener("visibilitychange", sicht);
   const taste = e => { if (e.key === "Escape") phase === "film" ? vorspulen() : zu(); };
   addEventListener("keydown", taste);

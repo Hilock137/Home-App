@@ -1,7 +1,7 @@
 // 3D-Szene für das Geschenk: Paket mit Stoffschleife und das Ticket; Fahrt und Leichenschauhaus liegen in fahrt.js und halle.js (three.js, liegt lokal daneben).
 import * as THREE from "./three.module.min.js";
-import { baueFahrt } from "./fahrt.js?v=65";
-import { ladeMedien } from "./medien.js?v=65";
+import { baueFahrt } from "./fahrt.js?v=66";
+import { ladeMedien } from "./medien.js?v=66";
 
 const { sin, cos, PI, min, max, hypot, abs } = Math;
 const klemm = (x, a = 0, b = 1) => min(b, max(a, x));
@@ -10,7 +10,7 @@ const raus = x => 1 - Math.pow(1 - klemm(x), 3);
 const misch = (a, b, t) => a + (b - a) * t;
 const rnd = (() => { let a = 91377; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; })();
 
-const ROT = 0x9e0f1e, BODEN = 0x680309, NACHT = 0x04111c, LICHT = 0x58c7ff;
+const ROT = 0x2c040b, BODEN = 0x7a0818, NACHT = 0x04111c, LICHT = 0x58c7ff;
 const B = 1, H = 1.45, LB = 1.07, LH = 0.42, OBEN = H + 0.06; // halbe Breite, Höhe, Deckel
 
 // Fingerabdruck als Funktion: > 0 ist Rille, -1 liegt außerhalb
@@ -73,7 +73,7 @@ export function baueSzene(canvas) {
   szene.background = new THREE.Color(ROT); szene.fog = new THREE.Fog(ROT, 10, 30);
 
   // Studiolicht als Umgebung: große weiche Flächen geben dem Satin seine Glanzkanten
-  const studio = new THREE.Scene(); studio.background = new THREE.Color(0x3a060c);
+  const studio = new THREE.Scene(); studio.background = new THREE.Color(0x5a1a1a);
   [[0, 6, 1, 7, 4, 5], [-6, 2.5, 3, 2.2, 6, 5], [6, 2, 0, 1.4, 6, 3], [0, 1, 8, 6, 1, 1.6]].forEach(([x, y, z, b, h, i]) => {
     const f = new THREE.Mesh(new THREE.PlaneGeometry(b, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.95, 0.9).multiplyScalar(i), side: THREE.DoubleSide }));
     f.position.set(x, y, z); f.lookAt(0, 0, 0); studio.add(f);
@@ -86,22 +86,23 @@ export function baueSzene(canvas) {
   const glut = new THREE.PointLight(LICHT, 0, 9, 1.6); glut.position.set(0, 0.7, 0);
   szene.add(sonne, glut);
 
-  const bodenMat = new THREE.MeshStandardMaterial({ color: BODEN, roughness: 0.9, envMapIntensity: 0.25 });
-  const boden = new THREE.Mesh(new THREE.CircleGeometry(60, 48), bodenMat); boden.rotation.x = -PI / 2; boden.receiveShadow = true;
+  const bodenMat = new THREE.MeshStandardMaterial({ color: BODEN, roughness: 1, envMapIntensity: 0.12, transparent: true, depthWrite: false, fog: false });
+  { const c = document.createElement("canvas"); c.width = c.height = 512; const g = c.getContext("2d"), v = g.createRadialGradient(256, 256, 0, 256, 256, 256); [[0, "#fff"], [0.2, "rgba(225,225,225,1)"], [0.42, "rgba(150,150,150,.8)"], [0.7, "rgba(90,90,90,.3)"], [1, "rgba(60,60,60,0)"]].forEach(([p, f]) => v.addColorStop(p, f)); g.fillStyle = v; g.fillRect(0, 0, 512, 512); bodenMat.map = new THREE.CanvasTexture(c); bodenMat.map.colorSpace = THREE.SRGBColorSpace; } // Lichtinsel unter dem Paket
+  const boden = new THREE.Mesh(new THREE.CircleGeometry(13, 64), bodenMat); boden.rotation.x = -PI / 2; boden.receiveShadow = true;
 
-  // Papier: ganz leise eingeprägte Fingerabdrücke
-  const pc = document.createElement("canvas"); pc.width = pc.height = 1024;
-  const pg = pc.getContext("2d"); pg.fillStyle = "#f3efe9"; pg.fillRect(0, 0, 1024, 1024);
-  const stempel = abdruckBild(300, [150, 120, 110]); pg.globalAlpha = 0.3;
-  [[150, 190, 0.3], [560, 120, -0.8], [880, 420, 0.9], [400, 520, 1.9], [110, 760, -0.5], [690, 800, 0.2]].forEach(([x, y, w]) => { pg.save(); pg.translate(x, y); pg.rotate(w); pg.drawImage(stempel, -111, -150); pg.restore(); });
-  const papierBild = new THREE.CanvasTexture(pc); papierBild.colorSpace = THREE.SRGBColorSpace; papierBild.wrapS = papierBild.wrapT = THREE.RepeatWrapping; papierBild.repeat.set(0.5, 0.5); papierBild.anisotropy = 8;
-  const papier = new THREE.MeshPhysicalMaterial({ map: papierBild, bumpMap: papierBild, bumpScale: 1.2, roughness: 0.62, clearcoat: 0.15, clearcoatRoughness: 0.5, envMapIntensity: 0.55 });
+  // Papier: Elfenbein mit kleinen Sternen aus Goldfolie
+  const leinwand = () => { const c = document.createElement("canvas"); c.width = c.height = 1024; return c; }, pc = leinwand(), mc = leinwand(), pg = pc.getContext("2d"), mg = mc.getContext("2d");
+  pg.fillStyle = "#f6efe2"; pg.fillRect(0, 0, 1024, 1024); mg.fillStyle = "#009c00"; mg.fillRect(0, 0, 1024, 1024); // Grün = Rauheit, Blau = Metall
+  const sternchen = (g, x, y, r, f) => { g.fillStyle = f; g.beginPath(); for (let i = 0; i < 16; i++) { const R = i % 2 ? r * 0.2 : i % 4 ? r * 0.5 : r, a = i * PI / 8; g.lineTo(x + sin(a) * R, y - cos(a) * R); } g.fill(); };
+  for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) { const x = a * 256 + (b % 2) * 128 + 64, y = b * 256 + 128; [[x, y, 40], [x + 128, y + 8, 13], [x + 58, y + 128, 9]].forEach(([u, v, r]) => { sternchen(pg, u % 1024, v % 1024, r, "#d99a2b"); sternchen(mg, u % 1024, v % 1024, r, "#005a55"); }); }
+  const papierBild = new THREE.CanvasTexture(pc), papierArt = new THREE.CanvasTexture(mc); papierBild.colorSpace = THREE.SRGBColorSpace; [papierBild, papierArt].forEach(t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(0.5, 0.5); t.anisotropy = 8; });
+  const papier = new THREE.MeshPhysicalMaterial({ map: papierBild, roughnessMap: papierArt, metalnessMap: papierArt, roughness: 1, metalness: 1, clearcoat: 0.2, clearcoatRoughness: 0.45, envMapIntensity: 0.75 });
 
   // Satin: feine Webung längs, Glanz quer
   const sc = document.createElement("canvas"); sc.width = 512; sc.height = 4; const sg = sc.getContext("2d");
   for (let i = 0; i < 512; i++) { const v = i < 14 || i > 497 ? 70 + 40 * sin(i) : 185 + rnd() * 40; sg.fillStyle = `rgb(${v},${v},${v})`; sg.fillRect(i, 0, 1, 4); }
   const webung = new THREE.CanvasTexture(sc); webung.wrapT = THREE.RepeatWrapping;
-  const satin = new THREE.MeshPhysicalMaterial({ color: 0xc40d22, roughness: 0.4, sheen: 1, sheenRoughness: 0.35, sheenColor: new THREE.Color(0xff6b6b), bumpMap: webung, bumpScale: 0.28, side: THREE.DoubleSide, envMapIntensity: 1.1 });
+  const satin = new THREE.MeshPhysicalMaterial({ color: 0xa80a1c, roughness: 0.36, sheen: 1, sheenRoughness: 0.35, sheenColor: new THREE.Color(0xff6b6b), bumpMap: webung, bumpScale: 0.28, side: THREE.DoubleSide, envMapIntensity: 1.1 });
 
   const paket = new THREE.Group(), deckel = new THREE.Group();
   const koerper = new THREE.Mesh(ring(B, 0.06, H), papier), grund = new THREE.Mesh(platte(B - 0.05, 0.06), papier);
@@ -133,15 +134,16 @@ export function baueSzene(canvas) {
 
   // Schleife: Schlaufen laufen beim Ziehen durch den Knoten, die Enden werden länger
   const schleife = new THREE.Group(); schleife.position.y = TOP; schleife.rotation.y = -0.5; paket.add(schleife);
-  const schlaufen = [[0.06, 1.12, 0.5], [PI - 0.06, 1.12, 0.5], [0.95, 0.8, 0.62], [PI + 0.95, 0.8, 0.62]].map(([w, lang, hoch], i) => {
-    const m = band(56, satin); schleife.add(m);
+  // Rosette aus zwei Lagen: unten fünf große, oben vier kleinere Schlaufen
+  const ROSETTE = [...Array.from({ length: 5 }, (_, i) => [i * 2 * PI / 5 + 0.35, 1.08, 0.24, 0.27]), ...Array.from({ length: 4 }, (_, i) => [i * PI / 2 + 0.75, 0.74, 0.86, 0.24])];
+  const schlaufen = ROSETTE.map(([w, lang, steil, breit], i) => {
+    const m = band(44, satin); schleife.add(m); const cw = cos(w), sw = sin(w), hebt = 0.06 + (i > 4 ? 0.07 : 0) + (i % 2) * 0.012;
     return u => {
-      const g = max(0.001, 1 - raus(klemm(u * 1.08))), a = lang * misch(0.25, 1, g) * g, b = hoch * g; m.visible = g > 0.03;
-      m.legen(s => {
-        const t = s * 2 * PI, r = a * (1 - cos(t)) / 2, q = sin(s * PI);
-        const y = 0.1 + r * 0.42 + b * 0.62 * sin(t) * (0.35 + 0.65 * q) * (i < 2 ? 1 : 0.8);
-        const br = (0.09 + 0.15 * Math.pow(q, 0.7)) * misch(0.6, 1, g), v = (s - 0.5) * 0.35;
-        return [cos(w) * r - sin(w) * v * q * 0.3, y, sin(w) * r + cos(w) * v * q * 0.3, -sin(w) * br, 0.06 * q, cos(w) * br];
+      const g = max(0.001, 1 - raus(klemm(u * 1.08 - (i > 4 ? 0 : 0.06)))), a = lang * misch(0.25, 1, g) * g; m.visible = g > 0.03;
+      m.legen(s => { // Tropfenform: hinaus unten, zurück oben, vom Boden weg gekippt
+        const t = s * 2 * PI, q = sin(s * PI), r = a * Math.pow(q, 0.8) * (0.97 + 0.03 * cos(t)), bauch = -a * 0.26 * sin(t) * Math.pow(q, 0.45), c = cos(steil), k = sin(steil);
+        const R = r * c - bauch * k, y = hebt + r * k + bauch * c + a * 0.16 * q, br = breit * (0.22 + 0.78 * Math.pow(q, 0.6)) * misch(0.6, 1, g);
+        return [cw * R, max(0.03, y), sw * R, -sw * br, 0, cw * br];
       });
     };
   });
@@ -150,7 +152,7 @@ export function baueSzene(canvas) {
     return (u, f, zug) => {
       const lang = 1.0 + u * 0.75;
       m.legen(s => {
-        const d = s * lang; let r = d, y = 0.05 + 0.17 * abs(sin(d * 4.2)) * (1 - s * 0.6);
+        const d = s * lang; let r = d, y = 0.045 + 0.1 * sin(d * 3) ** 2 * (1 - s * 0.5);
         const bieg = seite * 0.22 * sin(s * 2.4), pw = w + bieg + 0.5, kante = LB / max(abs(cos(pw)), abs(sin(pw))) + 0.02;
         if (r > kante) { y = 0.03 - (r - kante) * 0.95; r = kante + 0.03 + (r - kante) * 0.22; }
         let x = cos(w + bieg) * r, z = sin(w + bieg) * r;
@@ -164,6 +166,10 @@ export function baueSzene(canvas) {
     const x = p.getX(i), y = p.getY(i), z = p.getZ(i), r = hypot(y, z), w = Math.atan2(z, y), eng = 1 - 0.3 * abs(x) ** 3, falte = 1 + (0.055 * sin(x * 9 + sin(w) * 1.2) + 0.03 * sin(x * 21 + w)) * r; p.setXYZ(i, Math.sign(x) * abs(x) ** 0.8 * 0.2, (y > 0 ? Math.pow(y, 0.8) : y) * 0.17 * eng * falte, z * 0.19 * eng * falte); } kgeo.computeVertexNormals(); }
   const knoten = new THREE.Mesh(kgeo, satin); knoten.castShadow = true; knoten.position.y = 0.13; schleife.add(knoten);
   const griff = new THREE.Mesh(new THREE.SphereGeometry(1.25, 10, 8), new THREE.MeshBasicMaterial({ visible: false })); griff.position.y = 0.25; schleife.add(griff);
+
+  // Unscharfe Lichter im Hintergrund, wie eine Lichterkette in der Ferne
+  const bc = document.createElement("canvas"); bc.width = bc.height = 128; { const g = bc.getContext("2d"), v = g.createRadialGradient(64, 64, 0, 64, 64, 62); [[0, 0.5], [0.72, 0.6], [0.9, 0.95], [1, 0]].forEach(([p, a]) => v.addColorStop(p, `rgba(255,255,255,${a})`)); g.fillStyle = v; g.fillRect(0, 0, 128, 128); }
+  const btex = new THREE.CanvasTexture(bc), ferne = Array.from({ length: 34 }, (_, i) => { const o = new THREE.Sprite(new THREE.SpriteMaterial({ map: btex, color: [0xffb95e, 0xffd59a, 0xff6a4a][i % 3], transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, opacity: 0 })), z = -5 - rnd() * 6; o.position.set((rnd() - 0.5) * 9, 0.6 + rnd() * 5.4, z); o.scale.setScalar(0.25 + rnd() * 0.65); o.userData = [0.1 + rnd() * 0.25, rnd() * 6]; szene.add(o); return o; });
 
   // Lichtkegel und Staub aus der offenen Schachtel
   const kegelMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { k: { value: 0 } },
@@ -231,6 +237,7 @@ export function baueSzene(canvas) {
     const e = weich(d); deckel.position.set(-3.1 * e, OBEN + sin(min(1, d * 1.02) * PI) * 1.7 - (OBEN - 0.55) * weich(d * 1.5 - 0.5), -1.9 * e); deckel.rotation.set(-0.5 * sin(d * PI), 0.9 * e, 0.95 * e);
     farbe.copy(vRot).lerp(vNacht, nacht); szene.background.copy(farbe); szene.fog.color.copy(farbe); bodenMat.color.set(BODEN).lerp(vNacht, nacht * 0.7);
     sonne.intensity = misch(2.6, 0.12, nacht); szene.environmentIntensity = misch(1, 0.13, nacht);
+    ferne.forEach(o => { o.material.opacity = o.userData[0] * (0.75 + 0.25 * sin(z.zeit * 0.9 + o.userData[1])) * (1 - nacht); o.visible = nacht < 1; });
     const puls = 1 + 0.06 * sin(z.zeit * 2.1); glut.intensity = weich((a - 0.95) / 0.9) * 11 * puls; glut.position.y = 0.7 + weich((a - 1.8) / 2) * 0.5;
     kegelMat.uniforms.k.value = weich((a - 1.1) / 1.1) * puls; kegel.visible = staub.visible = a > 0.9;
     smat.opacity = weich((a - 1.3) / 1) * 0.8;

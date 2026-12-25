@@ -12,4 +12,4 @@ const cipher = createCipheriv("aes-256-gcm", pbkdf2Sync(norm, salt, runden, 32, 
 const data = Buffer.concat([cipher.update(readFileSync(datei)), cipher.final(), cipher.getAuthTag()]);
 const b = x => Buffer.from(x).toString("base64");
 writeFileSync(new URL("../geschenk/daten.js", import.meta.url),
-  `export const GESCHENK_DATEN = ${JSON.stringify({ runden, salt: b(salt), iv: b(iv), data: b(data) })};\n`);
+  `export const GESCHENK_DATEN = ${JSON.stringify({ runden, salt: b(salt), iv: b(iv), data: b(data), stellen: /^\d{4,6}$/.test(norm) ? norm.length : 0 })};\n`);
