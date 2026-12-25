@@ -1,7 +1,7 @@
 // Das Leichenschauhaus am Ende der Fahrt: eigener Raum mit Kühlfächern, Leichentisch, Laken und Ticket.
 // Ursprung liegt auf dem Boden in der Tür, der Raum erstreckt sich nach -z.
 import * as THREE from "./three.module.min.js";
-import { baueTuch } from "./tuch.js?v=67";
+import { baueTuch } from "./tuch.js?v=68";
 
 const { sin, cos, PI, min, max, abs, floor, hypot } = Math;
 const klemm = (x, a = 0, b = 1) => min(b, max(a, x)), weich = x => { x = klemm(x); return x * x * (3 - 2 * x); }, misch = (a, b, t) => a + (b - a) * t;
@@ -84,7 +84,7 @@ export function baueHalle({ renderer, rnd, medien, stoff, kiste, ticket }) {
 
   // Schreckmoment: Der Tisch ist leer, an der Rückwand wächst ein Schatten von hinten, die Kamera fährt herum und die Gestalt aus dem Tunnel springt sie an.
   // Kurz schwarz, dann steht sie still da und hält das Ticket hin. Zeiten in Sekunden nach dem Wegziehen.
-  const SCHRECK = medien ? { schatten: 1.35, dreh: 2.78, an: 2.95, aus: 3.85, ende: 4.25, dauer: 5 } : { schatten: 99, dreh: 99, an: 99, aus: 99, ende: 99, dauer: 0 };
+  const SCHRECK = medien ? { schatten: 0.75, schritte: 1.35, dreh: 2.78, an: 2.95, aus: 3.85, ende: 4.25, dauer: 5 } : { schatten: 99, schritte: 99, dreh: 99, an: 99, aus: 99, ende: 99, dauer: 0 };
   const fratze = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, uniforms: { bild: { value: medien?.t.schreck || null }, schwarz: { value: 0 }, hell: { value: 0 }, gross: { value: 1 }, a: { value: 1 }, n: { value: 0 }, ruck: { value: new THREE.Vector2() } },
     vertexShader: "varying vec2 q;void main(){q=position.xy;gl_Position=vec4(position.xy,0.,1.);}",
     fragmentShader: `uniform sampler2D bild;uniform float schwarz,hell,gross,a,n;uniform vec2 ruck;varying vec2 q;
@@ -133,7 +133,7 @@ export function baueHalle({ renderer, rnd, medien, stoff, kiste, ticket }) {
       const hell = 1 - 0.72 * weich((tk - 0.3) / 1.2);
       roehren.forEach(({ m, l }, i) => { const s = t * 11 + i * 17, f = i === 1 ? (sin(s) * sin(s * 2.7 + 1) * sin(s * 0.31) > 0.12 ? 0.12 : 1) : i === 2 && t > 4 ? (sin(t * 1.3) > 0.93 ? 0.3 : 1) : 1, v = (ruhe ? 1 : f) * klemm(t * 4 - i * 0.7) * hell; m.material.color.setRGB(5 * v, 6 * v, 5.6 * v); l.intensity = 8 * v; });
       const an = roehren.map(({ l }) => l.intensity / 8); raum.lmR.value.setRGB(0.86, 1.04, 0.95).multiplyScalar(1.45 * (an[0] + an[2]) / 2); raum.lmG.value.setRGB(0.86, 1.04, 0.95).multiplyScalar(1.45 * an[1]); raum.lmRot.value = glut.intensity * 0.28;
-      const zucken = ruhe ? 1 : los > 1.2 && los < SCHRECK.aus && mit ? (los < 1.32 ? 0.15 : 0.8) : 1 - 0.35 * max(0, sin(t * 23)) * (sin(t * 0.9) > 0.9 ? 1 : 0); strahler.intensity = 7 * zucken * hell; raum.lmB.value.setRGB(1, 1.04, 1).multiplyScalar(1.6 * zucken * hell); birne.material.color.setRGB(4 * hell * zucken, 4 * hell * zucken, 3.6 * hell * zucken);
+      const zucken = ruhe ? 1 : los >= 0 && mit ? 1 - 0.2 * weich(los / 1.2) : 1 - 0.35 * max(0, sin(t * 23)) * (sin(t * 0.9) > 0.9 ? 1 : 0); strahler.intensity = 7 * zucken * hell; raum.lmB.value.setRGB(1, 1.04, 1).multiplyScalar(1.6 * zucken * hell); birne.material.color.setRGB(4 * hell * zucken, 4 * hell * zucken, 3.6 * hell * zucken);
       glut.intensity = nach < 0 ? 0 : 2.6 * weich(nach / 0.5) * (1 - weich((tk - 1.6) / 1.4) * 0.7);
 
       hinten.intensity = los < 0 ? 1.6 : 0.35; // sonst spiegelt sich das Licht grell im leeren Tisch
@@ -141,8 +141,9 @@ export function baueHalle({ renderer, rnd, medien, stoff, kiste, ticket }) {
       // Laken: einmal hebt sich die Brust, beim Wegziehen sinkt die Gestalt in sich zusammen
       const zieh = zug ? klemm(hand.distanceTo(start) / 0.5) : 0, luft = ruhe || los >= 0 ? 0 : t - FAHRZEIT - 1.2; tuch.atem(luft > 0 && luft % 7 < 2.6 ? sin(luft % 7 / 2.6 * PI) * 0.02 : 0); tuch.form(los >= 0 ? klemm(0.55 - los * 2.6) : 1 - 0.45 * zieh);
       if (zug) gefasst = t; if (zug) tuch.fuehren(tisch.worldToLocal(hand.clone()));
-      rest += optik.probe ? 0 : dt * 60; if (stufe > 1 && strahler.shadow.intensity) { strahler.shadow.autoUpdate = false; strahler.shadow.intensity = 0; } const n = min(240, floor(rest)); rest -= n;
-      if (los >= 0 && n) for (let k = 1; k <= n; k++) { const s = los - dt + dt * k / n; if (s < 1.15) { const g = Math.pow(klemm(s / 1.05), 1.6); xm.set(seite * (1.18 + g * 3.0), max(0.12, TISCH.y - 0.1 + sin(min(1, g * 1.5) * PI) * 0.34 - g * g * 0.8), 0.2 + g * 0.5); tuch.fuehren(xm, 1 - 0.5 * g); } else tuch.los(); if (s < 3) tuch.rechne(k === n ? 1 : 1); }
+      rest += optik.probe ? 0 : dt * 60; if (stufe > 1 && strahler.shadow.intensity) { strahler.shadow.autoUpdate = false; strahler.shadow.intensity = 0; } else strahler.shadow.autoUpdate = strahler.shadow.intensity > 0 && los < 2; const n = min(240, floor(rest)); // liegt die Decke am Boden, ruht auch die Schattenkarte
+       rest -= n;
+      if (los >= 0 && n) for (let k = 1; k <= n; k++) { const s = los - dt + dt * k / n; if (s < 1.15) { const g = Math.pow(klemm(s / 1.05), 1.6); xm.set(seite * (1.18 + g * 3.0), max(0.12, TISCH.y - 0.1 + sin(min(1, g * 1.5) * PI) * 0.34 - g * g * 0.8), 0.2 + g * 0.5); tuch.fuehren(xm, 1 - 0.5 * g); } else tuch.los(); if (s < 1.9) tuch.rechne(k === n ? 1 : 1); }
       else if (los < 0 && n && t > 0.2 && (zug || luft < 1 || luft % 7 < 3.6 || t - gefasst < 4)) tuch.rechne(n); // liegt das Laken still, wird nicht gerechnet
 
       // Ticket: liegt mit der roten Rückseite nach oben, steigt auf und dreht sich um
@@ -155,7 +156,7 @@ export function baueHalle({ renderer, rnd, medien, stoff, kiste, ticket }) {
           ticket.children.forEach(c => { c.material.depthTest = k < 0.25; c.material.opacity = 1; });
         }
       }
-      schatten.visible = los > SCHRECK.schatten && los < SCHRECK.aus; if (schatten.visible) { const x = klemm((los - SCHRECK.schatten) / 1.35); schatten.material.uniforms.k.value = 0.5 * weich(x / 0.4) + 0.5 * weich((x - 0.5) / 0.5); } // zwei Schritte
+      schatten.visible = los > SCHRECK.schatten && los < SCHRECK.aus; if (schatten.visible) { const x = klemm((los - SCHRECK.schatten) / 2.3); schatten.material.uniforms.k.value = misch(weich(x), sin(x * PI / 2), 0.35); } // wächst in einem Zug und kommt bis zum Umdrehen nicht zum Stehen
       // Übergabe: Kopf hebt und neigt sich, sobald das Ticket weg ist, versinkt die Gestalt im Dunkeln
       geber.forEach((m, i) => { m.visible = mit && los > SCHRECK.aus && (i ? tk < 0.8 : tk < 4); if (!m.visible) return; m.position.set(0, 1.05 + (ruhe ? 0 : sin(t * 1.7) * 0.003), i ? zF - 0.03 : zF); const u = m.material.uniforms, d = 1 - 0.93 * weich((tk - 0.7) / 1.5);
         if (!i) u.n.value = weich((los - SCHRECK.ende - 0.35) / 0.9); u.a.value = i ? 1 - weich((tk - 0.35) / 0.25) : 1 - 0.9 * weich((tk - 1) / 1.5); u.farbe.value.setRGB(1.5, 1.5, 1.5).multiplyScalar(d); u.farbe.value.r += glut.intensity * 0.18 * d; });
