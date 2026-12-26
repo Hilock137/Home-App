@@ -1,8 +1,8 @@
 // 3D-Szene für das Geschenk: Paket mit Stoffschleife und das Ticket; Fahrt und Leichenschauhaus liegen in fahrt.js und halle.js (three.js, liegt lokal daneben).
 import * as THREE from "./three.module.min.js";
-import { baueFahrt } from "./fahrt.js?v=82";
-import { ladeMedien } from "./medien.js?v=82";
-import { baueKatzen, KATZENZEIT, KATZEN_AB, KATZENTON } from "./katzen.js?v=82";
+import { baueFahrt } from "./fahrt.js?v=83";
+import { ladeMedien } from "./medien.js?v=83";
+import { baueKatzen, KATZENZEIT, KATZEN_AB, KATZENTON } from "./katzen.js?v=83";
 export { KATZENZEIT, KATZENTON };
 
 const { sin, cos, PI, min, max, hypot, abs } = Math;
@@ -346,6 +346,7 @@ export function baueSzene(canvas) {
   const vorbereiten = () => bereit ||= (async () => {
     await Promise.race([Promise.all([laedt, katzenDa]), new Promise(f => setTimeout(f, 15000))]); await naechstesBild();
     if (katzen) { paket.add(katzen.gruppe); geprobt = false; await naechstesBild(); } // das nächste Bild übersetzt das Fell mit; erst jetzt, damit der Schriftzug nicht hängt
+    if (medien && katzen) medien.katzen = katzen;
     fahrt = baueFahrt(renderer, rnd, abdruckBild, medien, ticket); await naechstesBild();
     try { await fahrt.vorbereiten(W, HO, naechstesBild); } catch (e) { if (!tot) console.warn("Vorbereitung unvollständig", e); }
     return fahrt;

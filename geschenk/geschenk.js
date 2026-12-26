@@ -1,9 +1,9 @@
 // Geschenk zum Öffnen: Code eingeben, Schleife aufziehen, Trailer, Laken wegziehen, dann das Ticket.
 // Der Inhalt liegt nur verschlüsselt in daten.js; erst der richtige Code entschlüsselt ihn (PBKDF2 + AES-GCM).
 // Aufruf: const { openGeschenk } = await import("./geschenk/geschenk.js"); openGeschenk({ name, onClose });
-import { GESCHENK_DATEN } from "./daten.js?v=82";
-import { baueSzene, weich, KATZENZEIT, KATZENTON } from "./szene.js?v=82";
-import { dateien } from "./medien.js?v=82";
+import { GESCHENK_DATEN } from "./daten.js?v=83";
+import { baueSzene, weich, KATZENZEIT, KATZENTON } from "./szene.js?v=83";
+import { dateien } from "./medien.js?v=83";
 
 const normCode = c => String(c || "").replace(/\s+/g, "").toUpperCase();
 const bytes = b => Uint8Array.from(atob(b), c => c.charCodeAt(0));
@@ -266,7 +266,7 @@ export function openGeschenk({ name = "", onClose = () => {}, manuell = false } 
   decke.querySelector("button").addEventListener("click", () => phase === "decke" && plan.halle.loesen());
 
   // ---------- Trailer ----------
-  const starten = (ab = 0) => { ["stille", "sturz", "geist", "tuer", "dunkel", "klick", "strom", "halle", "tisch", "gezogen", "loesung", "schluss", "da", ...plan.blitze.map((_, k) => "donner" + k)].forEach(k => { gemacht[k] = 0; }); plan.halle.neu(); filmT = ab; vonVorn = !ab; suchzeit = 0; suche.querySelector("button").textContent = "Leuchte mit dem Finger"; zuletzt = -1; phase = "film"; da.hidden = true; da.classList.add("aus"); film.hidden = weiter.hidden = false; ton?.flaecheAn(); };
+  const starten = (ab = 0) => { ["stille", "sturz", "geist", "tuer", "dunkel", "klick", "strom", "halle", "tisch", "gezogen", "loesung", "schluss", "da", "gurrt", ...plan.blitze.map((_, k) => "donner" + k)].forEach(k => { gemacht[k] = 0; }); plan.halle.neu(); filmT = ab; vonVorn = !ab; suchzeit = 0; suche.querySelector("button").textContent = "Leuchte mit dem Finger"; zuletzt = -1; phase = "film"; da.hidden = true; da.classList.add("aus"); film.hidden = weiter.hidden = false; ton?.flaecheAn(); };
   const vorspulen = () => { if (phase !== "film" || filmT >= plan.tuer) return; filmT = plan.tuer + 1.2; sprung = 0; halten = null; }; // direkt ins Leichenschauhaus
   // Während der Fahrt lange gedrückt halten überspringt sie; ein kurzes Tippen oder Wischen tut nichts
   let halten = null, gehalten = 0; const HALTEZEIT = 1.3;
@@ -296,7 +296,7 @@ export function openGeschenk({ name = "", onClose = () => {}, manuell = false } 
       if (phase === "suche" && (suchzeit += dtZuletzt) > 14 && H.fund < 0) suche.querySelector("button").textContent = "Licht einschalten";
       if (H.fund >= 0) einmal("strom", () => { suche.classList.add("aus"); H.leuchte(null); leuchtet = false; phase = "licht"; ton?.strom(); });
       if (H.fund > 1.2) einmal("tisch", () => { phase = "decke"; decke.classList.remove("aus"); }); }
-    if (H.geloest) { einmal("gezogen", () => { haelt = false; decke.classList.add("aus"); phase = "gezogen"; ton?.laken(); }); if (H.tk > 0.5) einmal("loesung", () => ton?.laeuft()?.n !== "schluss" && ton?.auf()); if (H.tk > 2) einmal("schluss", () => ton?.schlag()); if (H.tk > 3.1) einmal("da", () => { phase = "ticket"; da.hidden = false; void da.offsetWidth; da.classList.remove("aus"); ton?.flaecheAus(); }); }
+    if (H.geloest) { einmal("gezogen", () => { haelt = false; decke.classList.add("aus"); phase = "gezogen"; ton?.laken(); }); if (H.UEBERGABE.dauer && H.los > H.UEBERGABE.dauer + 0.35) einmal("gurrt", () => ton?.gurr(1)); if (H.tk > 0.5) einmal("loesung", () => ton?.laeuft()?.n !== "schluss" && ton?.auf()); if (H.tk > 2) einmal("schluss", () => ton?.schlag()); if (H.tk > 3.1) einmal("da", () => { phase = "ticket"; da.hidden = false; void da.offsetWidth; da.classList.remove("aus"); ton?.flaecheAus(); }); }
     blende.style.opacity = Math.max(vonVorn ? 1 - weich(filmT / 1.1) : 0, 1 - weich(sprung / 0.7)); S.fahrtZeigen(filmT, ruhe, kipp);
   }
 
