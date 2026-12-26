@@ -1,7 +1,7 @@
 // 3D-Szene für das Geschenk: Paket mit Stoffschleife und das Ticket; Fahrt und Leichenschauhaus liegen in fahrt.js und halle.js (three.js, liegt lokal daneben).
 import * as THREE from "./three.module.min.js";
-import { baueFahrt } from "./fahrt.js?v=78";
-import { ladeMedien } from "./medien.js?v=78";
+import { baueFahrt } from "./fahrt.js?v=79";
+import { ladeMedien } from "./medien.js?v=79";
 
 const { sin, cos, PI, min, max, hypot, abs } = Math;
 const klemm = (x, a = 0, b = 1) => min(b, max(a, x));
@@ -70,7 +70,7 @@ export function baueSzene(canvas) {
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   const szene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 1, 0.1, 80);
-  szene.background = new THREE.Color(ROT); szene.fog = new THREE.Fog(ROT, 10, 30);
+  const hintergrund = szene.background = new THREE.Color(ROT); szene.fog = new THREE.Fog(ROT, 10, 30);
 
   // Studiolicht als Umgebung: große weiche Flächen geben dem Satin seine Glanzkanten
   const studio = new THREE.Scene(); studio.background = new THREE.Color(0x5a1a1a);
@@ -104,6 +104,11 @@ export function baueSzene(canvas) {
   const webung = new THREE.CanvasTexture(sc); webung.wrapT = THREE.RepeatWrapping;
   const satin = new THREE.MeshPhysicalMaterial({ color: 0xa80a1c, roughness: 0.36, sheen: 1, sheenRoughness: 0.35, sheenColor: new THREE.Color(0xff6b6b), bumpMap: webung, bumpScale: 0.28, side: THREE.DoubleSide, envMapIntensity: 1.1 });
 
+  // Goldenes Licht, das vom Boden durch die Bänder bis in die Schleife läuft
+  const gold = { value: -9 }, goldKraft = { value: 0 };
+  satin.onBeforeCompile = s => { Object.assign(s.uniforms, { gold, goldKraft }); s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying float bandHoehe;").replace("#include <project_vertex>", "#include <project_vertex>\nbandHoehe=(modelMatrix*vec4(transformed,1.)).y;");
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying float bandHoehe;uniform float gold,goldKraft;").replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n{float g=(bandHoehe-gold)*(bandHoehe>gold?5.:1.7);totalEmissiveRadiance+=vec3(1.,.5,.1)*goldKraft*exp(-g*g);}"); };
+
   const paket = new THREE.Group(), deckel = new THREE.Group();
   const koerper = new THREE.Mesh(ring(B, 0.06, H), papier), grund = new THREE.Mesh(platte(B - 0.05, 0.06), papier);
   const kranz = new THREE.Mesh(ring(LB, 0.06, LH), papier), decke = new THREE.Mesh(platte(LB, 0.08), papier);
@@ -120,8 +125,8 @@ export function baueSzene(canvas) {
   const L = LB + LH + H - 0.3, BR = 0.17;
   const bahnen = [[1, 0], [0, 1], [-1, 0], [0, -1]].map(([dx, dz], i) => {
     const m = band(72, satin), e = 0.012 + (i % 2) * 0.006; paket.add(m);
-    return f => m.legen(s => {
-      const l = s * L, w = [-dz * BR, 0, dx * BR]; let r, y;
+    return (f, schmal = 0) => m.legen(s => {
+      const br = BR * (dz > 0 ? 1 - schmal : 1), l = s * L, w = [-dz * br, 0, dx * br]; let r, y;
       if (l < LB) { r = l; y = TOP + e; } else if (l < LB + LH) { r = LB + e; y = TOP - (l - LB); } else { r = B + e + 0.05 * klemm(1 - (l - LB - LH) * 8); y = TOP - (l - LB); }
       y = max(0.012, y);
       if (f > 0) {
@@ -149,7 +154,7 @@ export function baueSzene(canvas) {
   });
   const enden = [[1.02, 1], [2.2, -1]].map(([w, seite]) => {
     const m = band(48, satin); schleife.add(m);
-    return (u, f, zug) => {
+    return (u, f, zug, schmal = 0) => {
       const lang = 1.0 + u * (seite > 0 ? 0 : 0.35), n = seite > 0 && zug ? weich(hypot(zug.x, zug.y, zug.z) / 0.45) : 0; let weg = null;
       if (n) { // gezogenes Band: vom Knoten straff über den Deckel, um die Kante herum und weiter bis zum Finger, nie durch das Paket
         const wt = w + 0.22 * sin(2.4), T = [cos(wt) + zug.x, 0.05 + zug.y, sin(wt) + zug.z], fern = max(0.001, hypot(T[0], T[2])), cx = T[0] / fern, cz = T[2] / fern, pw = Math.atan2(cz, cx) + 0.5, R = LB / max(abs(cos(pw)), abs(sin(pw))) + 0.05;
@@ -164,7 +169,7 @@ export function baueSzene(canvas) {
         let x = cos(w + bieg) * r, z = sin(w + bieg) * r;
         let qx = -sin(w), qz = cos(w), kipp = 0.02; if (weg) { const p = weg(s); x = misch(x, p[0], n); y = misch(y, p[1], n); z = misch(z, p[2], n); qx = misch(qx, -p[4], n); qz = misch(qz, p[3], n); }
         if (f > 0) { const k = raus(f * 1.4 - 0.4 * (1 - s)), R = LB * 0.85 + d * (seite > 0 ? 2.3 : 1.7), wl = w + seite * -0.35 + 0.1 * sin(d * 3.5), bx = cos(wl) * R, bz = sin(wl) * R; /* liegt danach unter dem Paket hervor */ x = misch(x, bx, k); z = misch(z, bz, k); y = misch(y, 0.04 - TOP + 0.05 * abs(sin(d * 5)), k * k); qx = misch(qx, -sin(wl), k); qz = misch(qz, cos(wl), k); kipp = 0.02 * (1 - k); }
-        const br = misch(0.09, 0.16, klemm(s * 5)); return [x, y, z, qx * br, kipp, qz * br];
+        const br = misch(0.09, 0.16, klemm(s * 5)) * (1 - schmal); return [x, y, z, qx * br, kipp, qz * br];
       });
     };
   });
@@ -188,6 +193,21 @@ export function baueSzene(canvas) {
   fv.addColorStop(0, "#fff"); fv.addColorStop(0.35, "rgba(255,255,255,.7)"); fv.addColorStop(1, "rgba(255,255,255,0)"); fg.fillStyle = fv; fg.fillRect(0, 0, 32, 32);
   const smat = new THREE.PointsMaterial({ map: new THREE.CanvasTexture(fc), color: 0xbfe8ff, size: 0.055, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
   const staub = new THREE.Points(sgeo, smat); staub.frustumCulled = false; szene.add(staub);
+
+  // Licht, das unter dem wackelnden Deckel hervorquillt
+  const spaltMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { k: { value: 0 } }, vertexShader: "varying float h;void main(){h=uv.y;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}", fragmentShader: "uniform float k;varying float h;void main(){gl_FragColor=vec4(vec3(.62,.88,1.)*k*(pow(h,5.)*.3+pow(h,22.)*1.1),1.);}" });
+  const spalt = [0, 1, 2, 3].map(i => { const m = new THREE.Mesh(new THREE.PlaneGeometry(B * 2, 0.62), spaltMat); m.rotation.y = i * PI / 2; m.position.set(sin(i * PI / 2) * (B + 0.008), 0, cos(i * PI / 2) * (B + 0.008)); m.visible = false; paket.add(m); return m; });
+
+  // Übergang in die Fahrt: Der Boden der Schachtel ist ein Fenster. Zuerst wird die Fahrt gezeichnet, dann das Paket darüber; das Fenster hält den Blick frei.
+  const fenster = new THREE.Mesh(new THREE.PlaneGeometry(1.89, 1.89), new THREE.MeshBasicMaterial({ colorWrite: false })); fenster.rotation.x = -PI / 2; fenster.position.y = 0.1; fenster.renderOrder = -100; fenster.visible = false;
+  const schimmer = new THREE.Mesh(new THREE.PlaneGeometry(1.89, 1.89), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.8, 1.15, 1.35), transparent: true, opacity: 0, depthWrite: false, fog: false })); schimmer.rotation.x = -PI / 2; schimmer.position.y = 0.105; schimmer.visible = false; paket.add(fenster, schimmer);
+  const kulisse = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthWrite: false, uniforms: { farbe: { value: new THREE.Color() } }, vertexShader: "void main(){gl_Position=vec4(position.xy,.99999,1.);}", fragmentShader: "uniform vec3 farbe;void main(){gl_FragColor=vec4(farbe,1.);\n#include <colorspace_fragment>\n}" })); kulisse.frustumCulled = false; kulisse.renderOrder = -50; kulisse.visible = false; szene.add(kulisse); // Hintergrund, der das Fenster ausspart
+  // Zwei Bänder kriechen vom Boden über den Rand in die Schachtel und gehen dort in die Schienen über
+  const WEG = [[7.5, 0.03], [B + 0.07, 0.03], [B + 0.07, H + 0.04], [B - 0.1, H + 0.04], [B - 0.075, 0.11]], wegL = [0]; for (let i = 1; i < WEG.length; i++) wegL.push(wegL[i - 1] + hypot(WEG[i][0] - WEG[i - 1][0], WEG[i][1] - WEG[i - 1][1]));
+  const wegBei = l => { l = klemm(l, 0, wegL[4]); let i = 1; while (i < 4 && l > wegL[i]) i++; const k = (l - wegL[i - 1]) / (wegL[i] - wegL[i - 1]); return [misch(WEG[i - 1][0], WEG[i][0], k), misch(WEG[i - 1][1], WEG[i][1], k)]; };
+  const gleisMat = satin.clone(); gleisMat.onBeforeCompile = satin.onBeforeCompile; gleisMat.roughness = 0.62; gleisMat.emissive.set(0xb00c1c); gleisMat.emissiveIntensity = 0;
+  const gleise = [-1, 1].map(k => { const m = band(130, gleisMat); m.visible = false; m.ende = [k * 0.2, 0.05]; paket.add(m); m.wachse = (g, zeit) => m.legen(s => { const l = s * g * wegL[4], a = wegBei(l - 0.05), b = wegBei(l), c = wegBei(l + 0.05), n = weich((l - wegL[1] + 3.2) / (wegL[4] - wegL[1] + 3.2)), frei = (1 - n) * sin(l * 1.7 + k + zeit) * 0.05;
+    return [misch(k * 0.3, m.ende[0], n) + frei, (a[1] + b[1] + c[1]) / 3, (a[0] + b[0] + c[0]) / 3, misch(0.11, m.ende[1], n), 0, 0]; }); return m; });
 
   // ---------- Ticket ----------
   const KANTE = 1255 / 1836, TB = 1.5, TH = 2.55, ticket = new THREE.Group(); ticket.visible = false; // kommt später in den Raum aus halle.js
@@ -230,24 +250,31 @@ export function baueSzene(canvas) {
     W = w; HO = h; renderer.setPixelRatio(dpr); renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix();
     abstand = max(2.05 / (0.268 * cam.aspect), 3.3 / 0.268); szene.fog.near = abstand + 1; szene.fog.far = abstand + 17;
   }
-  const vRot = new THREE.Color(ROT), vNacht = new THREE.Color(NACHT), farbe = new THREE.Color(), q = new THREE.Quaternion(), achse = new THREE.Vector3(), ziel = new THREE.Vector3();
+  const vRot = new THREE.Color(ROT), vNacht = new THREE.Color(NACHT), vHell = new THREE.Color(0xf4e6d2), farbe = new THREE.Color(), q = new THREE.Quaternion(), achse = new THREE.Vector3(), ziel = new THREE.Vector3();
 
   // z: u = Zug 0..1, zug = Vektor im Raum, auf = Sekunden seit dem Lösen (-1 = zu), kipp = [x, y], zeit,
   // tauch = 0 vor dem Paket, 1 = Kamera steckt im Paket
   function paketBild(z) {
-    const a = z.auf < 0 ? 0 : z.auf, f = klemm(a / 1.5), nacht = weich((a - 1.15) / 1.3), d = klemm((a - 0.75) / 1.6);
-    paket.rotation.y = -0.5 + z.kipp[0] * 0.5 + (z.ruhe ? 0 : sin(z.zeit * 0.6) * 0.07 * (1 - klemm(a)));
+    // Ablauf nach dem Lösen: Bänder fallen, Deckel zittert (0,35 bis 1,15), schwebt auf, Licht aus, Sturz ins Paket
+    const a = z.auf < 0 ? 0 : z.auf, f = klemm(a / 1.6), nacht = weich((a - 1.6) / 1.3), d = weich((a - 1.05) / 2), rein = z.sturz || 0;
+    const ausrichten = weich((a - 1.9) / 1.1); // Kante zeigt nach vorn, damit die Bänder gerade hineinlaufen
+    paket.rotation.y = misch(-0.5 + z.kipp[0] * 0.5 + (z.ruhe ? 0 : sin(z.zeit * 0.6) * 0.07 * (1 - klemm(a))), 0, ausrichten);
+    const spannt = z.ruhe ? 0 : z.auf < 0 ? z.u * z.u * 0.022 : 0.022 * cos(a * 17) * Math.exp(-a * 5); paket.rotation.z = -spannt; paket.rotation.x = spannt * 0.6; // Paket gibt dem Zug nach und federt zurück
+    gold.value = z.gold ?? -9; goldKraft.value = z.goldKraft || 0;
     let zug = null; const selbst = weich(z.u) * (1 - klemm(hypot(...(z.zug || [0, 0])))), zx = (z.zug?.[0] || 0) + 0.9 * selbst, zy = (z.zug?.[1] || 0) - 0.8 * selbst; // ohne Finger zieht sich das Band von allein
     if (zx || zy) zug = achse.set(zx, zy, 0.6 * hypot(zx, zy)).applyAxisAngle(new THREE.Vector3(0, 1, 0), -(paket.rotation.y + schleife.rotation.y)).clone();
-    schlaufen.forEach(s => s(z.u)); enden.forEach(e => e(z.u, f, zug)); bahnen.forEach(b => b(f));
+    schlaufen.forEach(s => s(z.u)); const teilt = z.ruhe ? 0 : weich((a - 1.95) / 0.7); enden.forEach(e => e(z.u, f, zug, teilt)); bahnen.forEach(b => b(f, teilt)); gleisMat.emissiveIntensity = nacht * 0.5;
     knoten.scale.set(1, 1, 1).multiplyScalar(max(0.001, 1 - weich((z.u - 0.6) * 2.6))); knoten.visible = z.u < 0.99;
-    const e = weich(d); deckel.position.set(-3.1 * e, OBEN + sin(min(1, d * 1.02) * PI) * 1.7 - (OBEN - 0.55) * weich(d * 1.5 - 0.5), -1.9 * e); deckel.rotation.set(-0.5 * sin(d * PI), 0.9 * e, 0.95 * e);
-    farbe.copy(vRot).lerp(vNacht, nacht); szene.background.copy(farbe); szene.fog.color.copy(farbe); bodenMat.color.set(BODEN).lerp(vNacht, nacht * 0.7);
+    const e = weich(d); const unruhe = weich((a - 0.35) / 0.55) * (1 - weich((a - 1.05) / 0.5)), wackel = z.ruhe ? 0 : unruhe;
+    deckel.position.set(-3.1 * e + sin(a * 47) * 0.006 * wackel, OBEN + sin(min(1, d * 1.02) * PI) * 1.7 - (OBEN - 0.55) * weich(d * 1.5 - 0.5) + unruhe * 0.045 + abs(sin(a * 29)) * 0.03 * wackel, -1.9 * e); deckel.rotation.set(-0.5 * sin(d * PI) + sin(a * 37) * 0.016 * wackel, 0.9 * e, 0.95 * e + sin(a * 31 + 1) * 0.02 * wackel);
+    const quillt = weich((a - 0.35) / 0.6) * (1 - weich((a - 1.35) / 0.55)); spaltMat.uniforms.k.value = quillt * (1 + 0.35 * sin(a * 29) * wackel) * 1.5; spalt.forEach(m => { m.visible = quillt > 0; m.position.y = min(H, deckel.position.y - LH) - 0.31; });
+    farbe.copy(vRot).lerp(vNacht, nacht); hintergrund.copy(farbe); szene.fog.color.copy(farbe); bodenMat.color.set(BODEN).lerp(vNacht, nacht * 0.7);
     sonne.intensity = misch(2.6, 0.12, nacht); szene.environmentIntensity = misch(1, 0.13, nacht);
     ferne.forEach(o => { o.material.opacity = o.userData[0] * (0.75 + 0.25 * sin(z.zeit * 0.9 + o.userData[1])) * (1 - nacht); o.visible = nacht < 1; });
-    const puls = 1 + 0.06 * sin(z.zeit * 2.1); glut.intensity = weich((a - 0.95) / 0.9) * 11 * puls; glut.position.y = 0.7 + weich((a - 1.8) / 2) * 0.5;
-    kegelMat.uniforms.k.value = weich((a - 1.1) / 1.1) * puls; kegel.visible = staub.visible = a > 0.9;
-    smat.opacity = weich((a - 1.3) / 1) * 0.8;
+    const puls = 1 + 0.06 * sin(z.zeit * 2.1); glut.color.set(LICHT).lerp(vHell, weich((a - 1.9) / 1.2) * 0.85); // sonst werden die Goldsterne im blauen Licht grün
+    glut.intensity = weich((a - 0.5) / 1.6) * misch(11, 7, weich((a - 1.9) / 1.2)) * puls; glut.position.y = 0.7 + weich((a - 2.3) / 2) * 0.5;
+    kegelMat.uniforms.k.value = weich((a - 1.4) / 1.2) * puls * (1 - weich(z.tauch * 2)); kegel.visible = staub.visible = a > 1.3;
+    smat.opacity = weich((a - 1.7) / 1) * 0.8 * (1 - weich(z.tauch * 1.3));
     ss.forEach(([w, r, t0, v], i) => { const t = (t0 + z.zeit * v) % 1, R = r * misch(0.8, 1.9, t); sp.set([cos(w + t * 2) * R, 0.6 + t * 4.4, sin(w + t * 2) * R], i * 3); }); sgeo.attributes.position.needsUpdate = true;
     cam.position.copy(blick).addScaledVector(richtung, abstand); cam.up.set(0, 1, 0); cam.lookAt(blick);
     const fov = misch(30, 78, weich(z.tauch * 1.2 - 0.2)); if (cam.fov !== fov) { cam.fov = fov; cam.updateProjectionMatrix(); }
@@ -256,8 +283,16 @@ export function baueSzene(canvas) {
       p.set(0, r * r * p.y + 2 * r * t * 8.5 + t * t * 0.35, r * r * p.z + 2 * r * t * 1.6 + 0.04);
       cam.lookAt(0, misch(blick.y, -1.5, weich(t * 1.1)), 0); cam.updateMatrixWorld();
     }
-    if (!geprobt) { geprobt = true; const v = [kegel.visible, staub.visible]; kegel.visible = staub.visible = true; renderer.render(szene, cam); [kegel.visible, staub.visible] = v; } // Lichtkegel und Staub schon jetzt übersetzen
-    renderer.render(szene, cam);
+    // Bänder laufen in die Schachtel; ihr Ende trifft im Bild genau auf die Schienen
+    schimmer.visible = a > 1.5; schimmer.material.opacity = weich((a - 1.5) / 0.8) * (1 - weich((rein - 0.12) / 0.42));
+    const g = weich((a - 2.05) / 1.25), offen = rein > 0 && !!fahrt; gleise.forEach(m => { m.visible = g > 0 && !z.ruhe; });
+    if (offen) { fahrt.zeichne(z.fahrtT, W, HO, false, [0, 0], 1 - weich(rein)); cam.updateMatrixWorld(); paket.updateMatrixWorld();
+      const p0 = ziel.set(0, 0.11, B - 0.075).applyMatrix4(paket.matrixWorld).project(cam), x0 = p0.x, y0 = p0.y, vorn = p0.z < 1, breit = ziel.set(1, 0.11, B - 0.075).applyMatrix4(paket.matrixWorld).project(cam).x - x0;
+      const s = vorn && y0 > -1.15 && fahrt.schienenBei(y0, z.fahrtT); if (s) gleise.forEach((m, i) => { m.ende = [klemm((s[i][0] - x0) / breit, -0.85, 0.85), klemm(s[i][1] / breit, 0.015, 0.12)]; }); }
+    if (g > 0) gleise.forEach(m => m.wachse(g, z.zeit * (1 - g)));
+    fenster.visible = kulisse.visible = offen; kulisse.material.uniforms.farbe.value.copy(farbe); szene.background = offen ? null : hintergrund; renderer.autoClear = !offen; if (offen) renderer.clearDepth();
+    if (!geprobt) { geprobt = true; const alle = [fenster, schimmer, kulisse, ...spalt, ...gleise], w = alle.map(m => m.visible); alle.forEach(m => { m.visible = true; }); gleise.forEach(m => m.wachse(1, 0)); renderer.render(szene, cam); alle.forEach((m, i) => { m.visible = w[i]; }); const v = [kegel.visible, staub.visible]; kegel.visible = staub.visible = true; renderer.render(szene, cam); [kegel.visible, staub.visible] = v; } // Lichtkegel und Staub schon jetzt übersetzen
+    renderer.render(szene, cam); renderer.autoClear = true;
   }
   let geprobt = false, tot = false;
   const naechstesBild = () => new Promise((f, nein) => requestAnimationFrame(() => tot ? nein(new Error("geschlossen")) : f()));
