@@ -1,9 +1,9 @@
 // Geschenk zum Öffnen: Code eingeben, Schleife aufziehen, Trailer, Laken wegziehen, dann das Ticket.
 // Der Inhalt liegt nur verschlüsselt in daten.js; erst der richtige Code entschlüsselt ihn (PBKDF2 + AES-GCM).
 // Aufruf: const { openGeschenk } = await import("./geschenk/geschenk.js"); openGeschenk({ name, onClose });
-import { GESCHENK_DATEN } from "./daten.js?v=85";
-import { baueSzene, weich, KATZENZEIT, KATZENTON } from "./szene.js?v=85";
-import { dateien } from "./medien.js?v=85";
+import { GESCHENK_DATEN } from "./daten.js?v=86";
+import { baueSzene, weich, KATZENZEIT, KATZENTON } from "./szene.js?v=86";
+import { dateien } from "./medien.js?v=86";
 
 const normCode = c => String(c || "").replace(/\s+/g, "").toUpperCase();
 const bytes = b => Uint8Array.from(atob(b), c => c.charCodeAt(0));
@@ -20,6 +20,9 @@ const CSS = `
 @font-face{font-family:Archivo;src:url(${new URL("archivo.woff2", import.meta.url)}) format("woff2");font-weight:100 900;font-stretch:62% 125%}
 .gk{position:fixed;inset:0;z-index:9999;overflow:hidden;background:#2c040b;color:#f6f1ea;font:500 17px/1.4 Archivo,system-ui,sans-serif;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;
   --l:max(24px,env(safe-area-inset-left));--u:max(28px,calc(env(safe-area-inset-bottom) + 14px));--o:max(22px,calc(env(safe-area-inset-top) + 10px))}
+/* Von der Startseite: darunter liegt schon das fliegende Paket, die 3D-Szene blendet sich darüber */
+.gk.kommt{background:none}.gk.kommt canvas{opacity:0}.gk.kommt.da canvas{opacity:1;transition:opacity .4s}
+.gk.kommt .gk-code,.gk.kommt .gk-zu{animation:gk-kommt .5s .3s both}@keyframes gk-kommt{from{opacity:0}}
 .gk canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .gk button,.gk input{font:inherit;color:inherit;margin:0}
 .gk button:focus-visible,.gk input:focus-visible{outline:3px solid #fff;outline-offset:3px}
@@ -175,9 +178,9 @@ export async function vorladen() {
 
 const STURZ = 2.1; // Dauer des Sturzes ins Paket; die Fahrt läuft dabei schon
 
-export function openGeschenk({ name = "", onClose = () => {}, manuell = false } = {}) {
+export function openGeschenk({ name = "", onClose = () => {}, manuell = false, flug = null } = {}) {
   const stellen = GESCHENK_DATEN.stellen || 0, css = document.createElement("style"); css.textContent = CSS;
-  const el = document.createElement("div"); el.className = "gk"; el.setAttribute("role", "dialog"); el.setAttribute("aria-label", "Geschenk");
+  const el = document.createElement("div"); el.className = flug ? "gk kommt" : "gk"; el.setAttribute("role", "dialog"); el.setAttribute("aria-label", "Geschenk");
   el.innerHTML = `<canvas aria-hidden="true"></canvas><div class="gk-blende"></div>
     <div class="gk-kopf"><span><h1></h1></span></div>
     <form class="gk-fuss gk-code"><label for="gk-feld">${stellen ? "Gib deinen Code ein" : "Mit deinem Code geht das Geschenk auf."}</label>
@@ -209,7 +212,7 @@ export function openGeschenk({ name = "", onClose = () => {}, manuell = false } 
 
   // Schriftzug erst schreiben, wenn das erste 3D-Bild steht; die schwere Vorbereitung wartet, bis er fertig ist
   const pause = ms => new Promise(f => setTimeout(f, ms)), bild = () => Promise.race([new Promise(f => requestAnimationFrame(f)), pause(300)]);
-  const geschrieben = (async () => { await Promise.race([document.fonts.load('80px "Mea Culpa"', "Für"), pause(1500)]).catch(() => {}); for (let k = 0; k < 3; k++) await bild(); $(".gk-kopf").classList.add("da"); if (!ruhe) await pause(1600); })();
+  const geschrieben = (async () => { await Promise.race([document.fonts.load('80px "Mea Culpa"', "Für"), pause(1500)]).catch(() => {}); for (let k = 0; k < 3; k++) await bild(); if (flug) { await flug.da; el.classList.add("da"); await pause(ruhe ? 200 : 420); if (!weg) { flug.weg(); el.classList.remove("kommt", "da"); } } $(".gk-kopf").classList.add("da"); if (!ruhe) await pause(1600); })();
 
   let prueft = false;
   form.addEventListener("submit", async e => {

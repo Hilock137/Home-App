@@ -35,7 +35,8 @@ function kette() {
 const LICHT = kette();
 const stern = (() => { let d = ""; for (let i = 0; i < 10; i++) { const r = i % 2 ? 5.2 : 12.5, a = i * Math.PI / 5 - Math.PI / 2; d += `${i ? "L" : "M"}${z(MITTE + Math.cos(a) * r)} ${z(15 + Math.sin(a) * r)}`; } return `<path d="${d}Z" fill="#F7C948" stroke="#D99A1E" stroke-width=".8" stroke-linejoin="round"/>`; })();
 
-const PAKET = `<svg class="xm-paket" width="96" height="88" viewBox="0 0 96 88" aria-hidden="true"><ellipse cx="49" cy="82" rx="42" ry="5" fill="#1F2A44" opacity=".16"/><path d="M12 38h72v40a4 4 0 0 1-4 4H16a4 4 0 0 1-4-4z" fill="#A81226"/><path d="M12 38h72v8H12z" fill="#7E0B1B"/><path d="M40 38h16v44H40z" fill="#F6EFE2"/><rect x="7" y="26" width="82" height="16" rx="3" fill="#C8172F"/><path d="M39 26h18v16H39z" fill="#FFFDF7"/><path d="M48 26C34 27 16 21 20 10 25-1 43 9 48 26Zm0 0c14 1 32-5 28-16C71-1 53 9 48 26Z" fill="#F6EFE2"/><path d="M48 26C38 24 26 19 27 13c3-5 15 2 21 13Zm0 0c10-2 22-7 21-13-3-5-15 2-21 13Z" fill="#D9CDB6"/><circle cx="48" cy="25" r="5.5" fill="#FFFDF7"/></svg>`;
+// Dasselbe Paket wie auf der Codeseite, aus der 3D-Szene freigestellt gerechnet; beim Antippen fliegt genau dieses Bild an seinen Platz dort
+export const PAKET = `<img class="gift-bild" src="${new URL("geschenk/paket.webp?v=86", import.meta.url)}" width="1000" height="1000" alt="" decoding="sync" draggable="false">`;
 
 let bild = "", an = true;
 export const baumLichter = () => (an = !an);

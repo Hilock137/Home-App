@@ -1,6 +1,6 @@
-import { store, safeLS, newId } from "./store.js?v=85";
-import { weihnachtsSzene, baumLichter } from "./weihnachten.js?v=85";
-import { DISH_RECIPES, CATEGORIES } from "./recipes-data.js?v=85";
+import { store, safeLS, newId } from "./store.js?v=86";
+import { weihnachtsSzene, baumLichter, PAKET } from "./weihnachten.js?v=86";
+import { DISH_RECIPES, CATEGORIES } from "./recipes-data.js?v=86";
 
 // ============================================================
 //  Hilfsfunktionen
@@ -358,20 +358,37 @@ function viewHomeMiami() {
 // ---------- Geschenk: nur auf Annas Startseite, öffnet erst mit Code (Inhalt verschlüsselt in geschenk/daten.js) ----------
 // In der Weihnachtszeit liegt das Geschenk unter dem Tannenbaum, danach bleibt nur die Karte
 const giftCard = () => !isAnna() ? "" : (giftVorladen(), weihnacht()) ? weihnachtsSzene(OUR_CATS) : `<button type="button" class="gift-card" data-act="openGift">
-    <svg width="64" height="64" viewBox="0 0 64 64" aria-hidden="true"><rect x="9" y="28" width="46" height="30" rx="3" fill="#F6F1EA"/><rect x="5" y="20" width="54" height="12" rx="3" fill="#FFFFFF"/><path d="M27 20h10v38H27z" fill="#C8102E"/><path d="M32 20C22 20 11 16 14 8c3-7 15-1 18 12Zm0 0c10 0 21-4 18-12-3-7-15-1-18 12Z" fill="#E8213F"/><circle cx="32" cy="19" r="4.5" fill="#A50D24"/></svg>
+    ${PAKET}
     <span><b>Für dich</b><span>Hier wartet ein Geschenk</span></span></button>`;
 let giftOpen = false, giftGeholt = false;
 // Dateien leise vorab holen, damit nach dem Code keine Wartezeit entsteht
 function giftVorladen() {
   if (giftGeholt) return; giftGeholt = true;
-  setTimeout(() => { if (!giftOpen) import("./geschenk/geschenk.js?v=85").then(m => m.vorladen()).catch(() => { giftGeholt = false; }); }, 2500);
+  setTimeout(() => { if (!giftOpen) import("./geschenk/geschenk.js?v=86").then(m => m.vorladen()).catch(() => { giftGeholt = false; }); }, 2500);
 }
-async function openGift() {
+// Übergang: Das Paket der Startseite fliegt an den Platz des 3D-Pakets, der Raum dahinter wird dunkelrot. Nur Verschiebung und Deckkraft,
+// damit es weiterläuft, während die 3D-Szene entsteht; die blendet sich dann über das gleiche Bild.
+function giftFlug(quelle) {
+  const el = document.createElement("div"); el.className = "gift-flug"; el.innerHTML = `<div></div>`; const [raum] = el.children;
+  const sanft = !matchMedia("(prefers-reduced-motion: reduce)").matches, dauer = 780; let bild = null;
+  if (quelle) {
+    const r = quelle.getBoundingClientRect(), w = innerWidth, h = innerHeight, g = Math.min(w, h * 4.1 / 6.6); // 4,1 m im Bild, so groß wie in szene.js (groesse)
+    bild = quelle.cloneNode(); bild.className = ""; Object.assign(bild.style, { width: `${g}px`, height: `${g}px`, left: `${(w - g) / 2}px`, top: `${(h - g) / 2}px` }); el.append(bild);
+    if (sanft) bild.animate([{ transform: `translate(${r.left + r.width / 2 - w / 2}px,${r.top + r.height / 2 - h / 2}px) scale(${r.width / g})` }, { transform: "none" }], { duration: dauer, easing: "cubic-bezier(.45,.05,.15,1)", fill: "both" });
+    else bild.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, fill: "both" });
+    quelle.style.visibility = "hidden";
+  }
+  raum.animate([{ opacity: 0 }, { opacity: 1 }], { duration: sanft ? 520 : 300, easing: "ease-out", fill: "both" }); document.body.append(el);
+  const da = new Promise(f => setTimeout(f, sanft ? dauer : 300)), los = new Promise(f => { requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(f, 60))); setTimeout(f, 400); });
+  return { los, da, weg() { el.remove(); if (quelle) quelle.style.visibility = ""; } }; // los: Flug läuft, da: angekommen
+}
+async function openGift(_, knopf) {
   if (giftOpen) return; giftOpen = true;
-  const done = () => { giftOpen = false; if (location.hash === "#/geschenk") location.hash = "#/"; };
+  const flug = giftFlug(knopf?.querySelector?.(".gift-bild"));
+  const done = () => { flug.weg(); giftOpen = false; if (location.hash === "#/geschenk") location.hash = "#/"; };
   try {
-    const { openGeschenk } = await import("./geschenk/geschenk.js?v=85");
-    openGeschenk({ name: "SatzN", onClose: done });
+    const { openGeschenk } = await import("./geschenk/geschenk.js?v=86");
+    await flug.los; openGeschenk({ name: "SatzN", onClose: done, flug });
   } catch (e) { console.warn("Geschenk", e); done(); toast("Dafür brauchst du kurz Internet"); }
 }
 
