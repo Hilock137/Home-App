@@ -398,6 +398,7 @@ td.del svg{width:16px;height:16px}
   <div class="wchart">
     <div class="histhead" style="margin-bottom:4px"><h2 id="wc-title">Körperwerte</h2><div class="seg"><button id="wc-kg" class="on">Gewicht</button><button id="wc-cm">Taille</button></div></div>
     <div class="small mut" id="wc-sum" style="margin-bottom:6px"></div>
+    <div class="seg" id="wc-range" style="margin-bottom:8px"><button data-d="7">Woche</button><button data-d="31">Monat</button><button data-d="365">Jahr</button><button data-d="0" class="on">Insgesamt</button></div>
     <div class="legend" id="wc-legend"></div>
     <div class="wcbox" id="wc-box"><svg id="wc-svg" viewBox="0 0 340 170"></svg><div class="wtip hidden" id="wc-tip"></div></div>
     <div class="empty hidden" id="wc-empty"></div>
@@ -1225,7 +1226,13 @@ function setKg(v){
 function changeKg(d){ setKg(getKg()+d); }
 [["kg-m",-0.1],["kg-p",0.1]].forEach(([id,d])=>document.getElementById(id).addEventListener("click",()=>changeKg(d)));
 document.getElementById("kg-in").addEventListener("change",e=>{ const v=parseFloat(String(e.target.value).replace(",",".")); setKg(v); e.target.blur(); });
-let wcPts=[], chartMode="kg";
+let wcPts=[], chartMode="kg", wcDays=0;   // Zeitraum in Tagen, 0 = insgesamt
+document.querySelectorAll("#wc-range button").forEach(b=>b.addEventListener("click",()=>{
+  wcDays=+b.dataset.d;
+  document.querySelectorAll("#wc-range button").forEach(x=>x.classList.toggle("on",x===b));
+  document.getElementById("wc-tip").classList.add("hidden");
+  renderWeightChart();
+}));
 document.getElementById("wc-kg").onclick=()=>{ chartMode="kg"; renderWeightChart(); };
 document.getElementById("wc-cm").onclick=()=>{ chartMode="cm"; renderWeightChart(); };
 // Monatsliste unter dem Diagramm: Durchschnitt je Monat, neuester zuerst
@@ -1243,12 +1250,14 @@ function renderWeightChart(){
   document.getElementById("wc-kg").classList.toggle("on",isKg); document.getElementById("wc-cm").classList.toggle("on",!isKg);
   document.getElementById("wc-legend").innerHTML = isKg? '<span><i class="lg-dot"></i>Tageswert</span><span><i class="lg-line"></i>7-Tage-Schnitt</span>' : '<span><i class="lg-line"></i>Taillenumfang</span>';
   const l = isKg? kgLog().slice().sort((a,b)=>a.t-b.t) : measLog().filter(m=>m.waist!=null).map(m=>({t:m.t,kg:m.waist})).sort((a,b)=>a.t-b.t);
-  if(l.length<2){ box.classList.add("hidden"); empty.classList.remove("hidden");
-    empty.textContent = isKg? "Trag dein Gewicht an mehreren Tagen ein (bei „Körpergewicht“) – dann erscheint hier dein Verlauf." : "Ab zwei Taillen-Messungen erscheint hier dein Verlauf.";
-    sum.textContent=l.length?`${fmtKg(l[0].kg)} ${unit}`:""; svg.innerHTML=""; wcPts=[]; return; }
+  const ab=wcDays? new Date().setHours(0,0,0,0)-(wcDays-1)*86400000 : -Infinity;
+  const sicht=l.filter(p=>p.t>=ab);
+  if(sicht.length<2){ box.classList.add("hidden"); empty.classList.remove("hidden");
+    empty.textContent = l.length>=2? "In diesem Zeitraum gibt es weniger als zwei Werte." : isKg? "Trag dein Gewicht an mehreren Tagen ein (bei „Körpergewicht“) – dann erscheint hier dein Verlauf." : "Ab zwei Taillen-Messungen erscheint hier dein Verlauf.";
+    sum.textContent=sicht.length?`${fmtKg(sicht[0].kg)} ${unit}`:""; svg.innerHTML=""; wcPts=[]; return; }
   box.classList.remove("hidden"); empty.classList.add("hidden");
   // 7-Tage-Schnitt (nur beim Gewicht)
-  const pts=l.map(p=>{ if(!isKg) return {t:p.t,kg:p.kg,ma:p.kg}; const win=l.filter(q=>q.t<=p.t && q.t>p.t-7*86400000); return {t:p.t,kg:p.kg,ma:win.reduce((a,q)=>a+q.kg,0)/win.length}; });
+  const pts=sicht.map(p=>{ if(!isKg) return {t:p.t,kg:p.kg,ma:p.kg}; const win=l.filter(q=>q.t<=p.t && q.t>p.t-7*86400000); return {t:p.t,kg:p.kg,ma:win.reduce((a,q)=>a+q.kg,0)/win.length}; });
   const W=340,H=170,L=34,R=8,T=10,B=22;
   const t0=pts[0].t, t1=pts[pts.length-1].t||t0+1, span=Math.max(1,t1-t0);
   let lo=Math.min(...pts.map(p=>Math.min(p.kg,p.ma))), hi=Math.max(...pts.map(p=>Math.max(p.kg,p.ma)));
@@ -1257,7 +1266,7 @@ function renderWeightChart(){
   let g="";
   const step=(hi-lo)>6?2:(hi-lo)>3?1:0.5;
   for(let v=Math.ceil(lo/step)*step; v<=hi+1e-9; v+=step){ const y=Y(v); g+=`<line x1="${L}" x2="${W-R}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke="#262a31" stroke-width="1"/><text x="${L-6}" y="${(y+3.5).toFixed(1)}" text-anchor="end" fill="#7d838e" font-size="10" font-family="Inter">${fmtKg(v)}</text>`; }
-  const df=t=>new Date(t).toLocaleDateString("de-DE",{day:"2-digit",month:"2-digit"});
+  const df=t=>new Date(t).toLocaleDateString("de-DE",{day:"2-digit",month:"2-digit",...(span>300*86400000?{year:"2-digit"}:{})});
   g+=`<text x="${L}" y="${H-5}" fill="#7d838e" font-size="10" font-family="Inter">${df(t0)}</text><text x="${W-R}" y="${H-5}" text-anchor="end" fill="#7d838e" font-size="10" font-family="Inter">${df(t1)}</text>`;
   const line=pts.map((p,i)=>`${i?"L":"M"}${X(p.t).toFixed(1)},${Y(p.ma).toFixed(1)}`).join(" ");
   if(isKg) g+=pts.map(p=>`<circle cx="${X(p.t).toFixed(1)}" cy="${Y(p.kg).toFixed(1)}" r="4" fill="#8a919c" stroke="#171a1f" stroke-width="2"/>`).join("");
