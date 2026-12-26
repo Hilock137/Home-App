@@ -1,6 +1,6 @@
-import { store, safeLS, newId } from "./store.js?v=83";
-import { weihnachtsSzene, baumLichter } from "./weihnachten.js?v=83";
-import { DISH_RECIPES, CATEGORIES } from "./recipes-data.js?v=83";
+import { store, safeLS, newId } from "./store.js?v=84";
+import { weihnachtsSzene, baumLichter } from "./weihnachten.js?v=84";
+import { DISH_RECIPES, CATEGORIES } from "./recipes-data.js?v=84";
 
 // ============================================================
 //  Hilfsfunktionen
@@ -364,13 +364,13 @@ let giftOpen = false, giftGeholt = false;
 // Dateien leise vorab holen, damit nach dem Code keine Wartezeit entsteht
 function giftVorladen() {
   if (giftGeholt) return; giftGeholt = true;
-  setTimeout(() => { if (!giftOpen) import("./geschenk/geschenk.js?v=83").then(m => m.vorladen()).catch(() => { giftGeholt = false; }); }, 2500);
+  setTimeout(() => { if (!giftOpen) import("./geschenk/geschenk.js?v=84").then(m => m.vorladen()).catch(() => { giftGeholt = false; }); }, 2500);
 }
 async function openGift() {
   if (giftOpen) return; giftOpen = true;
   const done = () => { giftOpen = false; if (location.hash === "#/geschenk") location.hash = "#/"; };
   try {
-    const { openGeschenk } = await import("./geschenk/geschenk.js?v=83");
+    const { openGeschenk } = await import("./geschenk/geschenk.js?v=84");
     openGeschenk({ name: "SatzN", onClose: done });
   } catch (e) { console.warn("Geschenk", e); done(); toast("Dafür brauchst du kurz Internet"); }
 }

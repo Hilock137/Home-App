@@ -1,7 +1,7 @@
 // Das Leichenschauhaus am Ende der Fahrt: eigener Raum mit Kühlfächern, Leichentisch, Laken und Ticket.
 // Ursprung liegt auf dem Boden in der Tür, der Raum erstreckt sich nach -z.
 import * as THREE from "./three.module.min.js";
-import { baueTuch } from "./tuch.js?v=83";
+import { baueTuch } from "./tuch.js?v=84";
 
 const { sin, cos, PI, min, max, abs, floor, hypot } = Math;
 const klemm = (x, a = 0, b = 1) => min(b, max(a, x)), weich = x => { x = klemm(x); return x * x * (3 - 2 * x); }, misch = (a, b, t) => a + (b - a) * t;
@@ -129,7 +129,7 @@ export function baueHalle({ renderer, rnd, medien, stoff, kiste, ticket }) {
       cam.lookAt(kipp[0] * 0.1 * da, misch(1.6, 0.9, da) - kipp[1] * 0.08 * da, TZ); 
       // nach dem Wegziehen fährt der Blick herum zur Gestalt (bei reduzierter Bewegung im Dunkeln)
       const mit = UEBERGABE.dauer > 0, wieWeit = klemm((los - UEBERGABE.dreh) / UEBERGABE.drehzeit), hinterDir = los > UEBERGABE.dreh, um180 = ruhe ? (hinterDir ? 1 : 0) : weich(wieWeit), zF = zEnde + NAH - 0.16 * weich((los - UEBERGABE.ende) / 2); // beim Hinhalten kommt die Gestalt langsam näher
-      if (um180 > 0) { cam.position.y += (1.75 - AUGE - 0.5) * um180; const w = PI * um180; /* steigt das Ticket auf, senkt sich der Blick zu den Katzen */ cam.lookAt(cam.position.x + sin(w) * NAH - kipp[0] * 0.2 * um180, cam.position.y + misch((0.9 - AUGE - 0.5) / abstand, -0.19 - kipp[1] * 0.04 - (besuch ? 0.085 * weich((tk - 0.4) / 2) : 0), um180) * NAH, cam.position.z - cos(w) * NAH); }
+      if (um180 > 0) { cam.position.y += (1.75 - AUGE - 0.5) * um180; const w = PI * um180; /* steigt das Ticket auf, senkt sich der Blick zu den Katzen */ cam.lookAt(cam.position.x + sin(w) * NAH - kipp[0] * 0.2 * um180, cam.position.y + misch((0.9 - AUGE - 0.5) / abstand, -0.19 - kipp[1] * 0.04 - (besuch ? 0.075 * weich((tk - 0.4) / 2) : 0), um180) * NAH, cam.position.z - cos(w) * NAH); }
       const dunkel = t > AUSFALL && fund < 0.35, sucht = t > FAHRZEIT - 0.1 && fund < 0.35;
       if (fund >= 0) fund += dt; else if (sucht) {
         for (let k = 0; k < 2; k++) zielt[k] += (finger[k] - zielt[k]) * min(1, dt * 11);
@@ -172,8 +172,8 @@ export function baueHalle({ renderer, rnd, medien, stoff, kiste, ticket }) {
       // Ticket: liegt mit der roten Rückseite nach oben, steigt auf und dreht sich um
       if (ticket) {
         ticket.visible = mit ? hinterDir : nach > 0.12; if (ticket.visible) {
-          const D = 2.1, vh = 2 * D * Math.tan(cam.fov * PI / 360), gross = min(0.8 * vh * a / 1.5, 0.58 * vh / 2.55), k = weich((tk - 0.35) / 1.7), um = weich((tk - 1.35) / 1.35), frei = weich((tk - 2.6) / 0.8), sw = ruhe ? 0 : 1;
-          cam.getWorldDirection(blick); const ziel = cam.position.clone().addScaledVector(blick, D).addScaledVector(V(0, 1, 0).applyQuaternion(cam.quaternion), vh * (besuch ? 0.075 : 0.045));
+          const D = 2.1, vh = 2 * D * Math.tan(cam.fov * PI / 360), gross = min(0.8 * vh * a / 1.5, (besuch ? 0.52 : 0.58) * vh / 2.55), k = weich((tk - 0.35) / 1.7), um = weich((tk - 1.35) / 1.35), frei = weich((tk - 2.6) / 0.8), sw = ruhe ? 0 : 1;
+          cam.getWorldDirection(blick); const ziel = cam.position.clone().addScaledVector(blick, D).addScaledVector(V(0, 1, 0).applyQuaternion(cam.quaternion), vh * (besuch ? 0.05 : 0.045));
           if (mit) { const [bx, bz] = biegt(1.306); ticket.position.set(bx, 1.306 + (ruhe ? 0 : sin(t * 1.7) * 0.003), zF - 0.02 + bz); } else ticket.position.set(0, TISCH.y + 0.012, TZ); ticket.position.lerp(ziel, k); ticket.position.y += sin(k * PI) * (mit ? -0.05 : 0.22); ticket.scale.setScalar(misch(mit ? 0.2 : 0.27, gross, k));
           qa.copy(mit ? rot180 : rot90).slerp(cam.quaternion, weich(k * 1.25)); ticket.quaternion.copy(qa).multiply(qb.setFromEuler(new THREE.Euler((kipp[1] * 0.5 + sin(t * 0.8) * 0.03 * sw) * frei, PI * (1 - um) + (kipp[0] * 0.55 + sin(t * 0.55) * 0.09 * sw) * frei, 0)));
           ticket.children.forEach(c => { c.material.depthTest = !mit && k < 0.25; /* der Kopf ragt nach vorn, das Ticket liegt trotzdem immer davor */ c.material.opacity = 1; });
