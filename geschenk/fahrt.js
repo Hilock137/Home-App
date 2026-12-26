@@ -1,8 +1,8 @@
 // Die Reise als nächtliche Achterbahnfahrt aus der Ich-Perspektive.
 // Lift → Wald → Welle → Hochhausschlucht → Stollen → Leichenschauhaus (halle.js). Oberflächen und Modelle sind Scans aus medien.js; ohne sie läuft die Fahrt mit einfachen Farben.
 import * as THREE from "./three.module.min.js";
-import { baueOptik } from "./optik.js?v=81";
-import { baueHalle } from "./halle.js?v=81";
+import { baueOptik } from "./optik.js?v=82";
+import { baueHalle } from "./halle.js?v=82";
 
 const { sin, cos, PI, min, max, hypot, abs, floor, sqrt } = Math;
 const klemm = (x, a = 0, b = 1) => min(b, max(a, x)), weich = x => { x = klemm(x); return x * x * (3 - 2 * x); }, misch = (a, b, t) => a + (b - a) * t;

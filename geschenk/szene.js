@@ -1,8 +1,8 @@
 // 3D-Szene für das Geschenk: Paket mit Stoffschleife und das Ticket; Fahrt und Leichenschauhaus liegen in fahrt.js und halle.js (three.js, liegt lokal daneben).
 import * as THREE from "./three.module.min.js";
-import { baueFahrt } from "./fahrt.js?v=81";
-import { ladeMedien } from "./medien.js?v=81";
-import { baueKatzen, KATZENZEIT, KATZEN_AB, KATZENTON } from "./katzen.js?v=81";
+import { baueFahrt } from "./fahrt.js?v=82";
+import { ladeMedien } from "./medien.js?v=82";
+import { baueKatzen, KATZENZEIT, KATZEN_AB, KATZENTON } from "./katzen.js?v=82";
 export { KATZENZEIT, KATZENTON };
 
 const { sin, cos, PI, min, max, hypot, abs } = Math;
@@ -308,7 +308,10 @@ export function baueSzene(canvas) {
     schlaufen.forEach(s => s(z.u)); const teilt = z.ruhe ? 0 : weich((b - 1.95) / 0.7); enden.forEach(e => e(z.u, f, zug, teilt)); bahnen.forEach(b => b(f, teilt)); gleisMat.emissiveIntensity = nacht * 0.5;
     knoten.scale.set(1, 1, 1).multiplyScalar(max(0.001, 1 - weich((z.u - 0.6) * 2.6))); knoten.visible = z.u < 0.99;
     const e = weich(d); const unruhe = weich((a - 0.35) / 0.55) * (1 - weich((a - 1.05) / 0.5)), wackel = z.ruhe ? 0 : unruhe;
-    deckel.position.set(-3.1 * e + sin(a * 47) * 0.006 * wackel, OBEN + sin(min(1, d * 1.02) * PI) * 1.7 - (OBEN - 0.55) * weich(d * 1.5 - 0.5) + unruhe * 0.045 + abs(sin(a * 29)) * 0.03 * wackel, -1.9 * e); deckel.rotation.set(-0.5 * sin(d * PI) + sin(a * 37) * 0.016 * wackel, 0.9 * e, 0.95 * e + sin(a * 31 + 1) * 0.02 * wackel);
+    // Der Deckel schwebt im Bogen neben das Paket und legt sich flach auf den Boden; dort bleibt er liegen, auch wenn sich das Paket dreht
+    const fest = (paket.rotation.y + 0.5) * e, dx = -3.15 * e, dz = -1.45 * e, neigt = sin(d * PI) * (1 - 0.35 * d), tief = weich(d * 1.35 - 0.35);
+    deckel.position.set(dx * cos(fest) - dz * sin(fest) + sin(a * 47) * 0.006 * wackel, misch(OBEN, LH + 0.02, tief) + sin(min(1, d * 1.02) * PI) * 1.75 + unruhe * 0.045 + abs(sin(a * 29)) * 0.03 * wackel, dx * sin(fest) + dz * cos(fest));
+    deckel.rotation.set(-0.35 * neigt + sin(a * 37) * 0.016 * wackel, 0.75 * e - fest, 0.62 * neigt + sin(a * 31 + 1) * 0.02 * wackel);
     const quillt = weich((a - 0.35) / 0.6) * (1 - weich((a - 1.35) / 0.55)); spaltMat.uniforms.k.value = quillt * (1 + 0.35 * sin(a * 29) * wackel) * 1.5; spalt.forEach(m => { m.visible = quillt > 0; m.position.y = min(H, deckel.position.y - LH) - 0.31; });
     nachtglanz.value = nacht * 0.3; farbe.copy(vRot).lerp(vNacht, nacht); hintergrund.copy(farbe); szene.fog.color.copy(farbe); bodenMat.color.set(BODEN).lerp(vNacht, nacht * 0.7);
     sonne.intensity = misch(2.6, 0.12, nacht); szene.environmentIntensity = misch(1, 0.13, nacht);
