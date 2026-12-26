@@ -119,7 +119,7 @@ h2{font-size:26px;font-weight:700;text-transform:uppercase}
 .ldel{margin-left:auto;color:var(--acc2);font-size:13px;font-weight:600;padding:6px 0}
 .kgbig{text-align:center;margin:12px 0 10px}
 .kgnow{display:inline-flex;align-items:baseline;gap:6px}
-.kgnow input{width:3.1ch;box-sizing:content-box;background:transparent;border:0;border-bottom:2px solid var(--line);text-align:right;color:var(--txt);font-family:"Barlow Condensed";font-size:64px;font-weight:800;line-height:1;padding:0}
+.kgnow input{width:5ch;box-sizing:content-box;background:transparent;border:0;border-bottom:2px solid var(--line);text-align:right;color:var(--txt);font-family:"Barlow Condensed";font-size:64px;font-weight:800;line-height:1;padding:0}
 .kgnow span{color:var(--mut);font-size:18px}
 .kggoal{display:flex;justify-content:center;align-items:center;gap:6px;margin-top:10px;font-size:14px;color:var(--mut)}
 .kggoal input{width:64px;height:34px;border-radius:9px;border:1px solid var(--line);background:var(--card2);color:var(--txt);text-align:center;font-size:16px;font-weight:600}
@@ -1220,7 +1220,7 @@ function renderStats(){
   document.getElementById("st-week").textContent = h.filter(r=>r.t>=ws).length;
   document.getElementById("st-total").textContent = h.length;
   document.getElementById("st-kcal").textContent = h.filter(r=>r.t>=ws).reduce((a,r)=>a+(r.kcal||0),0);
-  const inp=document.getElementById("kg-in"); if(document.activeElement!==inp) inp.value = fmtKg(getKg());
+  const inp=document.getElementById("kg-in"); if(document.activeElement!==inp){ inp.value = fmtKg(getKg()); fitKg(); }
   renderHistory(); renderGoal(); renderWeightChart(); renderRecords(); renderMeasure(); renderReview();
 }
 /* ---------- Wochenziel & Streak ---------- */
@@ -1252,6 +1252,9 @@ function setKg(v){
   setNum("kg",v); logKg(v,false); renderStats(); renderToday();
 }
 document.getElementById("kg-in").addEventListener("focus",e=>e.target.select());
+// Feldbreite folgt der Zahl (mit etwas Luft, damit auf dem iPhone nichts abgeschnitten wird)
+function fitKg(){ const i=document.getElementById("kg-in"); i.style.width=(Math.max(3,i.value.length)+0.6)+"ch"; }
+document.getElementById("kg-in").addEventListener("input",fitKg);
 const getGoal=()=>getNum("goalkg",0);
 function renderGoalKg(){
   const g=getGoal(), inp=document.getElementById("goal-in"), d=getKg()-g;
