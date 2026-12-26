@@ -1,8 +1,8 @@
 // 3D-Szene für das Geschenk: Paket mit Stoffschleife und das Ticket; Fahrt und Leichenschauhaus liegen in fahrt.js und halle.js (three.js, liegt lokal daneben).
 import * as THREE from "./three.module.min.js";
-import { baueFahrt } from "./fahrt.js?v=80";
-import { ladeMedien } from "./medien.js?v=80";
-import { baueKatzen, KATZENZEIT, KATZEN_AB, KATZENTON } from "./katzen.js?v=80";
+import { baueFahrt } from "./fahrt.js?v=81";
+import { ladeMedien } from "./medien.js?v=81";
+import { baueKatzen, KATZENZEIT, KATZEN_AB, KATZENTON } from "./katzen.js?v=81";
 export { KATZENZEIT, KATZENTON };
 
 const { sin, cos, PI, min, max, hypot, abs } = Math;
@@ -97,21 +97,29 @@ export function baueSzene(canvas) {
   const PX = 1024, leinwand = (f, px = PX) => { const c = document.createElement("canvas"); c.width = c.height = px; const g = c.getContext("2d"); g.fillStyle = f; g.fillRect(0, 0, px, px); return [c, g]; };
   const [mc, mg] = leinwand("#000"), motive = [];
   mg.fillStyle = mg.strokeStyle = "#fff"; mg.lineCap = "round";
-  const setze = (n, r, malen) => { for (let i = 0, v = 0; i < n && v < 900; v++) { const x = wurf() * PX, y = wurf() * PX, nah = (a, b) => { const d = abs(a - b); return min(d, PX - d); }; if (motive.some(m => hypot(nah(x, m[0]), nah(y, m[1])) < r + m[2])) continue; motive.push([x, y, r]); i++; const w = wurf() * 2 * PI;
-    for (const a of [-PX, 0, PX]) for (const b of [-PX, 0, PX]) { if (x + a < -r * 1.4 || x + a > PX + r * 1.4 || y + b < -r * 1.4 || y + b > PX + r * 1.4) continue; mg.save(); mg.translate(x + a, y + b); mg.rotate(w); malen(r, i); mg.restore(); } } };
+  const lege = (x, y, r, w, malen, i) => { motive.push([x, y, r]); for (const a of [-PX, 0, PX]) for (const b of [-PX, 0, PX]) { if (x + a < -r * 1.4 || x + a > PX + r * 1.4 || y + b < -r * 1.4 || y + b > PX + r * 1.4) continue; mg.save(); mg.translate(x + a, y + b); mg.rotate(w); malen(r, i); mg.restore(); } };
+  const setze = (n, r, malen) => { const nah = (a, b) => { const d = abs(a - b); return min(d, PX - d); }; for (let i = 0, v = 0; i < n && v < 900; v++) { const x = wurf() * PX, y = wurf() * PX; if (motive.some(m => hypot(nah(x, m[0]), nah(y, m[1])) < r + m[2])) continue; lege(x, y, r, wurf() * 2 * PI, malen, ++i); } };
   const strich = (x, y, X, Y, d) => { mg.lineWidth = d; mg.beginPath(); mg.moveTo(x, y); mg.lineTo(X, Y); mg.stroke(); }, punkt = (x, y, r) => { mg.beginPath(); mg.arc(x, y, r, 0, 2 * PI); mg.fill(); };
   const zweig = r => { const bei = t => [(t * 2 - 1) * r, 0.22 * r * sin(t * PI) - 0.1 * r]; for (let i = 0; i < 24; i++) { const [a, b] = bei(i / 24), [c, d] = bei((i + 1) / 24); strich(a, b, c, d, 4.2 - i * 0.09); if (i > 1) for (const k of [-1, 1]) { const l = r * (0.44 - 0.3 * i / 24) * (0.9 + 0.1 * sin(i * 5)), w = k * 0.82 + 0.25 * cos(i / 24 * PI); strich(c, d, c + cos(w) * l, d + sin(w) * l, 3); } } };
   const blattzweig = r => { for (let i = 0; i < 9; i++) { const x = (i / 8 * 2 - 1) * r, y = 0.2 * r * sin(i * 0.4), k = i % 2 ? 1 : -1, l = r * (0.4 - i * 0.022); if (i < 8) strich(x, y, ((i + 1) / 8 * 2 - 1) * r, 0.2 * r * sin((i + 1) * 0.4), 3.4); mg.save(); mg.translate(x, y); mg.rotate(k * 0.95); mg.beginPath(); mg.moveTo(0, 0); mg.quadraticCurveTo(l * 0.5, -l * 0.36, l, 0); mg.quadraticCurveTo(l * 0.5, l * 0.36, 0, 0); mg.fill(); mg.globalCompositeOperation = "destination-out"; strich(l * 0.12, 0, l * 0.82, 0, 2.4); mg.restore(); } };
   const beeren = r => { [[0, -0.55], [-0.5, 0.05], [0.45, 0.1], [0.02, 0.62]].forEach(([x, y]) => { strich(0, r * 0.95, x * r, y * r, 2.6); punkt(x * r, y * r, r * 0.23); }); };
   const stern = r => { mg.beginPath(); for (let i = 0; i < 16; i++) { const R = i % 2 ? r * 0.17 : i % 4 ? r * 0.48 : r, a = i * PI / 8; mg.lineTo(sin(a) * R, -cos(a) * R); } mg.fill(); };
-  setze(6, 128, zweig); setze(6, 92, blattzweig); setze(9, 40, stern); setze(14, 34, beeren); setze(20, 19, stern); setze(90, 7, () => punkt(0, 0, 3.6));
+  // Katzen als Folie, Gesicht und Umrisse ausgespart: sitzend mit Mütze, laufend, eingerollt; dazu Pfotenabdrücke
+  const katze = (b, h, malen) => (r, i) => { const m = 2 * r / max(b, h); mg.scale(i % 2 ? m : -m, m); mg.translate(-b / 2, -h / 2); malen((d, dick) => { const w = new Path2D(d); if (dick) { mg.lineWidth = dick; mg.lineJoin = "round"; mg.stroke(w); } else mg.fill(w); }, fn => { mg.globalCompositeOperation = "destination-out"; fn(); mg.globalCompositeOperation = "source-over"; }); };
+  const sitzt = katze(60, 82, (f, aus) => { f("M44 74C60 76 62 58 52 52", 5.5); f("M18 76C6 77 7 62 14 54C17 43 20 36 23 31L37 31C40 36 43 43 46 54C53 62 54 77 42 76Z"); aus(() => { f("M21 34C25 38 35 38 39 34", 2.2); f("M25 54V75M35 54V75", 1.6); }); f("M17 22L18 5L28 13L32 13L42 5L43 22C43 29 37 34 30 34S17 29 17 22Z");
+    aus(() => { f("M25 20.4C27.4 20.4 27.4 26 25 26S22.6 20.4 25 20.4ZM35 20.4C37.4 20.4 37.4 26 35 26S32.6 20.4 35 20.4Z"); f("M28.4 27.2H31.6L30 29.2Z"); f("M23 28.5L12 27M23 30L13 32M37 28.5L48 27M37 30L47 32", 1); f("M17 15.5C24 19 36 19 43 13", 2); }); f("M20 13C20 3 28 -3 35 -1C42 1 45 5 48 9L41 12C35 15 26 16 20 13Z"); aus(() => f("M19 13.6C26 17 36 16 42 12", 1.7)); f("M50 8A3.4 3.4 0 1 1 49.9 8Z"); });
+  const laeuft = katze(100, 72, (f, aus) => { f("M22 34C10 30 2 22 8 8", 5.5); f("M28 37C40 34 52 38 64 34L74 26", 18); f("M25 42L18 64L22 66M34 44L38 65L42 66M58 44L54 65L58 66M66 42L74 62L78 63", 6); f("M67 24L67 7L75 13L80 13L88 7L89 24C89 31 84 35 78 35S67 31 67 24Z"); aus(() => { f("M69 32C73 37 82 38 86 33", 1.8); f("M74 20.5C76 20.5 76 25.5 74 25.5S72 20.5 74 20.5ZM83 20.5C85 20.5 85 25.5 83 25.5S81 20.5 83 20.5Z"); f("M77 27H80L78.5 29Z"); f("M71 28L62 27M71 30L63 32M86 28L95 27M86 30L94 32", 1); }); });
+  const schlaeft = katze(88, 56, (f, aus) => { f("M10 38C8 18 28 8 48 8C70 8 84 22 82 36C80 48 66 51 44 51C24 51 11 49 10 38Z"); aus(() => { f("M80 40C70 50 52 46 40 45", 2); f("M56 16C66 19 72 27 71 36", 1.6); f("M12 24L11 10L22 17L30 17L39 11L39 28C40 40 34 47 25 47S11 40 12 28Z", 4); }); f("M12 24L11 10L22 17L30 17L39 11L39 28C40 40 34 47 25 47S11 40 12 28Z"); aus(() => { f("M16 30C17 33 21 33 22 30M29 30C30 33 34 33 35 30", 1.7); f("M23.8 34.5H27.2L25.5 36.6Z"); f("M18 37L8 36M18 39L9 42M33 37L43 36M33 39L42 42", 1); }); });
+  const pfote = r => { mg.beginPath(); mg.ellipse(0, r * 0.35, r * 0.5, r * 0.4, 0, 0, 2 * PI); mg.fill(); [[-0.62, -0.05], [-0.23, -0.5], [0.23, -0.5], [0.62, -0.05]].forEach(([x, y]) => { mg.beginPath(); mg.ellipse(x * r, y * r, r * 0.17, r * 0.25, x * 0.5, 0, 2 * PI); mg.fill(); }); };
+  // jede Katze sitzt mitten in einem Feld zwischen Band und Kante, auf keiner Seite wird eine zerschnitten
+  lege(896, 126, 142, -0.04, laeuft, 1); lege(435, 112, 138, 0.04, sitzt, 1); lege(435, 640, 144, 0.05, schlaeft, 0); lege(896, 632, 142, -0.05, sitzt, 0); setze(3, 100, zweig); setze(5, 74, blattzweig); setze(7, 36, stern); setze(9, 32, beeren); setze(12, 25, pfote); setze(16, 18, stern); setze(90, 7, () => punkt(0, 0, 3.6));
   const bilder = (() => { const [pc, pg] = leinwand("#0b3a2a"), [ac, ag] = leinwand("#007c00"), [hc, hg] = leinwand("#000", 512), ton = (f, g) => { const [c, x] = leinwand("#000"); x.clearRect(0, 0, PX, PX); x.drawImage(maske, 0, 0); x.globalCompositeOperation = "source-in"; x.fillStyle = f; x.fillRect(0, 0, PX, PX); g.drawImage(c, 0, 0); };
     const maske = document.createElement("canvas"); maske.width = maske.height = PX; { const x = maske.getContext("2d"), d = mg.getImageData(0, 0, PX, PX); for (let i = 0; i < d.data.length; i += 4) { d.data[i + 3] = d.data[i + 3] ? d.data[i] : 0; d.data[i] = d.data[i + 1] = d.data[i + 2] = 255; } x.putImageData(d, 0, 0); }
     for (let i = 0; i < 2600; i++) { pg.fillStyle = `rgba(${wurf() < 0.5 ? "0,20,12" : "70,140,104"},.05)`; pg.fillRect(wurf() * PX, wurf() * PX, 40 + wurf() * 160, 1.5); } // feine Papierfaser
-    ton("#e3b04e", pg); ton("#0048f2", ag); hg.drawImage(maske, 0, 0, 512, 512); return [pc, ac, hc].map((c, i) => { const t = new THREE.CanvasTexture(c); if (!i) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(0.5, 0.5); t.anisotropy = 8; return t; }); })();
+    ton("#e3b04e", pg); ton("#0062c4", ag); hg.drawImage(maske, 0, 0, 512, 512); return [pc, ac, hc].map((c, i) => { const t = new THREE.CanvasTexture(c); if (!i) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(0.5, 0.5); t.anisotropy = 8; return t; }); })();
   const papier = new THREE.MeshPhysicalMaterial({ map: bilder[0], roughnessMap: bilder[1], metalnessMap: bilder[1], bumpMap: bilder[2], bumpScale: 1.6, roughness: 1, metalness: 1, clearcoat: 0.35, clearcoatRoughness: 0.3, envMapIntensity: 1.05 });
   // Muster steht auf jeder Seite aufrecht; innen ist die Schachtel mit hellem Seidenpapier gefüttert
-  const bekleben = (g, versatz, futter) => { const p = g.attributes.position, n = g.attributes.normal, u = g.attributes.uv, f = new Float32Array(p.count); for (let i = 0; i < p.count; i++) { const [x, y, z, a, b, c] = [p.getX(i), p.getY(i), p.getZ(i), n.getX(i), n.getY(i), n.getZ(i)]; abs(b) > 0.7 ? u.setXY(i, x + versatz, -z) : abs(a) > abs(c) ? u.setXY(i, -z * Math.sign(a) + versatz + 0.6, y + versatz) : u.setXY(i, x * Math.sign(c) + versatz, y + versatz); f[i] = futter && abs(b) > 0.7 ? (Math.sign(b) === futter ? 1 : 0) : a * x + c * z < -0.01 ? 1 : 0; } g.setAttribute("futter", new THREE.BufferAttribute(f, 1)); return g; };
+  const bekleben = (g, versatz, hoch, futter, seite = 0) => { const p = g.attributes.position, n = g.attributes.normal, u = g.attributes.uv, f = new Float32Array(p.count); for (let i = 0; i < p.count; i++) { const [x, y, z, a, b, c] = [p.getX(i), p.getY(i), p.getZ(i), n.getX(i), n.getY(i), n.getZ(i)]; abs(b) > 0.7 ? u.setXY(i, x + versatz, hoch - z) : abs(a) > abs(c) ? u.setXY(i, -z * Math.sign(a) + versatz, y + hoch + seite) : u.setXY(i, x * Math.sign(c) + versatz, y + hoch); f[i] = futter && abs(b) > 0.7 ? (Math.sign(b) === futter ? 1 : 0) : a * x + c * z < -0.01 ? 1 : 0; } g.setAttribute("futter", new THREE.BufferAttribute(f, 1)); return g; };
 
   // Satin: feine Webung längs, Glanz quer
   const sc = document.createElement("canvas"); sc.width = 512; sc.height = 4; const sg = sc.getContext("2d");
@@ -126,8 +134,8 @@ export function baueSzene(canvas) {
     s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying float bandHoehe;uniform float gold,goldKraft;").replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n{float g=(bandHoehe-gold)*(bandHoehe>gold?5.:1.7);totalEmissiveRadiance+=vec3(1.,.5,.1)*goldKraft*exp(-g*g);}"); };
 
   const paket = new THREE.Group(), deckel = new THREE.Group();
-  const koerper = new THREE.Mesh(bekleben(ring(B, 0.06, H), 0.3), papier), grund = new THREE.Mesh(bekleben(platte(B - 0.05, 0.06), 0, 1), papier);
-  const kranz = new THREE.Mesh(bekleben(ring(LB, 0.06, LH), 0.85), papier), decke = new THREE.Mesh(bekleben(platte(LB, 0.08), 0.15, -1), papier);
+  const koerper = new THREE.Mesh(bekleben(ring(B, 0.06, H), 0.3, 0.02, 0, 1), papier), grund = new THREE.Mesh(bekleben(platte(B - 0.05, 0.06), 0, 0, 1), papier);
+  const kranz = new THREE.Mesh(bekleben(ring(LB, 0.06, LH), 0.3, 1.05), papier), decke = new THREE.Mesh(bekleben(platte(LB, 0.08), 0.3, 1.34, -1), papier);
   kranz.position.y = -LH; decke.position.y = -0.06; deckel.add(kranz, decke); deckel.position.y = OBEN;
   [koerper, grund, kranz, decke].forEach(m => { m.castShadow = m.receiveShadow = true; });
   const folie = new THREE.MeshPhysicalMaterial({ color: 0xe6b04a, metalness: 1, roughness: 0.24, envMapIntensity: 1.25 }), borte = (b, h, y, an) => { const m = new THREE.Mesh(ring(b, 0.05, h), folie); m.position.y = y; m.castShadow = m.receiveShadow = true; an.add(m); };
@@ -241,7 +249,7 @@ export function baueSzene(canvas) {
   const gleise = [-1, 1].map(k => { const m = band(130, gleisMat); m.visible = false; m.ende = [k * 0.2, 0.05]; paket.add(m); m.wachse = (g, zeit) => m.legen(s => { const l = s * g * wegL[4], a = wegBei(l - 0.05), b = wegBei(l), c = wegBei(l + 0.05), n = weich((l - wegL[1] + 3.2) / (wegL[4] - wegL[1] + 3.2)), frei = (1 - n) * sin(l * 1.7 + k + zeit) * 0.05;
     return [misch(k * 0.3, m.ende[0], n) + frei, (a[1] + b[1] + c[1]) / 3, (a[0] + b[0] + c[0]) / 3, misch(0.11, m.ende[1], n), 0, 0]; }); return m; });
 
-  let katzen = null; const katzenDa = fetch(new URL(`medien/katze.bin${new URL(import.meta.url).search}`, import.meta.url)).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(d => { katzen = baueKatzen(d, H); }).catch(e => console.warn("Katzen fehlen", e));
+  let katzen = null; const katzenDa = Promise.all(["katze", "alma"].map(async n => { const r = await fetch(new URL(`medien/${n}.bin${new URL(import.meta.url).search}`, import.meta.url)); if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })).then(d => { katzen = baueKatzen(...d, H); }).catch(e => console.warn("Katzen fehlen", e));
 
   // ---------- Ticket ----------
   const KANTE = 1255 / 1836, TB = 1.5, TH = 2.55, ticket = new THREE.Group(); ticket.visible = false; // kommt später in den Raum aus halle.js
