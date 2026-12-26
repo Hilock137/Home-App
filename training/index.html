@@ -401,6 +401,7 @@ td.del svg{width:16px;height:16px}
     <div class="legend" id="wc-legend"></div>
     <div class="wcbox" id="wc-box"><svg id="wc-svg" viewBox="0 0 340 170"></svg><div class="wtip hidden" id="wc-tip"></div></div>
     <div class="empty hidden" id="wc-empty"></div>
+    <div id="wc-list" style="margin-top:12px;max-height:300px;overflow-y:auto"></div>
   </div>
   <div class="measure">
     <div><b>Körpermaße</b><div class="small mut">Maßband auf Nabelhöhe, morgens, entspannt ausatmen</div></div>
@@ -1227,7 +1228,16 @@ document.getElementById("kg-in").addEventListener("change",e=>{ const v=parseFlo
 let wcPts=[], chartMode="kg";
 document.getElementById("wc-kg").onclick=()=>{ chartMode="kg"; renderWeightChart(); };
 document.getElementById("wc-cm").onclick=()=>{ chartMode="cm"; renderWeightChart(); };
+// Monatsliste unter dem Diagramm: Durchschnitt je Monat, neuester zuerst
+function renderWeightList(){
+  const m=new Map();
+  if(chartMode==="kg") kgLog().slice().sort((a,b)=>b.t-a.t).forEach(e=>{
+    const k=new Date(e.t).toLocaleDateString("de-DE",{month:"long",year:"numeric"}); (m.get(k)||m.set(k,[]).get(k)).push(e.kg); });
+  document.getElementById("wc-list").innerHTML = m.size? '<b>Verlauf</b><div class="small mut">Monatsdurchschnitt</div>'+[...m].map(([k,v])=>
+    `<div class="rvrow"><span>${k}</span><b>${(v.reduce((a,x)=>a+x,0)/v.length).toLocaleString("de-DE",{minimumFractionDigits:1,maximumFractionDigits:1})} kg</b></div>`).join("") : "";
+}
 function renderWeightChart(){
+  renderWeightList();
   const svg=document.getElementById("wc-svg"), box=document.getElementById("wc-box"), empty=document.getElementById("wc-empty"), sum=document.getElementById("wc-sum");
   const isKg=chartMode==="kg", unit=isKg?"kg":"cm";
   document.getElementById("wc-kg").classList.toggle("on",isKg); document.getElementById("wc-cm").classList.toggle("on",!isKg);
@@ -1335,9 +1345,27 @@ document.getElementById("bk-paste").onclick=()=>{
   document.getElementById("bk-restore").classList.remove("hidden");
   document.getElementById("bk-msg").textContent=""; ta.focus();
 };
+// Gewichtsverlauf ergänzen: {app:"trainingsapp-gewicht", data:[["JJJJ-MM-TT",kg],…], entfernen:[falsche Werte]}
+// Alles andere (Trainings, Stufen, Maße) bleibt unverändert.
+function importKg(obj, msg){
+  const neu=(Array.isArray(obj.data)?obj.data:[]).map(([d,kg])=>({t:new Date(d+"T12:00:00").getTime(),kg:+kg}))
+    .filter(e=>isFinite(e.t) && e.kg>=40 && e.kg<=200);
+  if(!neu.length){ msg.textContent="Im Text stehen keine gültigen Gewichtswerte."; return; }
+  confirmBox("Gewichtsverlauf übernehmen?", `${neu.length} Werte werden ergänzt. Trainings und Maße bleiben unverändert.`, "Übernehmen", ()=>{
+    const weg=new Set(obj.entfernen||[]), tage=new Set(neu.map(e=>dayKey(e.t)));
+    const l=kgLog().filter(e=>!weg.has(e.kg) && !tage.has(dayKey(e.t))).concat(neu).sort((a,b)=>a.t-b.t);
+    try{ localStorage.setItem("tapp_kglog",JSON.stringify(l.slice(-1000))); }
+    catch(e){ msg.textContent="Speichern fehlgeschlagen – Speicher nicht verfügbar."; return; }
+    setNum("kg",l[l.length-1].kg);
+    msg.textContent=`✓ ${neu.length} Gewichtswerte übernommen.`;
+    document.getElementById("bk-text").classList.add("hidden"); document.getElementById("bk-restore").classList.add("hidden");
+    renderStats(); renderToday();
+  });
+}
 document.getElementById("bk-restore").onclick=()=>{
   const msg=document.getElementById("bk-msg"); let obj;
   try{ obj=JSON.parse(document.getElementById("bk-text").value.trim()); }catch(e){ msg.textContent="Das ist kein gültiges Backup."; return; }
+  if(obj && obj.app==="trainingsapp-gewicht"){ importKg(obj, msg); return; }
   if(!obj || obj.app!=="trainingsapp" || typeof obj.data!=="object"){ msg.textContent="Das ist kein Backup dieser App."; return; }
   let n=0; try{ n=JSON.parse(obj.data.tapp_hist||"[]").length; }catch(e){}
   confirmBox("Backup wiederherstellen?", `Backup vom ${new Date(obj.date).toLocaleDateString("de-DE")} mit ${n} Trainings. Deine aktuellen Daten in diesem Browser werden dabei ersetzt.`, "Wiederherstellen", ()=>{
