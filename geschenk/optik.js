@@ -10,7 +10,10 @@ export function baueOptik() {
       void main(){vec2 d=q-mitte;float r=dot(d,d),z=h(gl_FragCoord.xy+fract(zeit)*61.);vec3 c=vec3(0.);float w=tempo*smoothstep(.03,.42,r)*.17;
       if(tempo<.001)c=8.*vec3(texture2D(bild,q+d*r*.010).r,texture2D(bild,q).g,texture2D(bild,q-d*r*.010).b); // steht die Kamera, genügt eine Probe
       else for(int i=0;i<8;i++){float k=(float(i)+z)/8.;vec2 p=q-d*w*k;c+=vec3(texture2D(bild,p+d*r*.010).r,texture2D(bild,p).g,texture2D(bild,p-d*r*.010).b);}
-      c=max(c/8.,vec3(0.));float l=dot(c,vec3(.2,.7,.1));c=mix(c,c*vec3(.86,1.02,1.12),1.-smoothstep(.0,.35,l));c*=1.-smoothstep(.12,.62,r)*.62;
+      c=max(c/8.,vec3(0.));
+      float ruhig=1.-smoothstep(0.,.25,tempo);if(ruhig>0.){vec2 e=1./vec2(textureSize(bild,0));float m=max(texture2D(bild,q).g,0.),n=.25*(max(texture2D(bild,q+vec2(e.x,0.)).g,0.)+max(texture2D(bild,q-vec2(e.x,0.)).g,0.)+max(texture2D(bild,q+vec2(0.,e.y)).g,0.)+max(texture2D(bild,q-vec2(0.,e.y)).g,0.));
+      c*=clamp(1.+ruhig*.6*(m-n)/(max(m,n)+.02),.7,1.35);} // steht das Bild, Kanten nachschärfen (auf dem Handy wird es kleiner gerechnet)
+      float l=dot(c,vec3(.2,.7,.1));c=mix(c,c*vec3(.86,1.02,1.12),1.-smoothstep(.0,.35,l));c*=1.-smoothstep(.12,.62,r)*.62;
       gl_FragColor=vec4(c,1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>

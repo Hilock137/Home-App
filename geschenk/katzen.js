@@ -43,13 +43,16 @@ export function baueKatzen(d, da, RAND) {
     s.uniforms.eigenlicht = eigenlicht;
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute float schale,lang,ecke;varying float vS,vL,vE;varying vec3 vR;").replace("#include <begin_vertex>", "vec3 transformed=position+normal*schale*lang*.017+vec3(-.02,-.008,0.)*schale*schale*lang;vS=schale;vL=lang;vE=ecke;vR=position;");
     s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vS,vL,vE;varying vec3 vR;uniform vec3 eigenlicht;float zufall(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}")
-      .replace("#include <color_fragment>", `vec3 fk=vR*150.,fz=floor(fk);float haar=zufall(fz);if(vS>.01&&(vL<.12||length(fract(fk)-.5)>.78*(1.-vS*.72)||haar<vS*.8))discard;
-        vec3 fell=pow(max(vColor.rgb,vec3(0.)),vec3(2.2)); // am Dreiecksrand kann die Farbe knapp unter null liegen; pow wird dann ungültig, und der Lichtschein verteilt das als schwarze Blöcke im Bild
-        diffuseColor.rgb*=fell*mix(mix(.7,1.,smoothstep(0.,.5,vS)),1.,1.-vL)*(.86+.28*haar)*vE;`)
+      .replace("#include <color_fragment>", `vec3 fk=vR*vec3(125.,185.,240.),fz=floor(fk); // schmale Strähnen statt Würfel
+        vec3 fw=fwidth(fk);float nah=1.-smoothstep(.3,.85,min(max(fw.x,fw.y),max(fw.y,fw.z))),haar=zufall(fz);if(vS>.01&&(vL<.12||length(fract(fk)-.5)>.78*(1.-vS*.72)||haar<vS*.8))discard;haar=mix(.5,haar,.25+.75*nah); // sind die Strähnen kleiner als ein Bildpunkt, würde ihr Muster nur rauschen und flimmern
+        vec3 vf=max(vColor.rgb,vec3(0.));float bunt=max(vf.r,max(vf.g,vf.b))-min(vf.r,min(vf.g,vf.b)); // die Farben liegen nur an den Netzpunkten: Grenze zwischen Schwarz und Weiß hier scharf ziehen, Haar für Haar
+        vf=mix(mix(vec3(.155,.15,.17),vec3(.97,.963,.97),smoothstep(.47,.6,vf.g+(haar-.5)*.26)),vf,smoothstep(.05,.14,bunt));
+        vec3 fell=pow(vf,vec3(2.2))*mix(.55+1.1*haar,1.,smoothstep(.2,.6,vf.g)); // am Dreiecksrand kann die Farbe knapp unter null liegen; pow wird dann ungültig, und der Lichtschein verteilt das als schwarze Blöcke im Bild
+        diffuseColor.rgb*=fell*mix(mix(mix(.68,.52,nah),mix(1.,1.06,nah),smoothstep(0.,.6,vS)),1.,1.-vL)*(.76+.46*haar)*vE;`)
       .replace("#include <opaque_fragment>", "float kante=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),2.6);outgoingLight+=(diffuseColor.rgb*.5+.035)*kante*(reflectedLight.directDiffuse+reflectedLight.indirectDiffuse+.25);outgoingLight+=(diffuseColor.rgb+.012)*eigenlicht*(.45+.55*clamp(dot(normal,normalize(vec3(.25,.75,.6))),0.,1.));\n#include <opaque_fragment>\ngl_FragColor.rgb=min(max(gl_FragColor.rgb,vec3(0.)),vec3(30.));");
   };
   const augeGeo = new THREE.SphereGeometry(0.0285, 20, 14), augeMat = (farbe, pupille = [0.3, 0.74]) => new THREE.ShaderMaterial({ uniforms: { iris: { value: new THREE.Color(farbe) }, pupille: { value: new THREE.Vector2(...pupille) }, hell: { value: 1 } }, vertexShader: "varying vec3 r;void main(){r=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-    fragmentShader: "uniform vec3 iris;uniform float hell;uniform vec2 pupille;varying vec3 r;void main(){vec2 q=r.zy;float w=length(q);vec3 c=mix(iris*1.25,iris*.45,smoothstep(.2,.82,w));c=mix(vec3(.004),c,smoothstep(.85,1.1,length(q/pupille)));c=mix(c,vec3(.01),smoothstep(.74,.86,w));c*=hell;c+=vec3(1.)*(smoothstep(.2,.1,length(q-vec2(.26,.34)))+.35*smoothstep(.12,.05,length(q+vec2(.25,.3))))*hell;gl_FragColor=vec4(c,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}" });
+    fragmentShader: "uniform vec3 iris;uniform float hell;uniform vec2 pupille;varying vec3 r;void main(){vec2 q=r.zy;float w=length(q);float a=atan(q.y,q.x);vec3 c=mix(iris*1.35,iris*.5,smoothstep(.25,.8,w))*(.86+.2*sin(a*31.+sin(a*7.)*2.)*smoothstep(.2,.5,w)+.1*sin(a*53.));c=mix(vec3(.004),c,smoothstep(.95,1.06,length(q/pupille)));c=mix(c,vec3(.006),smoothstep(.76,.82,w));c*=hell;c+=vec3(1.)*(smoothstep(.2,.1,length(q-vec2(.26,.34)))+.35*smoothstep(.12,.05,length(q+vec2(.25,.3))))*hell;gl_FragColor=vec4(c,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}" });
   // Mütze: gebogener Filzkegel, Pelzrand, Bommel
   const filz = new THREE.MeshStandardMaterial({ color: 0xc21325, roughness: 0.9, envMapIntensity: 0.7 }), wolle = new THREE.MeshStandardMaterial({ color: 0xf6f1ea, roughness: 1 });
   const kegel = new THREE.CylinderGeometry(0.012, 0.088, 0.24, 22, 12, true); { const a = kegel.attributes.position; for (let i = 0; i < a.count; i++) { const h = a.getY(i) / 0.24 + 0.5, k = h * h; a.setXYZ(i, a.getX(i) - 0.075 * k, h * 0.2 - 0.11 * k * h, a.getZ(i) + 0.1 * k); } kegel.computeVertexNormals(); }
@@ -59,6 +62,12 @@ export function baueKatzen(d, da, RAND) {
     [1, -1].forEach(z => { for (let i = 0; i < viele; i++) { const h = i / (viele - 1) * 2 - 1, lang = viele > 3, L = lang ? 1.12 + 0.16 * sin(i * 2.4) : 1; haar([0.132, -0.045 + h * 0.013, z * 0.036], [0.15, -0.03 + h * 0.02, z * 0.13 * L], [0.1 - i * 0.004, -0.05 + h * 0.05 - (lang ? 0.03 : 0), z * 0.19 * L]); }
       if (brauen) [0, 1, 2].forEach(i => haar([0.112, 0.045, z * (0.046 + i * 0.006)], [0.14 - i * 0.01, 0.09 + i * 0.008, z * (0.05 + i * 0.022)], [0.1 - i * 0.02, 0.105 + i * 0.004, z * (0.085 + i * 0.035)])); });
     g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(q), 3)); return g; }, bart = haare(3), bartLang = haare(8), bartFern = haare(5, false); // von weit weg wirken dichte Haare wie Striche
+  // Nase mit Nasenlöchern und Mundlinie als eigenes kleines Netz: gemalt wären sie so grob wie das Fellnetz
+  const mundTeile = (nase, dunkel) => { const pos = [], nor = [], col = [], nimm = (g, f) => { g = g.toNonIndexed(); g.computeVertexNormals(); const a = g.attributes.position, b = g.attributes.normal, c = new THREE.Color(f); for (let i = 0; i < a.count; i++) { pos.push(a.getX(i), a.getY(i), a.getZ(i)); nor.push(b.getX(i), b.getY(i), b.getZ(i)); col.push(c.r, c.g, c.b); } };
+    const n = new THREE.SphereGeometry(1, 20, 14), a = n.attributes.position; for (let i = 0; i < a.count; i++) { const x = a.getX(i), y = a.getY(i), z = a.getZ(i); a.setXYZ(i, 0.1535 + x * 0.0085 - y * 0.003, -0.027 + y * 0.0105, z * 0.0175 * (0.68 + 0.42 * y)); } nimm(n, nase); // oben breit, unten spitz
+    [1, -1].forEach(z => { const l = new THREE.SphereGeometry(1, 8, 6); l.scale(0.0022, 0.0022, 0.0036); l.rotateX(z * 0.5); l.translate(0.1613, -0.0285, z * 0.0072); nimm(l, dunkel);
+      nimm(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0.1545, -0.036, 0], [0.156, -0.05, z * 0.0006], [0.1575, -0.0585, z * 0.009], [0.1545, -0.0615, z * 0.02], [0.146, -0.0565, z * 0.032]].map(v => new THREE.Vector3(...v))), 14, 0.0013, 5), dunkel); });
+    const g = new THREE.BufferGeometry(); [["position", pos], ["normal", nor], ["color", col]].forEach(([k, v]) => g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(v), 3))); return g; }, mundHell = mundTeile(0xd9808c, 0x6b3a40), mundDunkel = mundTeile(0x4a3d40, 0x060505), mundMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.38, envMapIntensity: 0.8 });
   const gruppe = new THREE.Group();
 
   const macheTier = (kz, gruppe, fell = pelz, netzart = "pelze") => {
@@ -70,6 +79,7 @@ export function baueKatzen(d, da, RAND) {
     [1, -1].forEach(z => { am(new THREE.Mesh(augeGeo, mat), 0.106, 0.014, z * 0.05).rotation.y = -z * 0.36; });
     if (kz.alma) ks[3].children.forEach(a => a.scale.setScalar(1.12)); // große runde Augen
     if (kz.proeppi) ks[3].scale.set(1.03, 1, 1.13); // breiter Katerkopf
+    am(new THREE.Mesh(kz.fell ? mundDunkel : mundHell, mundMat), 0, 0, 0);
     const hut = am(new THREE.Group(), -0.03, 0.108, 0), hk = new THREE.Mesh(kegel, filz), hr = new THREE.Mesh(rand, wolle), hb = new THREE.Mesh(bommel, wolle); hr.rotation.x = PI / 2; hb.position.set(-0.078, 0.088, 0.108); hut.add(hk, hr, hb); hut.rotation.set(0.12, 0, 0.16); if (kz.alma) { hut.scale.setScalar(0.74); hut.position.y += 0.012; } // ihre großen Ohren bleiben frei
     if (kz.proeppi) hut.scale.setScalar(0.82);
     [hk, hr, hb].forEach(x => { x.castShadow = true; });
