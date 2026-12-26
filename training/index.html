@@ -1356,8 +1356,12 @@ function importKg(obj, msg){
     const l=kgLog().filter(e=>!weg.has(e.kg) && !tage.has(dayKey(e.t))).concat(neu).sort((a,b)=>a.t-b.t);
     try{ localStorage.setItem("tapp_kglog",JSON.stringify(l.slice(-1000))); }
     catch(e){ msg.textContent="Speichern fehlgeschlagen – Speicher nicht verfügbar."; return; }
-    setNum("kg",l[l.length-1].kg);
-    msg.textContent=`✓ ${neu.length} Gewichtswerte übernommen.`;
+    const akt=l[l.length-1].kg;
+    setNum("kg",akt);
+    // Trainings, die mit einem falschen Wert gespeichert wurden, auf das aktuelle Gewicht umrechnen
+    let n=0; const h=store.get().map(r=>{ if(!weg.has(r.kg)) return r; n++; return {...r,kg:akt,kcal:Math.round((r.kcal||0)*akt/r.kg)}; });
+    if(n) try{ localStorage.setItem("tapp_hist",JSON.stringify(h)); }catch(e){}
+    msg.textContent=`✓ ${neu.length} Gewichtswerte übernommen${n?`, ${n} Training${n===1?"":"s"} korrigiert`:""}.`;
     document.getElementById("bk-text").classList.add("hidden"); document.getElementById("bk-restore").classList.add("hidden");
     renderStats(); renderToday();
   });
