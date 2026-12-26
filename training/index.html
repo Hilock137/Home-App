@@ -34,7 +34,7 @@ h2{font-size:26px;font-weight:700;text-transform:uppercase}
 .chip.core{color:var(--vio);background:#b18cff1a}
 
 /* Mode cards */
-.modes{display:grid;gap:12px;margin:20px 0 22px}
+.modes{display:grid;gap:12px;margin:14px 0 0}
 .mode{position:relative;text-align:left;border-radius:20px;padding:20px;background:var(--card);border:1px solid var(--line);overflow:hidden;min-height:130px}
 .mode .big{font-family:"Barlow Condensed";font-size:30px;font-weight:800;text-transform:uppercase;line-height:1}
 .mode p{color:var(--mut);font-size:14px;margin-top:6px;max-width:62%}
@@ -84,6 +84,46 @@ h2{font-size:26px;font-weight:700;text-transform:uppercase}
 .gnum{position:absolute;inset:0;display:grid;place-items:center;font-family:"Barlow Condensed";font-size:26px;font-weight:800}
 .gtxt{font-size:15px;font-weight:600;margin-top:3px}
 .gstreak{font-size:13px;color:var(--mut);margin-top:4px}
+/* Reiter auf der Startseite */
+.gear{position:absolute;top:18px;right:16px;font-size:20px}
+#v-home{position:relative}
+.seg.tabs{display:flex;margin:14px 0}
+.seg.tabs button{flex:1;padding:9px 4px;font-size:14px}
+.wchart .kgrow{margin:8px 0 12px;padding:0;border:0;background:none}
+#wc-months{margin-top:12px}
+#wc-months summary{font-size:13.5px;font-weight:600;color:var(--mut);cursor:pointer}
+/* Wochenkarte, Modi, Listen, Gewicht */
+.weekcard{margin-top:14px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px}
+.wkhead{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.wkhead .gtxt{margin:0}
+.wkhead .gnum{position:static;display:block;color:var(--acc)}
+.weekcard .week{margin:10px 0 8px}
+.weekcard .wd{background:var(--card2);padding:7px 2px;text-align:center}
+.weekcard .wd.opt{border-style:dashed}
+.modes{grid-template-columns:1fr 1fr}
+.modes .mode{min-height:190px;padding:16px;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start}
+.modes .mode .big{font-size:25px}
+.modes .mode p{max-width:100%}
+.modes .mode .fig{right:-10px;width:110px;height:92px}
+.tlist{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.li{border-bottom:1px solid #22262d}
+.li:last-child{border-bottom:0}
+.li summary,.li.rec{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:11px 14px;list-style:none;cursor:pointer}
+.li.rec{cursor:default}
+.li summary::-webkit-details-marker{display:none}
+.lm{min-width:0}
+.lm b{display:block;font-size:14.5px}
+.lm small,.lv small{color:var(--mut);font-size:12px;font-weight:500}
+.lv{font-family:"Barlow Condensed";font-size:22px;font-weight:700;white-space:nowrap}
+.ld{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;padding:0 14px 12px;font-size:13px;color:var(--mut)}
+.ldel{margin-left:auto;color:var(--acc2);font-size:13px;font-weight:600;padding:6px 0}
+.kgbig{text-align:center;margin:12px 0 10px}
+.kgnow{display:inline-flex;align-items:baseline;gap:6px}
+.kgnow input{width:3.1ch;box-sizing:content-box;background:transparent;border:0;border-bottom:2px solid var(--line);text-align:right;color:var(--txt);font-family:"Barlow Condensed";font-size:64px;font-weight:800;line-height:1;padding:0}
+.kgnow span{color:var(--mut);font-size:18px}
+.kggoal{display:flex;justify-content:center;align-items:center;gap:6px;margin-top:10px;font-size:14px;color:var(--mut)}
+.kggoal input{width:64px;height:34px;border-radius:9px;border:1px solid var(--line);background:var(--card2);color:var(--txt);text-align:center;font-size:16px;font-weight:600}
+.kggoal b{color:#5ec8ff;margin-left:6px}
 /* Gewichtsdiagramm */
 .wchart{margin-top:18px}
 .legend{display:flex;gap:14px;font-size:12px;color:var(--mut);margin:0 0 6px}
@@ -357,52 +397,52 @@ td.del svg{width:16px;height:16px}
 
 <!-- HOME -->
 <section id="v-home" class="wrap">
+  <button class="iconbtn gear" id="btn-settings" aria-label="Einstellungen">⚙️</button>
   <a href="../#/sport/workout" class="iconbtn" aria-label="Zurück zu Unser Zuhause" style="margin-bottom:14px;width:auto;padding:0 12px;gap:6px;display:inline-flex;align-items:center;font-size:14px;font-weight:600;text-decoration:none;color:var(--txt)">‹ Zuhause</a>
   <div class="mut small" style="text-transform:uppercase;letter-spacing:1px;font-weight:600">Trainingsapp</div>
-  <h1 style="margin-top:4px">Bereit für<br>dein Workout?</h1>
+  <h1 id="home-title" style="margin-top:4px">Bereit für<br>dein Workout?</h1>
+  <div class="seg tabs" id="home-tabs"><button data-tab="train" class="on">Training</button><button data-tab="prog">Fortschritt</button><button data-tab="hist">Verlauf</button></div>
+  <div class="pane" data-pane="train">
   <div class="today" id="today"></div>
   <div class="gcurb hidden" id="gcur-home"></div>
-  <div class="week" id="week"></div>
-  <div class="small mut" style="margin-top:6px">* Bonus-Tag (optional) · Plan: 5× pro Woche + 1 optional</div>
+  <div class="weekcard">
+    <div class="wkhead"><div class="gtxt" id="g-txt"></div><div class="gnum" id="g-num">0/5</div></div>
+    <div class="week" id="week"></div>
+    <div class="small mut" id="g-streak"></div>
+  </div>
   <div class="modes">
     <button class="mode home" data-go="list">
       <div class="big">Zu Hause</div>
-      <p>10-Minuten-Workouts ohne Equipment – mit Timer &amp; Animation</p>
+      <p>10 Minuten, ohne Geräte</p>
       <svg class="fig" viewBox="0 0 240 200" data-fig="hampellow" data-mini="1"></svg>
     </button>
     <button class="mode gym" data-go="gym">
-      <span class="badge">Neu</span>
       <div class="big">Fitnessraum</div>
-      <p>4 Einheiten à ca. 60 Min – passend zu deinen Geräten</p>
+      <p>4 Einheiten, ca. 60 Min</p>
       <svg class="fig" viewBox="0 0 240 200" data-fig="kniebeugen" data-mini="1"></svg>
     </button>
   </div>
-  <div class="goal">
-    <div class="gring"><svg viewBox="0 0 84 84"><circle cx="42" cy="42" r="34" fill="none" stroke="#2a2f37" stroke-width="9"/><circle id="g-arc" cx="42" cy="42" r="34" fill="none" stroke="#c6f432" stroke-width="9" stroke-linecap="round" stroke-dasharray="213.6" stroke-dashoffset="213.6" transform="rotate(-90 42 42)"/></svg><div class="gnum" id="g-num">0/5</div></div>
-    <div style="flex:1;min-width:0">
-      <div class="tlabel">Wochenziel</div>
-      <div class="gtxt" id="g-txt"></div>
-      <div class="gstreak" id="g-streak"></div>
-    </div>
   </div>
+  <div class="pane hidden" data-pane="prog">
   <div class="review hidden" id="review"></div>
   <div class="stats">
     <div class="stat"><b id="st-week">0</b><span>Workouts diese Woche</span></div>
     <div class="stat"><b id="st-kcal">0</b><span>kcal diese Woche</span></div>
     <div class="stat"><b id="st-total">0</b><span>Workouts gesamt</span></div>
   </div>
-  <div class="kgrow">
-    <div><b>Körpergewicht</b><div class="small mut">wird mit jedem Training gespeichert</div></div>
-    <div class="kgbox"><button id="kg-m" aria-label="weniger">−</button><input id="kg-in" type="text" inputmode="decimal" step="0.1" min="40" max="200" aria-label="Körpergewicht in kg"><span class="mut small">kg</span><button id="kg-p" aria-label="mehr">+</button></div>
-  </div>
   <div class="wchart">
     <div class="histhead" style="margin-bottom:4px"><h2 id="wc-title">Körperwerte</h2><div class="seg"><button id="wc-kg" class="on">Gewicht</button><button id="wc-cm">Taille</button></div></div>
+  <div class="kgbig" id="kgbig">
+    <label class="kgnow"><input id="kg-in" type="text" inputmode="decimal" aria-label="Körpergewicht in kg, zum Ändern antippen"><span>kg</span></label>
+    <div class="small mut">Antippen zum Eintragen</div>
+    <label class="kggoal">Ziel <input id="goal-in" type="text" inputmode="decimal" placeholder="–" aria-label="Zielgewicht in kg"> kg<b id="goal-left"></b></label>
+  </div>
     <div class="small mut" id="wc-sum" style="margin-bottom:6px"></div>
     <div class="seg" id="wc-range" style="margin-bottom:8px"><button data-d="7">Woche</button><button data-d="31">Monat</button><button data-d="365">Jahr</button><button data-d="0" class="on">Insgesamt</button></div>
     <div class="legend" id="wc-legend"></div>
     <div class="wcbox" id="wc-box"><svg id="wc-svg" viewBox="0 0 340 170"></svg><div class="wtip hidden" id="wc-tip"></div></div>
     <div class="empty hidden" id="wc-empty"></div>
-    <div id="wc-list" style="margin-top:12px;max-height:300px;overflow-y:auto"></div>
+    <details id="wc-months"><summary>Monatswerte anzeigen</summary><div id="wc-list" style="margin-top:8px;max-height:300px;overflow-y:auto"></div></details>
   </div>
   <div class="measure">
     <div><b>Körpermaße</b><div class="small mut">Maßband auf Nabelhöhe, morgens, entspannt ausatmen</div></div>
@@ -413,26 +453,19 @@ td.del svg{width:16px;height:16px}
     </div>
     <div class="small mut" id="ms-info" style="margin-top:8px;line-height:1.45"></div>
   </div>
+  </div>
+  <div class="pane hidden" data-pane="hist">
   <div class="hist">
-    <div class="histhead"><h2>Verlauf</h2><span class="small mut" id="hist-count"></span></div>
-    <div class="tablewrap">
-      <table>
-        <thead><tr><th>Datum</th><th>Workout</th><th class="r">Stufe</th><th class="r">kcal</th><th class="r">Bew.</th><th class="r">kg</th><th></th></tr></thead>
-        <tbody id="hist-body"></tbody>
-      </table>
-    </div>
+    <div class="histhead"><h2>Trainings</h2><span class="small mut" id="hist-count"></span></div>
+    <div class="tlist" id="hist-body"></div>
     <button class="btn2 hidden" id="hist-more" style="margin-top:8px">Alle anzeigen</button>
   </div>
   <div class="hist">
     <div class="histhead"><h2>Rekorde</h2><span class="small mut">Wiederholungen pro Übung</span></div>
-    <div class="tablewrap">
-      <table>
-        <thead><tr><th>Übung</th><th class="r">Bestwert</th><th class="r">Zeit</th><th class="r">Zuletzt</th><th class="r">Datum</th></tr></thead>
-        <tbody id="rec-body"></tbody>
-      </table>
-    </div>
+    <div class="tlist" id="rec-body"></div>
   </div>
-  <div class="tip"><b>So funktioniert’s:</b> Folge dem Wochenplan und bewerte nach jedem Training, wie anstrengend es war (1–10). Bei 8 bleibt die Stufe, wird’s leichter, steigt die Belastungszeit – das Workout bleibt immer 10 Minuten. Zusammen mit deinem Kaloriendefizit hilft das Krafttraining, Muskeln zu erhalten, während Fett abgebaut wird.</div>
+  </div>
+  <div class="pane hidden" data-pane="set">
   <div class="vcard">
     <h2>Ansage-Stimme</h2>
     <div class="small mut" id="vc-status" style="margin-top:4px"></div>
@@ -443,11 +476,13 @@ td.del svg{width:16px;height:16px}
   <div class="backup">
     <h2>Daten sichern</h2>
     <div class="sync" id="sync-status"></div>
-    <p class="small mut">Mit Cloud-Sync sind Verlauf, Stufen, Gewicht, Maße und Rekorde in deinem Claude-Konto gespeichert und auf jedem Gerät verfügbar, auf dem du angemeldet bist. Das Backup ist eine zusätzliche Sicherung.</p>
+    <p class="small mut" id="bk-info">Verlauf, Stufen, Gewicht, Maße und Rekorde liegen nur auf diesem Gerät. Tippe ab und zu auf „Backup kopieren“ und leg den Text zum Beispiel in einer Notiz ab.</p>
     <div class="hrow"><button id="bk-copy">Backup kopieren</button><button id="bk-paste">Backup einfügen</button></div>
     <textarea id="bk-text" class="hidden" rows="5" spellcheck="false"></textarea>
     <button class="cta hidden" id="bk-restore" style="height:48px;font-size:16px;margin-top:8px">Wiederherstellen</button>
     <div class="small mut" id="bk-msg" style="margin-top:8px"></div>
+  </div>
+  <div class="tip"><b>So funktioniert’s:</b> Folge dem Wochenplan und bewerte nach jedem Training, wie anstrengend es war (1–10). Bei 8 bleibt die Stufe, wird’s leichter, steigt die Belastungszeit – das Workout bleibt immer 10 Minuten. Zusammen mit deinem Kaloriendefizit hilft das Krafttraining, Muskeln zu erhalten, während Fett abgebaut wird.</div>
   </div>
 </section>
 
@@ -1151,20 +1186,15 @@ let histAll=false;
 function renderHistory(){
   const h=store.get().slice().reverse(), body=document.getElementById("hist-body"), more=document.getElementById("hist-more");
   document.getElementById("hist-count").textContent = h.length? `${h.length} Training${h.length===1?"":"s"}` : "";
-  if(!h.length){ body.innerHTML=`<tr><td colspan="7" class="empty">Noch keine Trainings – dein erstes erscheint hier.</td></tr>`; more.classList.add("hidden"); return; }
+  if(!h.length){ body.innerHTML=`<div class="empty">Noch keine Trainings – dein erstes erscheint hier.</div>`; more.classList.add("hidden"); return; }
   const rows = histAll? h : h.slice(0,10);
   const rc = r => r==null?"":r<=5?"#5ec8ff":r<=8?"#c6f432":"#ff6b3d";
   body.innerHTML = rows.map(r=>{
     const d=new Date(r.t), w=WBY[r.id];
     const date=d.toLocaleDateString("de-DE",{day:"2-digit",month:"2-digit",year:"2-digit"});
     const time=d.toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"});
-    return `<tr><td>${date}<span class="dt">${DAYS[d.getDay()]} · ${time}</span></td>
-      <td><span class="wn">${w?w.name:r.id}${r.rounds===2?" ×2":""}</span></td>
-      <td class="r">${r.lvl==null?"–":r.lvl===6?"P":r.lvl}</td>
-      <td class="r">${r.kcal??"–"}</td>
-      <td class="r">${r.rating!=null?`<span class="rb" style="color:${rc(r.rating)}">${r.rating}</span>`:"–"}</td>
-      <td class="r">${r.kg!=null?fmtKg(r.kg):"–"}</td>
-      <td class="del"><button data-del="${r.t}" aria-label="Training löschen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg></button></td></tr>`;
+    return `<details class="li"><summary><span class="lm"><b>${w?w.name:r.id}${r.rounds===2?" ×2":""}</b><small>${DAYS[d.getDay()]}, ${date} um ${time}</small></span><span class="lv">${r.kcal??"–"} <small>kcal</small></span></summary>
+      <div class="ld"><span>Stufe ${r.lvl==null?"–":r.lvl===6?"Profi":r.lvl}</span><span>Anstrengung ${r.rating!=null?`<b style="color:${rc(r.rating)}">${r.rating}</b>`:"–"}</span><span>${r.kg!=null?fmtKg(r.kg)+" kg":""}</span><button class="ldel" data-del="${r.t}">Löschen</button></div></details>`;
   }).join("");
   more.classList.toggle("hidden", h.length<=10);
   more.textContent = histAll? "Weniger anzeigen" : `Alle ${h.length} anzeigen`;
@@ -1202,8 +1232,6 @@ function renderGoal(){
   let streak=0, d=new Date(cur);
   if(nowCount<STREAK_MIN) d.setDate(d.getDate()-7);
   while((counts[mondayOf(d.getTime()).getTime()]||0)>=STREAK_MIN){ streak++; d.setDate(d.getDate()-7); }
-  const frac=Math.min(1,nowCount/WEEK_GOAL);
-  document.getElementById("g-arc").setAttribute("stroke-dashoffset",(213.6*(1-frac)).toFixed(1));
   document.getElementById("g-num").textContent=`${nowCount}/${WEEK_GOAL}`;
   const left=Math.max(0,WEEK_GOAL-nowCount);
   document.getElementById("g-txt").textContent = nowCount>=WEEK_GOAL ? "Wochenziel erreicht! 🎉" : nowCount>=STREAK_MIN ? `Streak gesichert – noch ${left} bis zum vollen Ziel` : `Noch ${left} Workout${left===1?"":"s"} diese Woche`;
@@ -1223,9 +1251,33 @@ function setKg(v){
   v=Math.round(Math.min(200,Math.max(40,v))*10)/10;
   setNum("kg",v); logKg(v,false); renderStats(); renderToday();
 }
-function changeKg(d){ setKg(getKg()+d); }
-[["kg-m",-0.1],["kg-p",0.1]].forEach(([id,d])=>document.getElementById(id).addEventListener("click",()=>changeKg(d)));
+document.getElementById("kg-in").addEventListener("focus",e=>e.target.select());
+const getGoal=()=>getNum("goalkg",0);
+function renderGoalKg(){
+  const g=getGoal(), inp=document.getElementById("goal-in"), d=getKg()-g;
+  if(document.activeElement!==inp) inp.value=g?fmtKg(g):"";
+  document.getElementById("goal-left").textContent = !g? "" : Math.abs(d)<0.05? "erreicht 🎉" : `noch ${fmtKg(Math.abs(d))} kg`;
+}
+document.getElementById("goal-in").addEventListener("change",e=>{
+  const v=parseFloat(String(e.target.value).replace(",","."));
+  if(!e.target.value.trim()) setNum("goalkg",0); else if(v>=40&&v<=200) setNum("goalkg",Math.round(v*10)/10);
+  e.target.blur(); renderGoalKg(); renderWeightChart();
+});
 document.getElementById("kg-in").addEventListener("change",e=>{ const v=parseFloat(String(e.target.value).replace(",",".")); setKg(v); e.target.blur(); });
+// Reiter Training / Fortschritt / Verlauf, Einstellungen über das Zahnrad
+let homeTab="train";
+function showTab(t){
+  if(t!=="set") homeTab=t;
+  document.querySelectorAll("#v-home .pane").forEach(p=>p.classList.toggle("hidden",p.dataset.pane!==t));
+  document.querySelectorAll("#home-tabs button").forEach(b=>b.classList.toggle("on",b.dataset.tab===t));
+  document.getElementById("home-title").innerHTML={train:"Bereit für<br>dein Workout?",prog:"Fortschritt",hist:"Verlauf",set:"Einstellungen"}[t];
+  document.getElementById("home-tabs").classList.toggle("hidden",t==="set");
+  document.getElementById("btn-settings").textContent=t==="set"?"✕":"⚙️";
+  document.getElementById("btn-settings").setAttribute("aria-label",t==="set"?"Einstellungen schließen":"Einstellungen");
+  window.scrollTo(0,0);
+}
+document.querySelectorAll("#home-tabs button").forEach(b=>b.addEventListener("click",()=>showTab(b.dataset.tab)));
+document.getElementById("btn-settings").addEventListener("click",()=>showTab(document.getElementById("home-tabs").classList.contains("hidden")?homeTab:"set"));
 let wcPts=[], chartMode="kg", wcDays=0;   // Zeitraum in Tagen, 0 = insgesamt
 document.querySelectorAll("#wc-range button").forEach(b=>b.addEventListener("click",()=>{
   wcDays=+b.dataset.d;
@@ -1240,11 +1292,13 @@ function renderWeightList(){
   const m=new Map();
   if(chartMode==="kg") kgLog().slice().sort((a,b)=>b.t-a.t).forEach(e=>{
     const k=new Date(e.t).toLocaleDateString("de-DE",{month:"long",year:"numeric"}); (m.get(k)||m.set(k,[]).get(k)).push(e.kg); });
-  document.getElementById("wc-list").innerHTML = m.size? '<b>Verlauf</b><div class="small mut">Monatsdurchschnitt</div>'+[...m].map(([k,v])=>
+  document.getElementById("wc-list").innerHTML = m.size? '<div class="small mut">Monatsdurchschnitt</div>'+[...m].map(([k,v])=>
     `<div class="rvrow"><span>${k}</span><b>${(v.reduce((a,x)=>a+x,0)/v.length).toLocaleString("de-DE",{minimumFractionDigits:1,maximumFractionDigits:1})} kg</b></div>`).join("") : "";
 }
 function renderWeightChart(){
   renderWeightList();
+  renderGoalKg();
+  document.getElementById("kgbig").classList.toggle("hidden",chartMode!=="kg");
   const svg=document.getElementById("wc-svg"), box=document.getElementById("wc-box"), empty=document.getElementById("wc-empty"), sum=document.getElementById("wc-sum");
   const isKg=chartMode==="kg", unit=isKg?"kg":"cm";
   document.getElementById("wc-kg").classList.toggle("on",isKg); document.getElementById("wc-cm").classList.toggle("on",!isKg);
@@ -1261,11 +1315,14 @@ function renderWeightChart(){
   const W=340,H=170,L=34,R=8,T=10,B=22;
   const t0=pts[0].t, t1=pts[pts.length-1].t||t0+1, span=Math.max(1,t1-t0);
   let lo=Math.min(...pts.map(p=>Math.min(p.kg,p.ma))), hi=Math.max(...pts.map(p=>Math.max(p.kg,p.ma)));
+  const ziel=isKg?getGoal():0;
+  if(ziel){ lo=Math.min(lo,ziel); hi=Math.max(hi,ziel); }
   if(hi-lo<2){ const m=(hi+lo)/2; lo=m-1; hi=m+1; } lo=Math.floor(lo*2)/2-0.5; hi=Math.ceil(hi*2)/2+0.5;
   const X=t=>L+(t-t0)/span*(W-L-R), Y=v=>T+(hi-v)/(hi-lo)*(H-T-B);
   let g="";
   const step=(hi-lo)>6?2:(hi-lo)>3?1:0.5;
   for(let v=Math.ceil(lo/step)*step; v<=hi+1e-9; v+=step){ const y=Y(v); g+=`<line x1="${L}" x2="${W-R}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke="#262a31" stroke-width="1"/><text x="${L-6}" y="${(y+3.5).toFixed(1)}" text-anchor="end" fill="#7d838e" font-size="10" font-family="Inter">${fmtKg(v)}</text>`; }
+  if(ziel) g+=`<line x1="${L}" x2="${W-R}" y1="${Y(ziel).toFixed(1)}" y2="${Y(ziel).toFixed(1)}" stroke="#5ec8ff" stroke-width="1.5" stroke-dasharray="6 4"/><text x="${W-R}" y="${(Y(ziel)-4).toFixed(1)}" text-anchor="end" fill="#5ec8ff" font-size="10" font-family="Inter">Ziel ${fmtKg(ziel)}</text>`;
   const df=t=>new Date(t).toLocaleDateString("de-DE",{day:"2-digit",month:"2-digit",...(span>300*86400000?{year:"2-digit"}:{})});
   g+=`<text x="${L}" y="${H-5}" fill="#7d838e" font-size="10" font-family="Inter">${df(t0)}</text><text x="${W-R}" y="${H-5}" text-anchor="end" fill="#7d838e" font-size="10" font-family="Inter">${df(t1)}</text>`;
   const line=pts.map((p,i)=>`${i?"L":"M"}${X(p.t).toFixed(1)},${Y(p.ma).toFixed(1)}`).join(" ");
@@ -1302,10 +1359,10 @@ function bestFor(ex,sec){ const l=repsLog().filter(r=>r.ex===ex && (sec==null||r
 function renderRecords(){
   const l=repsLog(), body=document.getElementById("rec-body");
   const ids=[...new Set(l.map(r=>r.ex))];
-  if(!ids.length){ body.innerHTML=`<tr><td colspan="5" class="empty">Nach dem Training kannst du deine Wiederholungen eintragen – deine Bestwerte erscheinen hier.</td></tr>`; return; }
+  if(!ids.length){ body.innerHTML=`<div class="empty">Nach dem Training kannst du deine Wiederholungen eintragen – deine Bestwerte erscheinen hier.</div>`; return; }
   body.innerHTML=ids.map(id=>{
     const b=bestFor(id), last=l.filter(r=>r.ex===id).sort((a,c)=>c.t-a.t)[0];
-    return `<tr><td><span class="wn" style="max-width:120px">${EX[id]?EX[id].name:id}</span></td><td class="r"><b>${b.reps}</b></td><td class="r">${b.sec}s</td><td class="r">${last.reps}</td><td class="r">${new Date(b.t).toLocaleDateString("de-DE",{day:"2-digit",month:"2-digit"})}</td></tr>`;
+    return `<div class="li rec"><span class="lm"><b>${EX[id]?EX[id].name:id}</b><small>in ${b.sec} s am ${new Date(b.t).toLocaleDateString("de-DE",{day:"2-digit",month:"2-digit"})}, zuletzt ${last.reps}</small></span><span class="lv">${b.reps} <small>Wdh.</small></span></div>`;
   }).join("");
 }
 function renderRepsForm(w, sec){
@@ -1451,7 +1508,7 @@ function renderToday(){
     const ts=ws+i*86400000, done=hist.some(r=>dayKey(r.t)===dayKey(ts));
     const isToday=dayKey(ts)===dayKey(Date.now()), id=PLAN[d];
     const short = id? WBY[id].name.split(/[ &-]/)[0] : "Pause";
-    html+=`<div class="wd${isToday?" now":""}${done?" done":""}${!id?" off":""}"><b>${DAYS[d]}</b><i>${done?"✓":(id?"•":"–")}</i><span>${short}${PLAN_OPT[d]?"*":""}</span></div>`;
+    html+=`<div class="wd${isToday?" now":""}${done?" done":""}${!id?" off":""}${PLAN_OPT[d]?" opt":""}"><b>${DAYS[d]}</b><i>${done?"✓":(id?"•":"–")}</i><span>${short}</span></div>`;
   });
   document.getElementById("week").innerHTML=html;
 }
@@ -1907,6 +1964,7 @@ async function cloudPull(){
     if(!db||!user){ clearTimeout(timer); setSync("Cloud nicht verfügbar – Daten bleiben lokal gespeichert"); return; }
     const id=await user.id(); if(!id){ clearTimeout(timer); setSync("Nicht angemeldet – Daten bleiben lokal gespeichert"); return; }
     cloud=db; cloudRef=db.collection("data/users/"+id);
+    document.getElementById("bk-info").textContent="Mit Cloud-Sync sind Verlauf, Stufen, Gewicht, Maße und Rekorde in deinem Claude-Konto gespeichert und auf jedem Gerät verfügbar, auf dem du angemeldet bist. Das Backup ist eine zusätzliche Sicherung.";
     await cloudPull(); clearTimeout(timer);
     setInterval(()=>{ trackLocalChange(); if(!seq.length) cloudPush(false); },4000);
     document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible" && !seq.length) cloudPull().catch(()=>{}); else if(document.visibilityState==="hidden"){ trackLocalChange(); cloudPush(false); } });
