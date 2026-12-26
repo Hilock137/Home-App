@@ -36,7 +36,7 @@ const LICHT = kette();
 const stern = (() => { let d = ""; for (let i = 0; i < 10; i++) { const r = i % 2 ? 5.2 : 12.5, a = i * Math.PI / 5 - Math.PI / 2; d += `${i ? "L" : "M"}${z(MITTE + Math.cos(a) * r)} ${z(15 + Math.sin(a) * r)}`; } return `<path d="${d}Z" fill="#F7C948" stroke="#D99A1E" stroke-width=".8" stroke-linejoin="round"/>`; })();
 
 // Dasselbe Paket wie auf der Codeseite, aus der 3D-Szene freigestellt gerechnet; beim Antippen fliegt genau dieses Bild an seinen Platz dort
-export const PAKET = `<img class="gift-bild" src="${new URL("geschenk/paket.webp?v=88", import.meta.url)}" width="1000" height="1000" alt="" decoding="sync" draggable="false">`;
+export const PAKET = `<img class="gift-bild" src="${new URL("geschenk/paket.webp?v=89", import.meta.url)}" width="1000" height="1000" alt="" decoding="sync" draggable="false">`;
 
 let bild = "", an = true;
 export const baumLichter = () => (an = !an);
