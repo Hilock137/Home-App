@@ -1,9 +1,9 @@
 // Geschenk zum Öffnen: Code eingeben, Schleife aufziehen, Trailer, Laken wegziehen, dann das Ticket.
 // Der Inhalt liegt nur verschlüsselt in daten.js; erst der richtige Code entschlüsselt ihn (PBKDF2 + AES-GCM).
 // Aufruf: const { openGeschenk } = await import("./geschenk/geschenk.js"); openGeschenk({ name, onClose });
-import { GESCHENK_DATEN } from "./daten.js?v=79";
-import { baueSzene, weich } from "./szene.js?v=79";
-import { dateien } from "./medien.js?v=79";
+import { GESCHENK_DATEN } from "./daten.js?v=80";
+import { baueSzene, weich, KATZENZEIT, KATZENTON } from "./szene.js?v=80";
+import { dateien } from "./medien.js?v=80";
 
 const normCode = c => String(c || "").replace(/\s+/g, "").toUpperCase();
 const bytes = b => Uint8Array.from(atob(b), c => c.charCodeAt(0));
@@ -111,6 +111,10 @@ function klang(dateien) {
   const huelle = (v, an, ab) => { const g = c.createGain(), t = c.currentTime; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + an); g.gain.exponentialRampToValueAtTime(0.0001, t + an + ab); g.connect(aus); return g; };
   const ton = (f, bis, v, an, ab, art = "sine") => { const o = c.createOscillator(); o.type = art; o.frequency.setValueAtTime(f, c.currentTime); if (bis) o.frequency.exponentialRampToValueAtTime(bis, c.currentTime + an + ab); o.connect(huelle(v, an, ab)); o.start(); o.stop(c.currentTime + an + ab + 0.05); };
   const rausch = (f, v, an, ab) => { const s = c.createBufferSource(), b = c.createBiquadFilter(); s.buffer = buf; s.loop = true; b.type = "bandpass"; b.frequency.value = f; b.Q.value = 0.8; s.connect(b).connect(huelle(v, an, ab)); s.start(); s.stop(c.currentTime + an + ab + 0.05); };
+  // Katzenstimme: Sägezahn durch zwei wandernde Formanten, der Mund geht auf und wieder zu
+  const stimme = (kurve, dauer, v, triller) => { const t = c.currentTime, o = c.createOscillator(), z = c.createOscillator(), zg = c.createGain(), g = c.createGain(); o.type = "sawtooth"; kurve.forEach(([s, f], i) => i ? o.frequency.linearRampToValueAtTime(f, t + s) : o.frequency.setValueAtTime(f, t)); z.frequency.value = triller; zg.gain.value = 14; z.connect(zg).connect(o.frequency);
+    [[700, 1250, 620, 5, 1], [2100, 2700, 1700, 7, 0.55]].forEach(([a, b, d, q, l]) => { const f = c.createBiquadFilter(), k = c.createGain(); f.type = "bandpass"; f.Q.value = q; k.gain.value = l; f.frequency.setValueAtTime(a, t); f.frequency.linearRampToValueAtTime(b, t + dauer * 0.4); f.frequency.linearRampToValueAtTime(d, t + dauer); o.connect(f).connect(k).connect(g); });
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v * 2.4, t + dauer * 0.2); g.gain.setValueAtTime(v * 2.4, t + dauer * 0.55); g.gain.linearRampToValueAtTime(0.0001, t + dauer); g.connect(aus); [o, z].forEach(x => { x.start(t); x.stop(t + dauer + 0.05); }); };
   let flaeche = null;
   return {
     wach: () => c.resume(), pause: () => c.suspend(), stille: (weich = 1) => ruheGeben(weich),
@@ -128,6 +132,10 @@ function klang(dateien) {
     stoff: () => rausch(2600, 0.16, 0.08, 0.9),
     auf: () => { rausch(700, 0.2, 0.05, 0.5); [220, 330, 440, 660].forEach((f, i) => ton(f, 0, 0.07, 1.2 + i * 0.25, 3.2)); },
     zittern: () => { [0, 90, 170, 290, 370, 430, 520, 580, 650, 700].forEach((ms, i) => setTimeout(() => c.state === "running" && (rausch(900 + (i % 3) * 420, 0.05 + i * 0.012, 0.003, 0.06), ton(150 + (i % 2) * 40, 90, 0.05 + i * 0.01, 0.002, 0.05)), ms)); ton(70, 190, 0.1, 0.8, 0.4); },
+    absprung: h => { rausch(1500, 0.1, 0.01, 0.16); ton(190 * h, 95, 0.09, 0.004, 0.09); },
+    pfoten: () => [0, 55].forEach(ms => setTimeout(() => c.state === "running" && (ton(150, 70, 0.16, 0.003, 0.08), rausch(1100, 0.07, 0.003, 0.05)), ms)),
+    gurr: h => stimme([[0, 420 * h], [0.1, 560 * h], [0.24, 690 * h]], 0.26, 0.07, 26),
+    miau: h => stimme([[0, 560 * h], [0.14, 800 * h], [0.34, 760 * h], [0.62, 480 * h]], 0.64, 0.12, 6),
     tauchen: () => { rausch(480, 0.3, 1.3, 0.7); ton(60, 210, 0.16, 1.2, 0.6); },
     schlag: () => { ton(105, 34, 0.75, 0.01, 1.5); rausch(180, 0.22, 0.01, 0.5); },
     sturz: () => { ton(520, 90, 0.05, 0.2, 2.2, "sawtooth"); rausch(1500, 0.22, 0.5, 1.8); },
@@ -157,11 +165,11 @@ function klang(dateien) {
 
 // Dateien schon holen, solange die Startseite offen ist; sie landen nur im Zwischenspeicher des Browsers
 export async function vorladen() {
-  if (navigator.connection?.saveData) return; const f = new URL(import.meta.url).search, liste = [...await dateien(), ...Object.keys(STUECKE).map(n => `medien/musik_${n}.mp3`), "medien/paket_schatten.webp", "archivo.woff2", "mea-culpa.woff2"].map(n => n.endsWith("woff2") ? n : n + f);
+  if (navigator.connection?.saveData) return; const f = new URL(import.meta.url).search, liste = [...await dateien(), ...Object.keys(STUECKE).map(n => `medien/musik_${n}.mp3`), "medien/paket_schatten.webp", "medien/katze.bin", "archivo.woff2", "mea-culpa.woff2"].map(n => n.endsWith("woff2") ? n : n + f);
   await Promise.all([0, 1, 2].map(async () => { while (liste.length) { const n = liste.shift(); try { await (await fetch(new URL(n, import.meta.url), { priority: "low" })).arrayBuffer(); } catch { return; } } }));
 }
 
-const STURZ_AB = 2.75, STURZ = 2.1; // Sekunden nach dem Lösen, Dauer; die Fahrt läuft dabei schon
+const STURZ = 2.1; // Dauer des Sturzes ins Paket; die Fahrt läuft dabei schon
 
 export function openGeschenk({ name = "", onClose = () => {}, manuell = false } = {}) {
   const stellen = GESCHENK_DATEN.stellen || 0, css = document.createElement("style"); css.textContent = CSS;
@@ -187,7 +195,7 @@ export function openGeschenk({ name = "", onClose = () => {}, manuell = false } 
   ziffern(); feld.addEventListener("input", () => { form.querySelector("p").textContent = ""; if (ziffern()) form.requestSubmit(); });
   const tastatur = () => { const v = window.visualViewport; el.style.setProperty("--tast", `${v ? Math.max(0, Math.round(innerHeight - v.height - v.offsetTop)) : 0}px`); }; window.visualViewport?.addEventListener("resize", tastatur); window.visualViewport?.addEventListener("scroll", tastatur); // Eingabe bleibt über der Handytastatur
 
-  const ruhe = matchMedia("(prefers-reduced-motion: reduce)").matches, musik = holeMusik();
+  const ruhe = matchMedia("(prefers-reduced-motion: reduce)").matches, musik = holeMusik(), STURZ_AB = 2.75 + (ruhe ? 0 : KATZENZEIT); // Sekunden nach dem Lösen; vorher springen die Katzen hinein
   let S = null, ton = null, inhalt = null, phase = "zu", zeit = 0, u = 0, auf = -1, plan = null, griff = null, zug = [0, 0], los = false, filmT = -1, vonVorn = true, goldT = -1, sprung = 9, haelt = false, zuletzt = -1, dtZuletzt = 0, raf = 0, vorher = 0, weg = false;
   const kipp = [0, 0], kippZiel = [0, 0], gemacht = {};
   const einmal = (k, fn) => { if (!gemacht[k]) { gemacht[k] = 1; fn(); } };
@@ -294,7 +302,7 @@ export function openGeschenk({ name = "", onClose = () => {}, manuell = false } 
     let tauch = 0, sturz = 0;
     if (gescannt >= 1 && !los) goldT = Math.max(0, goldT) + dt;
     const welle = goldT < 0 || los ? -1 : goldT < 3.6 ? goldT - 0.45 : (goldT - 3.6) % 3.4;
-    if (auf >= 0) { auf += dt; if (auf > 0.35) einmal("zittern", () => ton?.zittern()); if (auf > 1.1) einmal("auf", () => ton?.auf());
+    if (auf >= 0) { auf += dt; if (auf > 0.35) einmal("zittern", () => ton?.zittern()); if (auf > 1.1) einmal("auf", () => ton?.auf()); if (!ruhe) KATZENTON.forEach(([s, n, h], i) => auf > s && einmal("katze" + i, () => ton?.[n](h)));
       // Deckel offen, Licht an: Sturz ins Paket, darin läuft die Fahrt schon; die Spieluhr leiert aus, während deren Musik aufzieht
       if (auf > STURZ_AB) einmal("tauchen", () => { ton?.tauchen(); ton?.leiern(1.6); });
       if (ruhe) blende.style.opacity = weich((auf - 3.65) / 0.3); else if (auf > STURZ_AB) { sturz = klemm((auf - STURZ_AB) / STURZ); tauch = Math.pow(sturz, 1.7); if (auf > STURZ_AB + 0.35) ton?.musik("fahrt", auf - STURZ_AB, 1.6); }
