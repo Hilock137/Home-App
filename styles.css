@@ -648,6 +648,8 @@ body[data-theme="pinnwand"] .check.on { color: #fff; }
 .ph-dd { position: absolute; left: -34px; width: 28px; text-align: center; font-size: 19px; color: #3D5A80; }
 .ph-dish { font-size: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ph-flag { font-size: 15px; margin-right: 6px; }
+.ph-dd.run { left: -38px; width: 36px; font-size: 15px; }
+.ph-none { flex: 1; font-size: 17px; color: #8A94A6; }
 .ph-ln.past .ph-dish { color: #8A94A6; text-decoration: line-through; text-decoration-color: #E53935; }
 .ph-ring { position: absolute; left: -12px; top: -7px; width: 52px; height: 36px; pointer-events: none; }
 .ph-plus { width: 26px; height: 26px; border-radius: 50%; border: 1.5px solid #C2CEDC; background: none; color: #8A94A6; font-size: 17px; line-height: 1; display: grid; place-items: center; padding: 0; }

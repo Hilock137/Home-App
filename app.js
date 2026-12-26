@@ -381,13 +381,24 @@ function viewHomePinnwand() {
   const essen = `<div class="ph-plan ph-pad">
       <span class="ph-spiral" aria-hidden="true">${"<i></i>".repeat(11)}</span>
       <a class="ph-plan-head" href="#/essen/woche"><span class="ph-title">Essen</span><span class="ph-hand ph-red">${essenThis ? "" : "Nächste Woche: "}${essenWk ? `${esc(essenWk.emoji || "")} ${esc(essenWk.theme)}` : "Noch kein Thema"}</span></a>
-      <div class="ph-pad-lines">${DAY_NAMES.map((name, i) => {
-        const m = essenPlan[i], past = essenThis && i < todayIdx(), today = essenThis && i === todayIdx();
-        const r = m?.dish && recipeFor(m);
-        const day = `<span class="ph-hand ph-dd">${name.slice(0, 2)}${today ? `<svg class="ph-ring" viewBox="0 0 60 40" aria-hidden="true"><path d="M8 22 C6 8 50 4 54 18 C58 32 14 38 9 24 C7 17 20 9 34 9" fill="none" stroke="#E53935" stroke-width="2.6" stroke-linecap="round"/></svg>` : ""}</span>`;
-        if (m?.dish) return `<a class="ph-ln ${past ? "past" : ""}" href="#/essen/woche">${day}<span class="ph-hand ph-dish">${r?.flag ? `<span class="ph-flag">${esc(r.flag)}</span>` : ""}${esc(m.dish)}</span></a>`;
-        return `<div class="ph-ln free">${day}${past ? "" : `<button class="ph-plus" data-act="homeMeal" data-val="${i}" data-week="${essenThis ? "this" : "next"}" aria-label="${name}: Gericht eintragen">+</button>`}</div>`;
-      }).join("")}</div>
+      <div class="ph-pad-lines">${(() => {
+        // Freie Tage ohne Gericht: Vergangene ausblenden, mehrere freie Tage hintereinander zu einer Zeile zusammenfassen
+        const rows = [];
+        for (let i = 0; i < 7; i++) {
+          const m = essenPlan[i], past = essenThis && i < todayIdx(), today = essenThis && i === todayIdx();
+          if (!m?.dish && past) continue;
+          if (!m?.dish && !today) {
+            let j = i; while (j + 1 < 7 && !essenPlan[j + 1]?.dish && !(essenThis && j + 1 === todayIdx())) j++;
+            if (j > i) { rows.push(`<div class="ph-ln free run"><span class="ph-hand ph-dd run">${DAY_NAMES[i].slice(0, 2)}–${DAY_NAMES[j].slice(0, 2)}</span><span class="ph-hand ph-none">nichts geplant</span><button class="ph-plus" data-act="homeMeal" data-val="${i}" data-week="${essenThis ? "this" : "next"}" aria-label="${DAY_NAMES[i]}: Gericht eintragen">+</button></div>`); i = j; continue; }
+          }
+          const name = DAY_NAMES[i];
+          const r = m?.dish && recipeFor(m);
+          const day = `<span class="ph-hand ph-dd">${name.slice(0, 2)}${today ? `<svg class="ph-ring" viewBox="0 0 60 40" aria-hidden="true"><path d="M8 22 C6 8 50 4 54 18 C58 32 14 38 9 24 C7 17 20 9 34 9" fill="none" stroke="#E53935" stroke-width="2.6" stroke-linecap="round"/></svg>` : ""}</span>`;
+          if (m?.dish) rows.push(`<a class="ph-ln ${past ? "past" : ""}" href="#/essen/woche">${day}<span class="ph-hand ph-dish">${r?.flag ? `<span class="ph-flag">${esc(r.flag)}</span>` : ""}${esc(m.dish)}</span></a>`);
+          else rows.push(`<div class="ph-ln free">${day}<button class="ph-plus" data-act="homeMeal" data-val="${i}" data-week="${essenThis ? "this" : "next"}" aria-label="${name}: Gericht eintragen">+</button></div>`);
+        }
+        return rows.join("");
+      })()}</div>
       <div class="ph-pad-foot"><a class="ph-chip green" href="#/essen/einkauf">🛒 ${shopOpen ? `${shopOpen} einkaufen` : "Liste leer"}</a><a class="ph-chip pink" href="#/essen/rezepte">Rezepte</a></div>
     </div>`;
   const note = (href, area, k, name, sub, mag) => `<a class="ph-note ph-${area}" href="${href}">${pin(mag)}${ticon(k, 28)}<span class="ph-tname">${name}</span><span class="ph-hand">${sub}</span></a>`;
