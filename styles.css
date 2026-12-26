@@ -1065,7 +1065,11 @@ body[data-theme="pinnwand"] .book-mini b, body[data-theme="pinnwand"] .rate-star
 
 /* Geschenk auf der Startseite */
 .gift-card { display: flex; align-items: center; gap: 16px; width: 100%; margin: 0 0 18px; padding: 14px 18px; border: 0; border-radius: 16px; background: #9E0F1E; color: #F6F1EA; font: inherit; text-align: left; cursor: pointer; }
-.gift-card svg { flex: none; }
+.gift-bild { flex: none; pointer-events: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.gift-card .gift-bild { width: 104px; height: 104px; margin: -14px -4px -8px -16px; }
+.gift-flug { position: fixed; inset: 0; z-index: 9998; overflow: hidden; touch-action: none; }
+.gift-flug > div { position: absolute; inset: 0; background: linear-gradient(#2c040b 29%, #340e13 36%, #591c1f 43%, #8e232a 50%, #ad2631 57%, #af2632 64%, #a9242f 71%, #7a1f26 85%, #571a1e); }
+.gift-flug > img { position: absolute; will-change: transform; }
 .gift-card b { display: block; font-size: 22px; line-height: 1.15; }
 .gift-card span span { font-size: 15px; }
 .gift-card:active { transform: scale(0.98); }
@@ -1083,8 +1087,8 @@ body[data-theme="pinnwand"] .book-mini b, body[data-theme="pinnwand"] .rate-star
 .xm-licht { transition: opacity .5s; }
 @keyframes xmFunkeln { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
 .xm-geschenk { left: 18px; bottom: 14px; z-index: 1; width: 160px; color: var(--schrift); text-align: left; }
-.xm-paket { display: block; margin: 0 0 4px -4px; transition: transform .2s; }
-.xm-geschenk:active .xm-paket { transform: rotate(-3deg) scale(.97); }
+.xm-geschenk .gift-bild { display: block; width: 176px; height: 176px; margin: -28px 0 -17px -24px; transition: transform .2s; }
+.xm-geschenk:active .gift-bild { transform: rotate(-3deg) scale(.97); }
 .xm-geschenk b { display: block; font-size: 23px; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; }
 .xm-geschenk span { font-size: 15px; }
 .xm-baum:focus-visible, .xm-geschenk:focus-visible { outline: 3px solid #1F2A44; outline-offset: 2px; border-radius: 10px; }
