@@ -10,7 +10,7 @@ export function baueOptik() {
       void main(){vec2 d=q-mitte;float r=dot(d,d),z=h(gl_FragCoord.xy+fract(zeit)*61.);vec3 c=vec3(0.);float w=tempo*smoothstep(.03,.42,r)*.17;
       if(tempo<.001)c=8.*vec3(texture2D(bild,q+d*r*.010).r,texture2D(bild,q).g,texture2D(bild,q-d*r*.010).b); // steht die Kamera, genügt eine Probe
       else for(int i=0;i<8;i++){float k=(float(i)+z)/8.;vec2 p=q-d*w*k;c+=vec3(texture2D(bild,p+d*r*.010).r,texture2D(bild,p).g,texture2D(bild,p-d*r*.010).b);}
-      c/=8.;float l=dot(c,vec3(.2,.7,.1));c=mix(c,c*vec3(.86,1.02,1.12),1.-smoothstep(.0,.35,l));c*=1.-smoothstep(.12,.62,r)*.62;
+      c=max(c/8.,vec3(0.));float l=dot(c,vec3(.2,.7,.1));c=mix(c,c*vec3(.86,1.02,1.12),1.-smoothstep(.0,.35,l));c*=1.-smoothstep(.12,.62,r)*.62;
       gl_FragColor=vec4(c,1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>

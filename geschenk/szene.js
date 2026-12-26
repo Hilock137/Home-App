@@ -1,8 +1,8 @@
 // 3D-Szene für das Geschenk: Paket mit Stoffschleife und das Ticket; Fahrt und Leichenschauhaus liegen in fahrt.js und halle.js (three.js, liegt lokal daneben).
 import * as THREE from "./three.module.min.js";
-import { baueFahrt } from "./fahrt.js?v=83";
-import { ladeMedien } from "./medien.js?v=83";
-import { baueKatzen, KATZENZEIT, KATZEN_AB, KATZENTON } from "./katzen.js?v=83";
+import { baueFahrt } from "./fahrt.js?v=84";
+import { ladeMedien } from "./medien.js?v=84";
+import { baueKatzen, KATZENZEIT, KATZEN_AB, KATZENTON } from "./katzen.js?v=84";
 export { KATZENZEIT, KATZENTON };
 
 const { sin, cos, PI, min, max, hypot, abs } = Math;
