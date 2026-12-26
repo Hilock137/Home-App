@@ -1,6 +1,6 @@
-import { store, safeLS, newId } from "./store.js?v=87";
-import { weihnachtsSzene, baumLichter, PAKET } from "./weihnachten.js?v=87";
-import { DISH_RECIPES, CATEGORIES } from "./recipes-data.js?v=87";
+import { store, safeLS, newId } from "./store.js?v=88";
+import { weihnachtsSzene, baumLichter, PAKET } from "./weihnachten.js?v=88";
+import { DISH_RECIPES, CATEGORIES } from "./recipes-data.js?v=88";
 
 // ============================================================
 //  Hilfsfunktionen
@@ -364,7 +364,7 @@ let giftOpen = false, giftGeholt = false;
 // Dateien leise vorab holen, damit nach dem Code keine Wartezeit entsteht
 function giftVorladen() {
   if (giftGeholt) return; giftGeholt = true;
-  setTimeout(() => { if (!giftOpen) import("./geschenk/geschenk.js?v=87").then(m => m.vorladen()).catch(() => { giftGeholt = false; }); }, 2500);
+  setTimeout(() => { if (!giftOpen) import("./geschenk/geschenk.js?v=88").then(m => m.vorladen()).catch(() => { giftGeholt = false; }); }, 2500);
 }
 // Übergang: Das Paket der Startseite fliegt an den Platz des 3D-Pakets, der Raum dahinter wird dunkelrot. Nur Verschiebung und Deckkraft,
 // damit es weiterläuft, während die 3D-Szene entsteht; die blendet sich dann über das gleiche Bild.
@@ -387,7 +387,7 @@ async function openGift(_, knopf) {
   const flug = giftFlug(knopf?.querySelector?.(".gift-bild"));
   const done = () => { flug.weg(); giftOpen = false; if (location.hash === "#/geschenk") location.hash = "#/"; };
   try {
-    const { openGeschenk } = await import("./geschenk/geschenk.js?v=87");
+    const { openGeschenk } = await import("./geschenk/geschenk.js?v=88");
     await flug.los; openGeschenk({ name: "SatzN", onClose: done, flug });
   } catch (e) { console.warn("Geschenk", e); done(); toast("Dafür brauchst du kurz Internet"); }
 }

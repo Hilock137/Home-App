@@ -1,9 +1,9 @@
 // Geschenk zum Öffnen: Code eingeben, Schleife aufziehen, Trailer, Laken wegziehen, dann das Ticket.
 // Der Inhalt liegt nur verschlüsselt in daten.js; erst der richtige Code entschlüsselt ihn (PBKDF2 + AES-GCM).
 // Aufruf: const { openGeschenk } = await import("./geschenk/geschenk.js"); openGeschenk({ name, onClose });
-import { GESCHENK_DATEN } from "./daten.js?v=87";
-import { baueSzene, weich, KATZENZEIT, KATZENTON } from "./szene.js?v=87";
-import { dateien } from "./medien.js?v=87";
+import { GESCHENK_DATEN } from "./daten.js?v=88";
+import { baueSzene, weich, KATZENZEIT, KATZENTON } from "./szene.js?v=88";
+import { dateien } from "./medien.js?v=88";
 
 const normCode = c => String(c || "").replace(/\s+/g, "").toUpperCase();
 const bytes = b => Uint8Array.from(atob(b), c => c.charCodeAt(0));
@@ -29,7 +29,7 @@ const CSS = `
 .gk-zu{position:absolute;top:var(--o);right:20px;width:44px;height:44px;border:0;border-radius:50%;background:none;display:grid;place-items:center;z-index:5}
 .gk-zu svg{width:24px;height:24px;stroke:currentColor;stroke-width:2;stroke-linecap:round}
 .gk-kopf{position:absolute;left:0;right:0;top:calc(var(--o) + 34px);transition:opacity .5s;pointer-events:none;text-align:center}
-.gk-kopf h1{display:inline-block;margin:0;padding:.22em .72em .3em .4em;font:400 min(17.5vw,15vh,150px)/1 "Mea Culpa",cursive;white-space:nowrap;color:transparent;background:linear-gradient(100deg,#b9812b 4%,#f6dc97 22%,#d9a648 38%,#fff3cf 52%,#cf9738 66%,#f3d48a 82%,#a8701f 98%);-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 2px 1px rgba(20,0,4,.55))}
+.gk-kopf h1{display:inline-block;margin:0;padding:.22em .72em .3em .4em;font:400 min(16vw,15vh,150px)/1 "Mea Culpa",cursive;white-space:nowrap;color:transparent;background:linear-gradient(100deg,#b9812b 4%,#f6dc97 22%,#d9a648 38%,#fff3cf 52%,#cf9738 66%,#f3d48a 82%,#a8701f 98%);-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 2px 1px rgba(20,0,4,.55))}
 /* Fingerabdruck: blasse Linien, darüber dieselben in Gold, die der Scan von unten freigibt */
 .gk-scan{text-align:center;font-size:18px}
 .gk button.gk-finger{position:relative;display:block;width:124px;height:158px;margin:0 auto 12px;padding:0;border:0;border-radius:62px;background:rgba(20,0,5,.5);box-shadow:inset 0 0 0 1.5px rgba(232,190,110,.45);touch-action:none;-webkit-touch-callout:none;overflow:hidden;--s:0}
@@ -48,6 +48,7 @@ const CSS = `
 .gk-kopf h1{transform:translateX(101%);will-change:transform}
 .gk-kopf.da span,.gk-kopf.da h1{transform:none;transition:transform 1.5s cubic-bezier(.45,.1,.3,1)}
 @media(prefers-reduced-motion:reduce){.gk-kopf.da span,.gk-kopf.da h1{transition:none}}
+.gk-herz{display:inline-block;width:.52em;height:.478em;margin-left:.24em;vertical-align:.02em;transform:rotate(9deg);overflow:visible}
 .gk-fuss{position:absolute;left:var(--l);right:var(--l);bottom:var(--u);max-width:420px;margin:auto;transition:opacity .45s,transform .45s}
 .gk [hidden]{display:none!important}
 .gk .aus{opacity:0;pointer-events:none;transform:translateY(10px)}
@@ -196,6 +197,7 @@ export function openGeschenk({ name = "", onClose = () => {}, manuell = false, f
   document.head.append(css); document.body.append(el);
   const $ = s => el.querySelector(s), form = $("form"), feld = $("input"), zieh = $("[data-teil=zieh]"), da = $("[data-teil=da]"), decke = $("[data-teil=decke]"), scan = $("[data-teil=finger]"), abdruckFeld = $(".gk-finger"), suche = $("[data-teil=suche]"), film = $(".gk-film"), warte = $(".gk-warte"), weiter = $(".gk-weiter"), ring = $(".gk-ring"), blende = $(".gk-blende");
   $("h1").textContent = name ? `Für ${name}` : "Für dich";
+  $("h1").insertAdjacentHTML("beforeend", `<svg class="gk-herz" viewBox="0 0 100 92" aria-hidden="true"><defs><radialGradient id="gk-h1" cx=".3" cy=".22" r=".95"><stop offset="0" stop-color="#ff5a62"/><stop offset=".45" stop-color="#d3142c"/><stop offset="1" stop-color="#6d0214"/></radialGradient><linearGradient id="gk-h2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff3cf"/><stop offset=".4" stop-color="#d9a648"/><stop offset=".65" stop-color="#f6dc97"/><stop offset="1" stop-color="#a8701f"/></linearGradient></defs><path d="M47 86C30 68 6 54 6 29C6 13 18 5 29 6C40 7 47 15 49 25C53 13 63 4 76 5C88 6 95 16 94 29C92 54 64 66 47 86Z" fill="url(#gk-h1)" stroke="url(#gk-h2)" stroke-width="5" stroke-linejoin="round"/><path d="M17 31C17 22 22 16 29 15" fill="none" stroke="#ffd9d2" stroke-width="4.5" stroke-linecap="round" opacity=".75"/></svg>`);
 
   // Kästchen für die Ziffern; nach der letzten wird sofort geprüft
   const kaesten = [...el.querySelectorAll(".gk-ziffern i")], ziffern = () => { if (!stellen) return; const v = feld.value.replace(/\D/g, "").slice(0, stellen); if (feld.value !== v) feld.value = v; kaesten.forEach((k, i) => { k.textContent = v[i] || ""; k.classList.toggle("dran", i === Math.min(v.length, stellen - 1)); }); return v.length === stellen; };
