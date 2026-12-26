@@ -17,15 +17,16 @@ const KATZEN = [
   { fell: 0, augen: 0xb5c46a, von: [4.6, 0.5], rand: [1, 0.12], ab: 0, gross: 1.2 },
   { fell: 1, augen: 0xc3c25a, von: [-1.1, 4.7], rand: [-0.1, 1], ab: 0.8, gross: 1.17 },
   { fell: 0, augen: 0x8fb9a8, von: [4.6, 1.1], rand: [1, 0.05], ab: 1.55, gross: 1.12 },
-  { fell: 2, augen: 0xe2c93f, von: [4.6, 0.9], rand: [0.97, 0.3], ab: 2.35, gross: 1.2, rast: 1.45 },
+  { fell: 2, augen: 0xb2b85c, pupille: [0.5, 0.54], alma: true, von: [4.6, 0.9], rand: [0.97, 0.3], ab: 2.35, gross: 1.2, rast: 1.45 },
 ];
 const LAUF = 0.62, DUCKEN = 0.2, FLUG = 0.8, AUFSPRUNG = 0.5, HINEIN = 0.62;
 export const KATZENZEIT = 5.0, KATZEN_AB = 2.3; // so viel später geht die Fahrt los; Beginn nach dem Lösen
 // Geräusche dazu: [Sekunden nach dem Lösen, Name, Tonhöhe]
 export const KATZENTON = KATZEN.flatMap((k, i) => { const s = KATZEN_AB + k.ab + LAUF + DUCKEN, h = [1.12, 0.95, 1.25, 1][i]; return [[s, "absprung", h], ...(k.rast ? [[s + AUFSPRUNG, "pfoten", h], [s + AUFSPRUNG + 0.55, "miau", h], [s + AUFSPRUNG + k.rast, "absprung", h]] : [[s + FLUG * 0.3, "gurr", h]])]; });
 
-export function baueKatzen(d, RAND) {
-  const [n, m] = new Uint32Array(d, 0, 2); let o = 8; const nimm = (T, k) => { const a = new T(d.slice(o, o + k * T.BYTES_PER_ELEMENT)); o += k * T.BYTES_PER_ELEMENT; return a; };
+// d: Netz der drei anderen, da: Almas eigenes Netz
+export function baueKatzen(d, da, RAND) {
+  const lies = d => { const [n, m] = new Uint32Array(d, 0, 2); let o = 8; const nimm = (T, k) => { const a = new T(d.slice(o, o + k * T.BYTES_PER_ELEMENT)); o += k * T.BYTES_PER_ELEMENT; return a; };
   const p = Float32Array.from(nimm(Int16Array, n * 3), v => v / 20000), idx = nimm(Uint16Array, m), nor = nimm(Int8Array, n * 3), ki = nimm(Uint8Array, n * 4), kg = nimm(Uint8Array, n * 4), lang = nimm(Uint8Array, n), ao = nimm(Uint8Array, n), farben = [0, 1, 2].map(() => nimm(Uint8Array, n * 3));
   const viel = (a, k, T) => { const r = new T(a.length * k); for (let i = 0; i < k; i++) r.set(a, a.length * i); return r; };
   const huelle = k => { // k Schichten in einem Netz, damit jede Katze mit einem Aufruf gezeichnet wird
@@ -33,7 +34,7 @@ export function baueKatzen(d, RAND) {
     g.setIndex(new THREE.BufferAttribute(I, 1)); g.setAttribute("position", new THREE.BufferAttribute(viel(p, k, Float32Array), 3)); g.setAttribute("normal", new THREE.BufferAttribute(viel(nor, k, Int8Array), 3, true)); g.setAttribute("skinIndex", new THREE.BufferAttribute(viel(ki, k, Uint8Array), 4)); g.setAttribute("skinWeight", new THREE.BufferAttribute(viel(kg, k, Uint8Array), 4, true));
     g.setAttribute("schale", new THREE.BufferAttribute(s, 1, true)); g.setAttribute("lang", new THREE.BufferAttribute(viel(lang, k, Uint8Array), 1, true)); g.setAttribute("ecke", new THREE.BufferAttribute(viel(ao, k, Uint8Array), 1, true)); return g;
   };
-  const grund = huelle(SCHICHTEN), nackt = huelle(1), pelze = farben.map(f => { const g = grund.clone(); g.setAttribute("color", new THREE.BufferAttribute(viel(f, SCHICHTEN, Uint8Array), 3, true)); return g; });
+  const grund = huelle(SCHICHTEN); return { nackt: huelle(1), pelze: farben.map(f => { const g = grund.clone(); g.setAttribute("color", new THREE.BufferAttribute(viel(f, SCHICHTEN, Uint8Array), 3, true)); return g; }) }; }, netz = lies(d), almaNetz = lies(da);
   const pelz = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, envMapIntensity: 0.62 });
   pelz.onBeforeCompile = s => {
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute float schale,lang,ecke;varying float vS,vL,vE;varying vec3 vR;").replace("#include <begin_vertex>", "vec3 transformed=position+normal*schale*lang*.017+vec3(-.02,-.008,0.)*schale*schale*lang;vS=schale;vL=lang;vE=ecke;vR=position;");
@@ -42,24 +43,30 @@ export function baueKatzen(d, RAND) {
         vec3 fell=pow(vColor.rgb,vec3(2.2));diffuseColor.rgb*=fell*mix(mix(.7,1.,smoothstep(0.,.5,vS)),1.,1.-vL)*(.86+.28*haar)*vE;`)
       .replace("#include <opaque_fragment>", "float kante=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),2.6);outgoingLight+=(diffuseColor.rgb*.5+.035)*kante*(reflectedLight.directDiffuse+reflectedLight.indirectDiffuse+.25);\n#include <opaque_fragment>");
   };
-  const augeGeo = new THREE.SphereGeometry(0.0285, 20, 14), augeMat = farbe => new THREE.ShaderMaterial({ uniforms: { iris: { value: new THREE.Color(farbe) }, hell: { value: 1 } }, vertexShader: "varying vec3 r;void main(){r=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-    fragmentShader: "uniform vec3 iris;uniform float hell;varying vec3 r;void main(){vec2 q=r.zy;float w=length(q);vec3 c=mix(iris*1.25,iris*.45,smoothstep(.2,.82,w));c=mix(vec3(.004),c,smoothstep(.85,1.1,length(q/vec2(.3,.74))));c=mix(c,vec3(.01),smoothstep(.74,.86,w));c*=hell;c+=vec3(1.)*(smoothstep(.2,.1,length(q-vec2(.26,.34)))+.35*smoothstep(.12,.05,length(q+vec2(.25,.3))))*hell;gl_FragColor=vec4(c,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}" });
+  const augeGeo = new THREE.SphereGeometry(0.0285, 20, 14), augeMat = (farbe, pupille = [0.3, 0.74]) => new THREE.ShaderMaterial({ uniforms: { iris: { value: new THREE.Color(farbe) }, pupille: { value: new THREE.Vector2(...pupille) }, hell: { value: 1 } }, vertexShader: "varying vec3 r;void main(){r=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+    fragmentShader: "uniform vec3 iris;uniform float hell;uniform vec2 pupille;varying vec3 r;void main(){vec2 q=r.zy;float w=length(q);vec3 c=mix(iris*1.25,iris*.45,smoothstep(.2,.82,w));c=mix(vec3(.004),c,smoothstep(.85,1.1,length(q/pupille)));c=mix(c,vec3(.01),smoothstep(.74,.86,w));c*=hell;c+=vec3(1.)*(smoothstep(.2,.1,length(q-vec2(.26,.34)))+.35*smoothstep(.12,.05,length(q+vec2(.25,.3))))*hell;gl_FragColor=vec4(c,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}" });
   // Mütze: gebogener Filzkegel, Pelzrand, Bommel
   const filz = new THREE.MeshStandardMaterial({ color: 0xc21325, roughness: 0.9, envMapIntensity: 0.7 }), wolle = new THREE.MeshStandardMaterial({ color: 0xf6f1ea, roughness: 1 });
   const kegel = new THREE.CylinderGeometry(0.012, 0.088, 0.24, 22, 12, true); { const a = kegel.attributes.position; for (let i = 0; i < a.count; i++) { const h = a.getY(i) / 0.24 + 0.5, k = h * h; a.setXYZ(i, a.getX(i) - 0.075 * k, h * 0.2 - 0.11 * k * h, a.getZ(i) + 0.1 * k); } kegel.computeVertexNormals(); }
   const rand = new THREE.TorusGeometry(0.086, 0.021, 10, 26), bommel = new THREE.SphereGeometry(0.031, 14, 10); { const w = g => { const a = g.attributes.position; for (let i = 0; i < a.count; i++) { const x = a.getX(i), y = a.getY(i), z = a.getZ(i), k = 1 + 0.02 * sin(x * 190) * sin(y * 170 + z * 210); a.setXYZ(i, x * k, y * k, z * k); } g.computeVertexNormals(); }; w(rand); w(bommel); }
-  const bart = new THREE.BufferGeometry(); { const q = []; [1, -1].forEach(z => [-0.012, 0, 0.012].forEach((h, i) => { q.push(0.13, -0.045 + h * 0.6, z * 0.04, 0.12 - i * 0.008, -0.04 + h * 3.2, z * 0.19); })); bart.setAttribute("position", new THREE.BufferAttribute(new Float32Array(q), 3)); }
+  // Schnurrhaare; Alma hat auffallend lange weiße, auch über den Augen
+  const haare = viele => { const q = [], g = new THREE.BufferGeometry(), haar = (a, m, e) => { const bei = t => a.map((v, k) => v * (1 - t) * (1 - t) + 2 * m[k] * t * (1 - t) + e[k] * t * t); for (let k = 0; k < 6; k++) q.push(...bei(k / 6), ...bei((k + 1) / 6)); };
+    [1, -1].forEach(z => { for (let i = 0; i < viele; i++) { const h = i / (viele - 1) * 2 - 1, lang = viele > 3, L = lang ? 1.12 + 0.16 * sin(i * 2.4) : 1; haar([0.132, -0.045 + h * 0.013, z * 0.036], [0.15, -0.03 + h * 0.02, z * 0.13 * L], [0.1 - i * 0.004, -0.05 + h * 0.05 - (lang ? 0.03 : 0), z * 0.19 * L]); }
+      if (viele > 3) [0, 1, 2].forEach(i => haar([0.112, 0.045, z * (0.046 + i * 0.006)], [0.14 - i * 0.01, 0.09 + i * 0.008, z * (0.05 + i * 0.022)], [0.1 - i * 0.02, 0.105 + i * 0.004, z * (0.085 + i * 0.035)])); });
+    g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(q), 3)); return g; }, bart = haare(3), bartAlma = haare(8);
   const gruppe = new THREE.Group();
 
   const tiere = KATZEN.map(kz => {
     const g = new THREE.Group(), innen = new THREE.Group(), ks = KNOCHEN.map(() => new THREE.Bone()); g.add(innen); innen.add(ks[0]); g.visible = false; gruppe.add(g);
     KNOCHEN.forEach(([an, x, y, z], i) => { const e = KNOCHEN[an]; ks[i].position.set(x - (e ? e[1] : 0), y - (e ? e[2] : 0), z - (e ? e[3] : 0)); if (e) ks[an].add(ks[i]); });
-    g.updateMatrixWorld(true); const skelett = new THREE.Skeleton(ks), koerper = new THREE.SkinnedMesh(pelze[kz.fell], pelz), schatten = new THREE.SkinnedMesh(nackt, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
+    g.updateMatrixWorld(true); const skelett = new THREE.Skeleton(ks), koerper = new THREE.SkinnedMesh((kz.alma ? almaNetz : netz).pelze[kz.fell], pelz), schatten = new THREE.SkinnedMesh((kz.alma ? almaNetz : netz).nackt, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
     [koerper, schatten].forEach(x => { innen.add(x); x.bind(skelett, new THREE.Matrix4()); x.frustumCulled = false; }); schatten.castShadow = true; koerper.receiveShadow = true; g.scale.setScalar(kz.gross);
-    const k3 = KNOCHEN[3], am = (o, x, y, z) => { o.position.set(KOPF[0] + x - k3[1], KOPF[1] + y - k3[2], z); ks[3].add(o); return o; }, mat = augeMat(kz.augen);
+    const k3 = KNOCHEN[3], am = (o, x, y, z) => { o.position.set(KOPF[0] + x - k3[1], KOPF[1] + y - k3[2], z); ks[3].add(o); return o; }, mat = augeMat(kz.augen, kz.pupille);
     [1, -1].forEach(z => { am(new THREE.Mesh(augeGeo, mat), 0.106, 0.014, z * 0.05).rotation.y = -z * 0.36; });
-    const hut = am(new THREE.Group(), -0.03, 0.108, 0), hk = new THREE.Mesh(kegel, filz), hr = new THREE.Mesh(rand, wolle), hb = new THREE.Mesh(bommel, wolle); hr.rotation.x = PI / 2; hb.position.set(-0.078, 0.088, 0.108); hut.add(hk, hr, hb); hut.rotation.set(0.12, 0, 0.16); [hk, hr, hb].forEach(x => { x.castShadow = true; });
-    am(new THREE.LineSegments(bart, new THREE.LineBasicMaterial({ color: kz.fell ? 0xe5e7eb : 0xb9bcc6, transparent: true, opacity: 0.5 })), 0, 0, 0);
+    if (kz.alma) ks[3].children.forEach(a => a.scale.setScalar(1.12)); // große runde Augen
+    const hut = am(new THREE.Group(), -0.03, 0.108, 0), hk = new THREE.Mesh(kegel, filz), hr = new THREE.Mesh(rand, wolle), hb = new THREE.Mesh(bommel, wolle); hr.rotation.x = PI / 2; hb.position.set(-0.078, 0.088, 0.108); hut.add(hk, hr, hb); hut.rotation.set(0.12, 0, 0.16); if (kz.alma) { hut.scale.setScalar(0.74); hut.position.y += 0.012; } // ihre großen Ohren bleiben frei
+    [hk, hr, hb].forEach(x => { x.castShadow = true; });
+    am(new THREE.LineSegments(kz.alma ? bartAlma : bart, new THREE.LineBasicMaterial({ color: kz.fell ? 0xe5e7eb : 0xb9bcc6, transparent: true, opacity: kz.alma ? 0.85 : 0.5 })), 0, 0, 0);
     return { ...kz, g, innen, ks, mat };
   });
 
