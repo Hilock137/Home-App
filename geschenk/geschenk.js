@@ -1,9 +1,9 @@
 // Geschenk zum Öffnen: Code eingeben, Schleife aufziehen, Trailer, Laken wegziehen, dann das Ticket.
 // Der Inhalt liegt nur verschlüsselt in daten.js; erst der richtige Code entschlüsselt ihn (PBKDF2 + AES-GCM).
 // Aufruf: const { openGeschenk } = await import("./geschenk/geschenk.js"); openGeschenk({ name, onClose });
-import { GESCHENK_DATEN } from "./daten.js?v=81";
-import { baueSzene, weich, KATZENZEIT, KATZENTON } from "./szene.js?v=81";
-import { dateien } from "./medien.js?v=81";
+import { GESCHENK_DATEN } from "./daten.js?v=82";
+import { baueSzene, weich, KATZENZEIT, KATZENTON } from "./szene.js?v=82";
+import { dateien } from "./medien.js?v=82";
 
 const normCode = c => String(c || "").replace(/\s+/g, "").toUpperCase();
 const bytes = b => Uint8Array.from(atob(b), c => c.charCodeAt(0));
@@ -315,7 +315,7 @@ export function openGeschenk({ name = "", onClose = () => {}, manuell = false } 
     let tauch = 0, sturz = 0;
     if (gescannt >= 1 && !los) goldT = Math.max(0, goldT) + dt;
     const welle = goldT < 0 || los ? -1 : goldT < 3.6 ? goldT - 0.45 : (goldT - 3.6) % 3.4;
-    if (auf >= 0) { auf += dt; if (auf > 0.35) einmal("zittern", () => ton?.zittern()); if (auf > 1.1) einmal("auf", () => ton?.auf()); if (!ruhe) KATZENTON.forEach(([s, n, h], i) => auf > s && einmal("katze" + i, () => ton?.[n](h)));
+    if (auf >= 0) { auf += dt; if (auf > 0.35) einmal("zittern", () => ton?.zittern()); if (auf > 1.1) einmal("auf", () => ton?.auf()); if (auf > 2.95) einmal("deckel", () => ton?.pfoten()); if (!ruhe) KATZENTON.forEach(([s, n, h], i) => auf > s && einmal("katze" + i, () => ton?.[n](h)));
       // Deckel offen, Licht an: Sturz ins Paket, darin läuft die Fahrt schon; die Spieluhr leiert aus, während deren Musik aufzieht
       if (auf > STURZ_AB) einmal("tauchen", () => { ton?.tauchen(); ton?.leiern(1.6); });
       if (ruhe) blende.style.opacity = weich((auf - 3.65) / 0.3); else if (auf > STURZ_AB) { sturz = klemm((auf - STURZ_AB) / STURZ); tauch = Math.pow(sturz, 1.7); if (auf > STURZ_AB + 0.35) ton?.musik("fahrt", auf - STURZ_AB, 1.6); }
