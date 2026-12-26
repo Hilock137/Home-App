@@ -84,6 +84,14 @@ h2{font-size:26px;font-weight:700;text-transform:uppercase}
 .gnum{position:absolute;inset:0;display:grid;place-items:center;font-family:"Barlow Condensed";font-size:26px;font-weight:800}
 .gtxt{font-size:15px;font-weight:600;margin-top:3px}
 .gstreak{font-size:13px;color:var(--mut);margin-top:4px}
+/* Reiter auf der Startseite */
+.gear{position:absolute;top:18px;right:16px;font-size:20px}
+#v-home{position:relative}
+.seg.tabs{display:flex;margin:14px 0}
+.seg.tabs button{flex:1;padding:9px 4px;font-size:14px}
+.wchart .kgrow{margin:8px 0 12px;padding:0;border:0;background:none}
+#wc-months{margin-top:12px}
+#wc-months summary{font-size:13.5px;font-weight:600;color:var(--mut);cursor:pointer}
 /* Gewichtsdiagramm */
 .wchart{margin-top:18px}
 .legend{display:flex;gap:14px;font-size:12px;color:var(--mut);margin:0 0 6px}
@@ -357,9 +365,12 @@ td.del svg{width:16px;height:16px}
 
 <!-- HOME -->
 <section id="v-home" class="wrap">
+  <button class="iconbtn gear" id="btn-settings" aria-label="Einstellungen">⚙️</button>
   <a href="../#/sport/workout" class="iconbtn" aria-label="Zurück zu Unser Zuhause" style="margin-bottom:14px;width:auto;padding:0 12px;gap:6px;display:inline-flex;align-items:center;font-size:14px;font-weight:600;text-decoration:none;color:var(--txt)">‹ Zuhause</a>
   <div class="mut small" style="text-transform:uppercase;letter-spacing:1px;font-weight:600">Trainingsapp</div>
-  <h1 style="margin-top:4px">Bereit für<br>dein Workout?</h1>
+  <h1 id="home-title" style="margin-top:4px">Bereit für<br>dein Workout?</h1>
+  <div class="seg tabs" id="home-tabs"><button data-tab="train" class="on">Training</button><button data-tab="prog">Fortschritt</button><button data-tab="hist">Verlauf</button></div>
+  <div class="pane" data-pane="train">
   <div class="today" id="today"></div>
   <div class="gcurb hidden" id="gcur-home"></div>
   <div class="week" id="week"></div>
@@ -385,24 +396,26 @@ td.del svg{width:16px;height:16px}
       <div class="gstreak" id="g-streak"></div>
     </div>
   </div>
+  </div>
+  <div class="pane hidden" data-pane="prog">
   <div class="review hidden" id="review"></div>
   <div class="stats">
     <div class="stat"><b id="st-week">0</b><span>Workouts diese Woche</span></div>
     <div class="stat"><b id="st-kcal">0</b><span>kcal diese Woche</span></div>
     <div class="stat"><b id="st-total">0</b><span>Workouts gesamt</span></div>
   </div>
+  <div class="wchart">
+    <div class="histhead" style="margin-bottom:4px"><h2 id="wc-title">Körperwerte</h2><div class="seg"><button id="wc-kg" class="on">Gewicht</button><button id="wc-cm">Taille</button></div></div>
   <div class="kgrow">
     <div><b>Körpergewicht</b><div class="small mut">wird mit jedem Training gespeichert</div></div>
     <div class="kgbox"><button id="kg-m" aria-label="weniger">−</button><input id="kg-in" type="text" inputmode="decimal" step="0.1" min="40" max="200" aria-label="Körpergewicht in kg"><span class="mut small">kg</span><button id="kg-p" aria-label="mehr">+</button></div>
   </div>
-  <div class="wchart">
-    <div class="histhead" style="margin-bottom:4px"><h2 id="wc-title">Körperwerte</h2><div class="seg"><button id="wc-kg" class="on">Gewicht</button><button id="wc-cm">Taille</button></div></div>
     <div class="small mut" id="wc-sum" style="margin-bottom:6px"></div>
     <div class="seg" id="wc-range" style="margin-bottom:8px"><button data-d="7">Woche</button><button data-d="31">Monat</button><button data-d="365">Jahr</button><button data-d="0" class="on">Insgesamt</button></div>
     <div class="legend" id="wc-legend"></div>
     <div class="wcbox" id="wc-box"><svg id="wc-svg" viewBox="0 0 340 170"></svg><div class="wtip hidden" id="wc-tip"></div></div>
     <div class="empty hidden" id="wc-empty"></div>
-    <div id="wc-list" style="margin-top:12px;max-height:300px;overflow-y:auto"></div>
+    <details id="wc-months"><summary>Monatswerte anzeigen</summary><div id="wc-list" style="margin-top:8px;max-height:300px;overflow-y:auto"></div></details>
   </div>
   <div class="measure">
     <div><b>Körpermaße</b><div class="small mut">Maßband auf Nabelhöhe, morgens, entspannt ausatmen</div></div>
@@ -413,6 +426,8 @@ td.del svg{width:16px;height:16px}
     </div>
     <div class="small mut" id="ms-info" style="margin-top:8px;line-height:1.45"></div>
   </div>
+  </div>
+  <div class="pane hidden" data-pane="hist">
   <div class="hist">
     <div class="histhead"><h2>Verlauf</h2><span class="small mut" id="hist-count"></span></div>
     <div class="tablewrap">
@@ -432,7 +447,8 @@ td.del svg{width:16px;height:16px}
       </table>
     </div>
   </div>
-  <div class="tip"><b>So funktioniert’s:</b> Folge dem Wochenplan und bewerte nach jedem Training, wie anstrengend es war (1–10). Bei 8 bleibt die Stufe, wird’s leichter, steigt die Belastungszeit – das Workout bleibt immer 10 Minuten. Zusammen mit deinem Kaloriendefizit hilft das Krafttraining, Muskeln zu erhalten, während Fett abgebaut wird.</div>
+  </div>
+  <div class="pane hidden" data-pane="set">
   <div class="vcard">
     <h2>Ansage-Stimme</h2>
     <div class="small mut" id="vc-status" style="margin-top:4px"></div>
@@ -448,6 +464,8 @@ td.del svg{width:16px;height:16px}
     <textarea id="bk-text" class="hidden" rows="5" spellcheck="false"></textarea>
     <button class="cta hidden" id="bk-restore" style="height:48px;font-size:16px;margin-top:8px">Wiederherstellen</button>
     <div class="small mut" id="bk-msg" style="margin-top:8px"></div>
+  </div>
+  <div class="tip"><b>So funktioniert’s:</b> Folge dem Wochenplan und bewerte nach jedem Training, wie anstrengend es war (1–10). Bei 8 bleibt die Stufe, wird’s leichter, steigt die Belastungszeit – das Workout bleibt immer 10 Minuten. Zusammen mit deinem Kaloriendefizit hilft das Krafttraining, Muskeln zu erhalten, während Fett abgebaut wird.</div>
   </div>
 </section>
 
@@ -1226,6 +1244,20 @@ function setKg(v){
 function changeKg(d){ setKg(getKg()+d); }
 [["kg-m",-0.1],["kg-p",0.1]].forEach(([id,d])=>document.getElementById(id).addEventListener("click",()=>changeKg(d)));
 document.getElementById("kg-in").addEventListener("change",e=>{ const v=parseFloat(String(e.target.value).replace(",",".")); setKg(v); e.target.blur(); });
+// Reiter Training / Fortschritt / Verlauf, Einstellungen über das Zahnrad
+let homeTab="train";
+function showTab(t){
+  if(t!=="set") homeTab=t;
+  document.querySelectorAll("#v-home .pane").forEach(p=>p.classList.toggle("hidden",p.dataset.pane!==t));
+  document.querySelectorAll("#home-tabs button").forEach(b=>b.classList.toggle("on",b.dataset.tab===t));
+  document.getElementById("home-title").innerHTML={train:"Bereit für<br>dein Workout?",prog:"Fortschritt",hist:"Verlauf",set:"Einstellungen"}[t];
+  document.getElementById("home-tabs").classList.toggle("hidden",t==="set");
+  document.getElementById("btn-settings").textContent=t==="set"?"✕":"⚙️";
+  document.getElementById("btn-settings").setAttribute("aria-label",t==="set"?"Einstellungen schließen":"Einstellungen");
+  window.scrollTo(0,0);
+}
+document.querySelectorAll("#home-tabs button").forEach(b=>b.addEventListener("click",()=>showTab(b.dataset.tab)));
+document.getElementById("btn-settings").addEventListener("click",()=>showTab(document.getElementById("home-tabs").classList.contains("hidden")?homeTab:"set"));
 let wcPts=[], chartMode="kg", wcDays=0;   // Zeitraum in Tagen, 0 = insgesamt
 document.querySelectorAll("#wc-range button").forEach(b=>b.addEventListener("click",()=>{
   wcDays=+b.dataset.d;
@@ -1240,7 +1272,7 @@ function renderWeightList(){
   const m=new Map();
   if(chartMode==="kg") kgLog().slice().sort((a,b)=>b.t-a.t).forEach(e=>{
     const k=new Date(e.t).toLocaleDateString("de-DE",{month:"long",year:"numeric"}); (m.get(k)||m.set(k,[]).get(k)).push(e.kg); });
-  document.getElementById("wc-list").innerHTML = m.size? '<b>Verlauf</b><div class="small mut">Monatsdurchschnitt</div>'+[...m].map(([k,v])=>
+  document.getElementById("wc-list").innerHTML = m.size? '<div class="small mut">Monatsdurchschnitt</div>'+[...m].map(([k,v])=>
     `<div class="rvrow"><span>${k}</span><b>${(v.reduce((a,x)=>a+x,0)/v.length).toLocaleString("de-DE",{minimumFractionDigits:1,maximumFractionDigits:1})} kg</b></div>`).join("") : "";
 }
 function renderWeightChart(){
