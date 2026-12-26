@@ -1,7 +1,7 @@
 // Das Leichenschauhaus am Ende der Fahrt: eigener Raum mit Kühlfächern, Leichentisch, Laken und Ticket.
 // Ursprung liegt auf dem Boden in der Tür, der Raum erstreckt sich nach -z.
 import * as THREE from "./three.module.min.js";
-import { baueTuch } from "./tuch.js?v=82";
+import { baueTuch } from "./tuch.js?v=83";
 
 const { sin, cos, PI, min, max, abs, floor, hypot } = Math;
 const klemm = (x, a = 0, b = 1) => min(b, max(a, x)), weich = x => { x = klemm(x); return x * x * (3 - 2 * x); }, misch = (a, b, t) => a + (b - a) * t;
@@ -98,6 +98,8 @@ export function baueHalle({ renderer, rnd, medien, stoff, kiste, ticket }) {
     vertexShader: "attribute vec3 farbton;varying vec3 c;void main(){c=farbton*(farbton*(farbton*.305306+.682171)+.012523);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}", // Farbton ist sRGB
     fragmentShader: "uniform vec3 farbe;uniform float a;varying vec3 c;void main(){gl_FragColor=vec4(c*farbe,a);}" })) : null; if (kopf) { kopf.renderOrder = 3; kopf.frustumCulled = false; kopf.visible = false; szene.add(kopf); }
 
+  const besuch = medien?.katzen?.besuch(); if (besuch) szene.add(besuch.gruppe); // die vier Katzen sitzen dabei
+
   // Stromausfall kurz vor dem Tisch: Der Strahler wird zur Taschenlampe am Finger, bis ihr Licht den Tisch gefunden hat
   const AUSFALL = 2.7, DREH0 = 1.35, DREHMAX = 2, lampeOrt = strahler.position.clone(), lampeZiel = strahler.target.position.clone(), zielt = [0, 0], finger = [0, 0]; let fund = -1, trifft = 0, dreh = DREH0, leuchtet = false;
 
@@ -127,7 +129,7 @@ export function baueHalle({ renderer, rnd, medien, stoff, kiste, ticket }) {
       cam.lookAt(kipp[0] * 0.1 * da, misch(1.6, 0.9, da) - kipp[1] * 0.08 * da, TZ); 
       // nach dem Wegziehen fährt der Blick herum zur Gestalt (bei reduzierter Bewegung im Dunkeln)
       const mit = UEBERGABE.dauer > 0, wieWeit = klemm((los - UEBERGABE.dreh) / UEBERGABE.drehzeit), hinterDir = los > UEBERGABE.dreh, um180 = ruhe ? (hinterDir ? 1 : 0) : weich(wieWeit), zF = zEnde + NAH - 0.16 * weich((los - UEBERGABE.ende) / 2); // beim Hinhalten kommt die Gestalt langsam näher
-      if (um180 > 0) { cam.position.y += (1.75 - AUGE - 0.5) * um180; const w = PI * um180; cam.lookAt(cam.position.x + sin(w) * NAH - kipp[0] * 0.2 * um180, cam.position.y + misch((0.9 - AUGE - 0.5) / abstand, -0.19 - kipp[1] * 0.04, um180) * NAH, cam.position.z - cos(w) * NAH); }
+      if (um180 > 0) { cam.position.y += (1.75 - AUGE - 0.5) * um180; const w = PI * um180; /* steigt das Ticket auf, senkt sich der Blick zu den Katzen */ cam.lookAt(cam.position.x + sin(w) * NAH - kipp[0] * 0.2 * um180, cam.position.y + misch((0.9 - AUGE - 0.5) / abstand, -0.19 - kipp[1] * 0.04 - (besuch ? 0.085 * weich((tk - 0.4) / 2) : 0), um180) * NAH, cam.position.z - cos(w) * NAH); }
       const dunkel = t > AUSFALL && fund < 0.35, sucht = t > FAHRZEIT - 0.1 && fund < 0.35;
       if (fund >= 0) fund += dt; else if (sucht) {
         for (let k = 0; k < 2; k++) zielt[k] += (finger[k] - zielt[k]) * min(1, dt * 11);
@@ -171,7 +173,7 @@ export function baueHalle({ renderer, rnd, medien, stoff, kiste, ticket }) {
       if (ticket) {
         ticket.visible = mit ? hinterDir : nach > 0.12; if (ticket.visible) {
           const D = 2.1, vh = 2 * D * Math.tan(cam.fov * PI / 360), gross = min(0.8 * vh * a / 1.5, 0.58 * vh / 2.55), k = weich((tk - 0.35) / 1.7), um = weich((tk - 1.35) / 1.35), frei = weich((tk - 2.6) / 0.8), sw = ruhe ? 0 : 1;
-          cam.getWorldDirection(blick); const ziel = cam.position.clone().addScaledVector(blick, D).addScaledVector(V(0, 1, 0).applyQuaternion(cam.quaternion), vh * 0.045);
+          cam.getWorldDirection(blick); const ziel = cam.position.clone().addScaledVector(blick, D).addScaledVector(V(0, 1, 0).applyQuaternion(cam.quaternion), vh * (besuch ? 0.075 : 0.045));
           if (mit) { const [bx, bz] = biegt(1.306); ticket.position.set(bx, 1.306 + (ruhe ? 0 : sin(t * 1.7) * 0.003), zF - 0.02 + bz); } else ticket.position.set(0, TISCH.y + 0.012, TZ); ticket.position.lerp(ziel, k); ticket.position.y += sin(k * PI) * (mit ? -0.05 : 0.22); ticket.scale.setScalar(misch(mit ? 0.2 : 0.27, gross, k));
           qa.copy(mit ? rot180 : rot90).slerp(cam.quaternion, weich(k * 1.25)); ticket.quaternion.copy(qa).multiply(qb.setFromEuler(new THREE.Euler((kipp[1] * 0.5 + sin(t * 0.8) * 0.03 * sw) * frei, PI * (1 - um) + (kipp[0] * 0.55 + sin(t * 0.55) * 0.09 * sw) * frei, 0)));
           ticket.children.forEach(c => { c.material.depthTest = !mit && k < 0.25; /* der Kopf ragt nach vorn, das Ticket liegt trotzdem immer davor */ c.material.opacity = 1; });
@@ -183,6 +185,7 @@ export function baueHalle({ renderer, rnd, medien, stoff, kiste, ticket }) {
         kopf.position.set(bx, 1.61 + (ruhe ? 0 : sin(t * 1.7) * 0.003), zF + bz); kopf.quaternion.setFromAxisAngle(vor, (neigt * 13 + sin(t * 0.9) * 1.6 * l) * PI / 180).multiply(qb.setFromAxisAngle(quer, -(20 - 17 * hebt + sin(t * 1.25 + 1) * 1.2 * l) * PI / 180)); } }
       geber.forEach((m, i) => { m.visible = mit && hinterDir && (i ? tk < 0.8 : tk < 4); if (!m.visible) return; m.position.set(0, 1.05 + (ruhe ? 0 : sin(t * 1.7) * 0.003), i ? zF - 0.03 : zF); const u = m.material.uniforms, d = 1 - 0.93 * weich((tk - 0.7) / 1.5);
         u.a.value = i ? 1 - weich((tk - 0.35) / 0.25) : 1 - 0.9 * weich((tk - 1) / 1.5); u.farbe.value.setRGB(1.5, 1.5, 1.5).multiplyScalar(d); u.farbe.value.r += glut.intensity * 0.18 * d; });
+      if (besuch) { besuch.gruppe.visible = mit && hinterDir; if (besuch.gruppe.visible) besuch.zeichne(zF, los, t, UEBERGABE.ende - 0.1, weich((tk - 0.35) / 1.7), 1 - 0.3 * weich((tk - 0.7) / 1.5), ruhe); }
       optik.zeichne(renderer, szene, cam, { tempo: ruhe ? 0 : um180 > 0 ? 0.55 * sin(wieWeit * PI) : (1 - weg) * 0.75, zeit: t, stufe: tk > 3.6 ? min(stufe, 1) : stufe }); // scharf stellen erst, wenn das Ticket steht: ein Wechsel der Auflösung ruckelt
  },
     // Vorbereitung: Raum, Tischlicht und Ticket einmal rechnen, dann alles zurücksetzen

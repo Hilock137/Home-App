@@ -34,14 +34,18 @@ export function baueKatzen(d, da, RAND) {
     g.setIndex(new THREE.BufferAttribute(I, 1)); g.setAttribute("position", new THREE.BufferAttribute(viel(p, k, Float32Array), 3)); g.setAttribute("normal", new THREE.BufferAttribute(viel(nor, k, Int8Array), 3, true)); g.setAttribute("skinIndex", new THREE.BufferAttribute(viel(ki, k, Uint8Array), 4)); g.setAttribute("skinWeight", new THREE.BufferAttribute(viel(kg, k, Uint8Array), 4, true));
     g.setAttribute("schale", new THREE.BufferAttribute(s, 1, true)); g.setAttribute("lang", new THREE.BufferAttribute(viel(lang, k, Uint8Array), 1, true)); g.setAttribute("ecke", new THREE.BufferAttribute(viel(ao, k, Uint8Array), 1, true)); return g;
   };
-  const grund = huelle(SCHICHTEN); return { nackt: huelle(1), pelze: farben.map(f => { const g = grund.clone(); g.setAttribute("color", new THREE.BufferAttribute(viel(f, SCHICHTEN, Uint8Array), 3, true)); return g; }) }; }, netz = lies(d), almaNetz = lies(da);
+  const grund = huelle(SCHICHTEN); const pelze = farben.map(f => { const g = grund.clone(); g.setAttribute("color", new THREE.BufferAttribute(viel(f, SCHICHTEN, Uint8Array), 3, true)); return g; });
+    const I = grund.index.array, wenig = new Uint32Array(m * 4); [0, 2, 4, 6].forEach((q, i) => wenig.set(I.subarray(q * m, (q + 1) * m), i * m)); const sparIndex = new THREE.BufferAttribute(wenig, 1); // vier der sieben Schichten für den Auftritt im Leichenschauhaus
+    return { nackt: huelle(1), pelze, spar: pelze.map(g => { const k = new THREE.BufferGeometry(); for (const [n, a] of Object.entries(g.attributes)) k.setAttribute(n, a); return k.setIndex(sparIndex); }) }; }, netz = lies(d), almaNetz = lies(da);
   const pelz = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, envMapIntensity: 0.62 });
-  pelz.onBeforeCompile = s => {
+  const eigenlicht = { value: new THREE.Color(0, 0, 0) }, pelzHalle = pelz.clone(); pelzHalle.envMapIntensity = 1.5;
+  pelz.onBeforeCompile = pelzHalle.onBeforeCompile = s => {
+    s.uniforms.eigenlicht = eigenlicht;
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute float schale,lang,ecke;varying float vS,vL,vE;varying vec3 vR;").replace("#include <begin_vertex>", "vec3 transformed=position+normal*schale*lang*.017+vec3(-.02,-.008,0.)*schale*schale*lang;vS=schale;vL=lang;vE=ecke;vR=position;");
-    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vS,vL,vE;varying vec3 vR;float zufall(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}")
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vS,vL,vE;varying vec3 vR;uniform vec3 eigenlicht;float zufall(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}")
       .replace("#include <color_fragment>", `vec3 fk=vR*150.,fz=floor(fk);float haar=zufall(fz);if(vS>.01&&(vL<.12||length(fract(fk)-.5)>.78*(1.-vS*.72)||haar<vS*.8))discard;
         vec3 fell=pow(vColor.rgb,vec3(2.2));diffuseColor.rgb*=fell*mix(mix(.7,1.,smoothstep(0.,.5,vS)),1.,1.-vL)*(.86+.28*haar)*vE;`)
-      .replace("#include <opaque_fragment>", "float kante=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),2.6);outgoingLight+=(diffuseColor.rgb*.5+.035)*kante*(reflectedLight.directDiffuse+reflectedLight.indirectDiffuse+.25);\n#include <opaque_fragment>");
+      .replace("#include <opaque_fragment>", "float kante=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),2.6);outgoingLight+=(diffuseColor.rgb*.5+.035)*kante*(reflectedLight.directDiffuse+reflectedLight.indirectDiffuse+.25);outgoingLight+=(diffuseColor.rgb+.012)*eigenlicht*(.45+.55*clamp(dot(normal,normalize(vec3(.25,.75,.6))),0.,1.));\n#include <opaque_fragment>");
   };
   const augeGeo = new THREE.SphereGeometry(0.0285, 20, 14), augeMat = (farbe, pupille = [0.3, 0.74]) => new THREE.ShaderMaterial({ uniforms: { iris: { value: new THREE.Color(farbe) }, pupille: { value: new THREE.Vector2(...pupille) }, hell: { value: 1 } }, vertexShader: "varying vec3 r;void main(){r=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
     fragmentShader: "uniform vec3 iris;uniform float hell;uniform vec2 pupille;varying vec3 r;void main(){vec2 q=r.zy;float w=length(q);vec3 c=mix(iris*1.25,iris*.45,smoothstep(.2,.82,w));c=mix(vec3(.004),c,smoothstep(.85,1.1,length(q/pupille)));c=mix(c,vec3(.01),smoothstep(.74,.86,w));c*=hell;c+=vec3(1.)*(smoothstep(.2,.1,length(q-vec2(.26,.34)))+.35*smoothstep(.12,.05,length(q+vec2(.25,.3))))*hell;gl_FragColor=vec4(c,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}" });
@@ -50,25 +54,25 @@ export function baueKatzen(d, da, RAND) {
   const kegel = new THREE.CylinderGeometry(0.012, 0.088, 0.24, 22, 12, true); { const a = kegel.attributes.position; for (let i = 0; i < a.count; i++) { const h = a.getY(i) / 0.24 + 0.5, k = h * h; a.setXYZ(i, a.getX(i) - 0.075 * k, h * 0.2 - 0.11 * k * h, a.getZ(i) + 0.1 * k); } kegel.computeVertexNormals(); }
   const rand = new THREE.TorusGeometry(0.086, 0.021, 10, 26), bommel = new THREE.SphereGeometry(0.031, 14, 10); { const w = g => { const a = g.attributes.position; for (let i = 0; i < a.count; i++) { const x = a.getX(i), y = a.getY(i), z = a.getZ(i), k = 1 + 0.02 * sin(x * 190) * sin(y * 170 + z * 210); a.setXYZ(i, x * k, y * k, z * k); } g.computeVertexNormals(); }; w(rand); w(bommel); }
   // Schnurrhaare; Alma hat auffallend lange weiße, auch über den Augen
-  const haare = viele => { const q = [], g = new THREE.BufferGeometry(), haar = (a, m, e) => { const bei = t => a.map((v, k) => v * (1 - t) * (1 - t) + 2 * m[k] * t * (1 - t) + e[k] * t * t); for (let k = 0; k < 6; k++) q.push(...bei(k / 6), ...bei((k + 1) / 6)); };
+  const haare = (viele, brauen = viele > 3) => { const q = [], g = new THREE.BufferGeometry(), haar = (a, m, e) => { const bei = t => a.map((v, k) => v * (1 - t) * (1 - t) + 2 * m[k] * t * (1 - t) + e[k] * t * t); for (let k = 0; k < 6; k++) q.push(...bei(k / 6), ...bei((k + 1) / 6)); };
     [1, -1].forEach(z => { for (let i = 0; i < viele; i++) { const h = i / (viele - 1) * 2 - 1, lang = viele > 3, L = lang ? 1.12 + 0.16 * sin(i * 2.4) : 1; haar([0.132, -0.045 + h * 0.013, z * 0.036], [0.15, -0.03 + h * 0.02, z * 0.13 * L], [0.1 - i * 0.004, -0.05 + h * 0.05 - (lang ? 0.03 : 0), z * 0.19 * L]); }
-      if (viele > 3) [0, 1, 2].forEach(i => haar([0.112, 0.045, z * (0.046 + i * 0.006)], [0.14 - i * 0.01, 0.09 + i * 0.008, z * (0.05 + i * 0.022)], [0.1 - i * 0.02, 0.105 + i * 0.004, z * (0.085 + i * 0.035)])); });
-    g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(q), 3)); return g; }, bart = haare(3), bartAlma = haare(8);
+      if (brauen) [0, 1, 2].forEach(i => haar([0.112, 0.045, z * (0.046 + i * 0.006)], [0.14 - i * 0.01, 0.09 + i * 0.008, z * (0.05 + i * 0.022)], [0.1 - i * 0.02, 0.105 + i * 0.004, z * (0.085 + i * 0.035)])); });
+    g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(q), 3)); return g; }, bart = haare(3), bartAlma = haare(8), bartFern = haare(5, false); // von weit weg wirken dichte Haare wie Striche
   const gruppe = new THREE.Group();
 
-  const tiere = KATZEN.map(kz => {
+  const macheTier = (kz, gruppe, fell = pelz, netzart = "pelze") => {
     const g = new THREE.Group(), innen = new THREE.Group(), ks = KNOCHEN.map(() => new THREE.Bone()); g.add(innen); innen.add(ks[0]); g.visible = false; gruppe.add(g);
     KNOCHEN.forEach(([an, x, y, z], i) => { const e = KNOCHEN[an]; ks[i].position.set(x - (e ? e[1] : 0), y - (e ? e[2] : 0), z - (e ? e[3] : 0)); if (e) ks[an].add(ks[i]); });
-    g.updateMatrixWorld(true); const skelett = new THREE.Skeleton(ks), koerper = new THREE.SkinnedMesh((kz.alma ? almaNetz : netz).pelze[kz.fell], pelz), schatten = new THREE.SkinnedMesh((kz.alma ? almaNetz : netz).nackt, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
+    g.updateMatrixWorld(true); const skelett = new THREE.Skeleton(ks), koerper = new THREE.SkinnedMesh((kz.alma ? almaNetz : netz)[netzart][kz.fell], fell), schatten = new THREE.SkinnedMesh((kz.alma ? almaNetz : netz).nackt, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
     [koerper, schatten].forEach(x => { innen.add(x); x.bind(skelett, new THREE.Matrix4()); x.frustumCulled = false; }); schatten.castShadow = true; koerper.receiveShadow = true; g.scale.setScalar(kz.gross);
     const k3 = KNOCHEN[3], am = (o, x, y, z) => { o.position.set(KOPF[0] + x - k3[1], KOPF[1] + y - k3[2], z); ks[3].add(o); return o; }, mat = augeMat(kz.augen, kz.pupille);
     [1, -1].forEach(z => { am(new THREE.Mesh(augeGeo, mat), 0.106, 0.014, z * 0.05).rotation.y = -z * 0.36; });
     if (kz.alma) ks[3].children.forEach(a => a.scale.setScalar(1.12)); // große runde Augen
     const hut = am(new THREE.Group(), -0.03, 0.108, 0), hk = new THREE.Mesh(kegel, filz), hr = new THREE.Mesh(rand, wolle), hb = new THREE.Mesh(bommel, wolle); hr.rotation.x = PI / 2; hb.position.set(-0.078, 0.088, 0.108); hut.add(hk, hr, hb); hut.rotation.set(0.12, 0, 0.16); if (kz.alma) { hut.scale.setScalar(0.74); hut.position.y += 0.012; } // ihre großen Ohren bleiben frei
     [hk, hr, hb].forEach(x => { x.castShadow = true; });
-    am(new THREE.LineSegments(kz.alma ? bartAlma : bart, new THREE.LineBasicMaterial({ color: kz.fell ? 0xe5e7eb : 0xb9bcc6, transparent: true, opacity: kz.alma ? 0.85 : 0.5 })), 0, 0, 0);
+    am(new THREE.LineSegments(kz.alma ? fell === pelz ? bartAlma : bartFern : bart, new THREE.LineBasicMaterial({ color: kz.fell ? 0xe5e7eb : 0xb9bcc6, transparent: true, opacity: fell !== pelz ? 0.32 : kz.alma ? 0.85 : 0.5 })), 0, 0, 0);
     return { ...kz, g, innen, ks, mat };
-  });
+  }, tiere = KATZEN.map(kz => macheTier(kz, gruppe));
 
   // Bein auf eine Pfotenstelle stellen: zwei Glieder nach Kosinussatz, das dritte folgt dem Fußwinkel
   const winkel = (a, b) => atan2(b[1] - a[1], b[0] - a[0]);
@@ -94,6 +98,7 @@ export function baueKatzen(d, da, RAND) {
   const GEZOGEN = { nick: 0, becken: 0, bieg: 0.22, hals: -0.05, kopf: [-0.1, 0], schwanz: [0.3, 0], pf: pf(0.14, 0.13, -0.35, 0.1, 0.13, -0.5) };
   const TAUCHT = { nick: -0.05, becken: 0, bieg: -0.02, hals: -0.12, kopf: [0.05, 0], schwanz: [0.7, 0], pf: pf(0.16, 0.05, -0.7, -0.16, 0.08, -1.25) };
   const AUFRAND = { nick: 0.2, becken: -0.1, bieg: 0.42, hals: 0.42, kopf: [0.12, 0], schwanz: [0.75, 0.15], pf: pf(-0.12, 0, 0, 0.13, 0, 0) };
+  const SITZT = { nick: 0.66, becken: -0.25, bieg: -0.1, hals: 0.08, kopf: [0, 0], schwanz: [0.6, 0.7], pf: [[-0.03, 0.026, 0], [-0.045, 0.026, 0], [-0.2, 0.028, 0], [-0.19, 0.028, 0]] };
   function rennt(ph) { // Galopp: hinten stößt ab, vorn fängt auf
     const fuss = (q, x, w) => { q = ((q % 1) + 1) % 1; if (q < 0.4) { const s = q / 0.4; return [x + 0.17 - 0.34 * s, 0.026, 0]; } const s = (q - 0.4) / 0.6; return [x - 0.17 + 0.34 * weich(s), 0.026 + 0.11 * sin(s * PI), w * sin(s * PI)]; };
     const s = sin(ph * 2 * PI), c = cos(ph * 2 * PI); return { nick: 0.07 * c, becken: 0.015 + 0.03 * s, bieg: 0.03 + 0.17 * s, hals: -0.12, kopf: [0.02 - 0.05 * c, 0], schwanz: [-0.05 + 0.18 * c, 0.1 * s], pf: [fuss(ph + 0.45, V[0], -0.9), fuss(ph + 0.53, V[0], -0.9), fuss(ph, R[0], -0.7), fuss(ph + 0.07, R[0], -0.7)] };
@@ -121,5 +126,23 @@ export function baueKatzen(d, da, RAND) {
       stelle(k, h);
     });
   }
-  return { gruppe, zeichne, tiere };
+  // Zweiter Auftritt: Bei der Übergabe sitzen sie der Gestalt zu Füßen und schauen dem Ticket nach; Alma kommt als Letzte angetrabt
+  function besuch() {
+    const g2 = new THREE.Group(), PLATZ = [[0.5, 0.02, 0.14], [0.27, -0.22, 0.05], [-0.53, 0, -0.14], [-0.26, -0.24, -0.05]], MASS = 0.62; // x, z zur Gestalt, Drehung
+    const c = document.createElement("canvas"); c.width = c.height = 64; { const x = c.getContext("2d"), v = x.createRadialGradient(32, 32, 0, 32, 32, 32); v.addColorStop(0, "rgba(0,0,0,.8)"); v.addColorStop(0.55, "rgba(0,0,0,.45)"); v.addColorStop(1, "rgba(0,0,0,0)"); x.fillStyle = v; x.fillRect(0, 0, 64, 64); }
+    const fleck = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, fog: false }), fg = new THREE.PlaneGeometry(0.42, 0.62);
+    const t2 = KATZEN.map((kz, i) => { const t = macheTier({ ...kz, gross: MASS * (kz.gross / 1.2) }, g2, pelzHalle, "spar"), f = new THREE.Mesh(fg, fleck); t.g.visible = true; f.rotation.x = -PI / 2; g2.add(f); return { ...t, f, platz: PLATZ[i], i }; });
+    g2.visible = false;
+    // s: Sekunden seit dem Wegziehen, kommt: Beginn von Almas Weg, auf: 0 Ticket in der Hand, 1 Ticket schwebt vor der Kamera
+    return { gruppe: g2, zeichne(z0, s, zeit, kommt, auf, licht, ruhe) {
+      eigenlicht.value.setRGB(0.42, 0.47, 0.45).multiplyScalar(licht);
+      t2.forEach(k => {
+        const [x, z, w] = k.platz, still = ruhe ? 0 : 1, u = k.alma && still ? klemm((s - kommt) / 1.25) : 1, geht = 1 - weich((u - 0.72) / 0.28), weg = 1 - (u < 0.7 ? u * 1.18 : 1 - (1 - u) ** 2 * 1.94), a = zeit * 0.9 + k.i * 1.9;
+        const zurMitte = klemm(x * 1.5, -0.6, 0.6), blick = 0.5 + 0.5 * sin(a * 0.37 + k.i), dreh = zurMitte * misch(0.75, 0.35, blick) * still, hoch = misch(0.42, 0.24, auf) + 0.05 * sin(a * 0.6) * still;
+        let h = { ...SITZT, kopf: [hoch, dreh], schief: 0.16 * sin(a * 0.23 + k.i * 2) * still, schwanz: [SITZT.schwanz[0], (k.i % 2 ? -1 : 1) * 0.75 + 0.2 * sin(a * 1.3) * still] }; if (geht > 0 && u < 1) h = mix(h, rennt(zeit * 2.1), geht);
+        k.g.position.set(x - 1.15 * weg, 0, z0 + z + 0.15 * weg); k.g.rotation.y = PI / 2 + w - 1.45 * geht * (u < 1 ? 1 : 0); k.innen.position.set(0, 0, 0); k.g.visible = k.f.visible = u > 0; stelle(k, h);
+        k.f.position.set(k.g.position.x, 0.012, k.g.position.z + 0.08); k.f.rotation.z = -k.g.rotation.y + PI / 2; k.mat.uniforms.hell.value = 0.35 + 0.5 * licht;
+      }); } };
+  }
+  return { gruppe, zeichne, tiere, stelle, SITZT, besuch };
 }
