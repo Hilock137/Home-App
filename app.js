@@ -1,6 +1,6 @@
-import { store, safeLS, newId } from "./store.js?v=77";
-import { weihnachtsSzene, baumLichter } from "./weihnachten.js?v=77";
-import { DISH_RECIPES, CATEGORIES } from "./recipes-data.js?v=77";
+import { store, safeLS, newId } from "./store.js?v=78";
+import { weihnachtsSzene, baumLichter } from "./weihnachten.js?v=78";
+import { DISH_RECIPES, CATEGORIES } from "./recipes-data.js?v=78";
 
 // ============================================================
 //  Hilfsfunktionen
@@ -358,7 +358,7 @@ async function openGift() {
   if (giftOpen) return; giftOpen = true;
   const done = () => { giftOpen = false; if (location.hash === "#/geschenk") location.hash = "#/"; };
   try {
-    const { openGeschenk } = await import("./geschenk/geschenk.js?v=77");
+    const { openGeschenk } = await import("./geschenk/geschenk.js?v=78");
     openGeschenk({ name: "SatzN", onClose: done });
   } catch (e) { console.warn("Geschenk", e); done(); toast("Dafür brauchst du kurz Internet"); }
 }
@@ -404,6 +404,7 @@ function viewHomePinnwand() {
 function lernSub() { const c = lernWeek().length, t = lernTimer(); return t.running ? "Timer läuft gerade" : c >= LERN_ZIEL ? "Wochenziel geschafft" : `${c} von ${LERN_ZIEL} Einheiten diese Woche`; }
 
 function viewHome() {
+  syncGymToProgress();
   ensureThemes();
   seedChores();
   seedWeeks();
@@ -1430,6 +1431,7 @@ function viewFlyer(key) {
 let sportPerson = null;
 function viewSport(tab = "uebersicht") {
   seedSportPlans();
+  syncGymToProgress();
   cleanDuplicates();
   const body = tab === "workout" ? viewWorkout() : tab === "fortschritt" ? viewProgress() : viewPlans();
   return `
@@ -1482,6 +1484,30 @@ function gymStatus() {
   const old = store.get("settings", "gym");
   if (JSON.stringify(old?.ex) !== JSON.stringify(ex)) setTimeout(() => store.add("settings", { ex }, "gym"), 0);
   return ex;
+}
+
+// Geschaffte Gewichte der Trainings-App automatisch in den Fortschritt (Fitnessbereich) übernehmen,
+// dorthin, wo auch die andere Person ihre Werte einträgt. Je Einheit und Übung ein Eintrag (festes Kennzeichen, kein Doppeln).
+function syncGymToProgress() {
+  if (!settings().nameA || !dataReady() || store.needsHousehold()) return;
+  let log = [];
+  try { log = JSON.parse(localStorage.getItem("tapp_gymlog") || "[]"); } catch { }
+  const mark = settings().gymSyncT || 0;
+  const neu = log.filter(e => e.t > mark && (e.sets || []).length);
+  if (!neu.length) return;
+  const p = gymPerson();
+  neu.forEach(e => {
+    const per = {};
+    e.sets.forEach(s => { if (GYM_EX[s.ex] && GYM_EX[s.ex][1] !== null && s.kg > 0) (per[s.ex] = per[s.ex] || []).push(s); });
+    const d = new Date(e.t), date = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    for (const k in per) {
+      const ss = per[k], kg = Math.max(...ss.map(s => s.kg)), top = ss.filter(s => s.kg === kg);
+      const id = `tapp_${e.t}_${k}`;
+      if (!store.get("workouts", id)) store.add("workouts", { person: p, machine: GYM_EX[k][0], weight: kg, sets: ss.length,
+        reps: Math.min(...top.map(s => s.reps || 0)), date, note: "aus der Trainings-App" }, id);
+    }
+  });
+  store.update("settings", "main", { gymSyncT: Math.max(...neu.map(e => e.t)) });
 }
 
 // Annas Pläne aus ihren Bildern (einmalig anlegen)
