@@ -33,12 +33,19 @@ const weekRange = date => {
   return `${f(mon)} – ${f(sun)}`;
 };
 
-function toast(msg) {
+function toast(msg, undo) {
   const t = $("#toast");
   t.textContent = msg;
+  t.classList.toggle("has-undo", !!undo);
+  if (undo) {
+    const b = document.createElement("button");
+    b.type = "button"; b.textContent = "Rückgängig";
+    b.onclick = () => { t.classList.remove("show", "has-undo"); undo(); };
+    t.append(b);
+  }
   t.classList.add("show");
   clearTimeout(toast.timer);
-  toast.timer = setTimeout(() => t.classList.remove("show"), 2200);
+  toast.timer = setTimeout(() => t.classList.remove("show", "has-undo"), undo ? 5000 : 2200);
 }
 
 // ---------- Personen ----------
@@ -2071,7 +2078,7 @@ function todoCatSheet() {
   `, {
     onSubmit(d) {
       const id = store.add("todoCats", { name: d.name.trim(), emoji: d.emoji.trim() || "📌" });
-      todoCat = id; render(); toast("Kategorie angelegt ✓");
+      todoDraft.cat = id; render(); toast("Kategorie angelegt ✓");
     }
   });
 }
@@ -2373,8 +2380,10 @@ function choreSheet(c) {
 // ============================================================
 let todoPerson = null;
 let todoShowAll = false;
-let todoCat = "privat";
 let todoFilter = "";
+let todoHomeAll = false;
+let todoCompose = false;                    // Zusatzfelder (Kategorie, Datum) sichtbar?
+let todoDraft = { cat: "", due: "" };
 const TODO_CATS = [["uni", "🎓", "Uni"], ["schule", "🏫", "Schule"], ["arbeit", "💼", "Arbeit"], ["privat", "🏠", "Privat"],
   ["erledigungen", "📬", "Erledigungen"], ["gesundheit", "❤️", "Gesundheit"]];
 function todoCats() {
@@ -2396,76 +2405,208 @@ function dueText(due) {
   return fmtDate(due);
 }
 function dueChip(t) {
-  const d = t.due ? daysUntil(t.due) : null;
-  const cls = d === null ? "empty" : d < 0 ? "late" : d <= 1 ? "soon" : "";
-  return `<label class="due-chip ${cls}" title="Fällig am">${d === null ? "📅" : `📅 ${esc(dueText(t.due))}`}<input type="date" data-due="${t.id}" value="${esc(t.due || "")}" aria-label="Fälligkeitsdatum"></label>`;
+  if (!t.due) return "";
+  const d = daysUntil(t.due);
+  if (d === 0) return ""; // steht schon unter „Heute“
+  const cls = d < 0 ? "late" : d <= 1 ? "soon" : "";
+  return `<label class="due-chip ${cls}" title="Fällig am">${esc(dueText(t.due))}<input type="date" data-due="${t.id}" value="${esc(t.due)}" aria-label="Fälligkeitsdatum"></label>`;
+}
+// Jede Kategorie hat eine feste Farbe (eigene Kategorien bekommen eine aus der Reihe)
+const CAT_COLORS = ["#4f8cff", "#ff9f43", "#17b897", "#e05fc0", "#9b7bff", "#e0a800", "#f0605d", "#22a7c4"];
+const DEFAULT_CAT_COLOR = { uni: 0, schule: 1, arbeit: 2, privat: 3 };
+function catColor(id) {
+  if (!catOf(id)) return "var(--muted)";
+  const i = DEFAULT_CAT_COLOR[id] ?? 4 + [...String(id)].reduce((a, ch) => a + ch.charCodeAt(0), 0);
+  return CAT_COLORS[i % CAT_COLORS.length];
+}
+const catDot = id => `<i class="td-dot" style="background:${catColor(id)}"></i>`;
+// Kategorie für ein neues To-do: gewählt > Filter > zuletzt benutzt > erste
+function newTodoCat() {
+  const found = [todoDraft.cat, todoFilter, safeLS.get("zuhause-todo-kat"), "privat"].find(id => id && catOf(id));
+  return found || todoCats()[0]?.id || "";
+}
+
+function todoRow(t, p) {
+  const c = catOf(t.cat);
+  const late = t.due && daysUntil(t.due) < 0;
+  const from = t.by && t.by !== p ? `<span class="td-from">von ${esc(nameOf(t.by))}</span>` : "";
+  return `<div class="td-swipe" data-id="${t.id}">
+    <span class="td-behind" aria-hidden="true">Löschen</span>
+    <div class="td-row ${late ? "late" : ""}">
+      <button type="button" class="check" data-act="doneTodo" data-id="${t.id}" aria-label="${esc(t.text)} erledigt"></button>
+      <button type="button" class="td-main" data-act="editTodo" data-id="${t.id}">
+        <span class="td-text">${catDot(t.cat)}<span class="sr-only">${c ? esc(c.name) : "Ohne Kategorie"}: </span>${esc(t.text)}</span>${from}
+      </button>
+      ${dueChip(t)}
+    </div>
+  </div>`;
+}
+
+function todoGroups(todos, p) {
+  const groups = [["Überfällig", "late"], ["Heute", ""], ["Diese Woche", ""], ["Später", ""], ["Ohne Datum", ""]].map(([name, cls]) => ({ name, cls, list: [] }));
+  todos.forEach(t => {
+    const d = t.due ? daysUntil(t.due) : null;
+    groups[d === null ? 4 : d < 0 ? 0 : d === 0 ? 1 : d < 7 ? 2 : 3].list.push(t);
+  });
+  // Überfälliges und Heutiges immer zeigen, der Rest wird bei vielen Einträgen eingeklappt
+  const LIMIT = 8;
+  let room = todoShowAll ? Infinity : Math.max(0, LIMIT - groups[0].list.length - groups[1].list.length);
+  let hidden = 0;
+  const onlyUndated = groups.slice(0, 4).every(g => !g.list.length);
+  const html = groups.map((g, i) => {
+    let list = g.list;
+    if (i > 1) { list = list.slice(0, room); room -= list.length; hidden += g.list.length - list.length; }
+    if (!list.length) return "";
+    return `${onlyUndated ? "" : `<h3 class="td-group ${g.cls}">${g.name}</h3>`}<div class="td-list">${list.map(t => todoRow(t, p)).join("")}</div>`;
+  }).join("");
+  const more = hidden ? `${hidden} weitere anzeigen` : todoShowAll && todos.length > LIMIT ? "Weniger anzeigen" : "";
+  return html + (more ? `<button type="button" class="btn small full td-more" data-act="todoShowAll">${more}</button>` : "");
+}
+
+// Wohnung, Schulden und Glücksrad: gehören allen, darum getrennt von den eigenen To-dos
+function todoHousehold(p) {
+  const rows = [];
+  if (isSunday() && !store.get("weeks", nextWeekInfo().key))
+    rows.push(`<a class="td-home-row" href="#/essen/rad"><span class="check">🎡</span><span class="td-home-text">Glücksrad für nächste Woche drehen</span><small>Essen</small></a>`);
+  const bal = balance();
+  const owes = bal > 0.005 ? "b" : bal < -0.005 ? "a" : null;
+  if (owes === p) rows.push(`<a class="td-home-row" href="#/geld"><span class="check">€</span><span class="td-home-text">${euro(Math.abs(bal))} an ${esc(nameOf(other(p)))} zurückzahlen</span><small>Geld</small></a>`);
+  chores().filter(c => (c.assignee === p || c.assignee === "both") && !choreDone(c)).forEach(c =>
+    rows.push(`<div class="td-home-row"><button type="button" class="check" data-act="toggleChore" data-id="${c.id}" aria-label="${esc(c.name)} erledigt"></button><a class="td-home-text" href="#/wohnung">${esc(c.emoji)} ${esc(c.name)}</a><small>${c.freq === "monthly" ? "Monat" : "Woche"}${c.assignee === "both" ? ", zusammen" : ""}</small></div>`));
+  if (!rows.length) return "";
+  const LIMIT = 3;
+  return `<div class="td-home">
+    <h3 class="td-group">Im Haushalt</h3>
+    ${(todoHomeAll ? rows : rows.slice(0, LIMIT)).join("")}
+    ${rows.length > LIMIT ? `<button type="button" class="td-home-more" data-act="todoHomeAll">${todoHomeAll ? "Weniger anzeigen" : `${rows.length - LIMIT} weitere anzeigen`}</button>` : ""}
+  </div>`;
 }
 
 function todoOverview() {
   const p = todoPerson || me();
   const isMe = p === me();
   const n = names();
-  const items = [];
-  // eigene To-dos
-  const myTodos = store.list("todos", "createdAt", false).filter(t => t.person === p && !t.done);
-  const usedCats = todoCats().filter(c => myTodos.some(t => t.cat === c.id));
-  if (todoCat && !todoCats().some(c => c.id === todoCat)) todoCat = todoCats()[0]?.id || "";
-  if (todoFilter && !usedCats.some(c => c.id === todoFilter) && todoFilter !== "wohnung") todoFilter = "";
-  // mit Fälligkeitsdatum zuerst, das früheste oben; ohne Datum danach wie bisher
+  const cats = todoCats();
+  if (todoFilter && !cats.some(c => c.id === todoFilter)) todoFilter = "";
   const byDue = (x, y) => (x.due || "9999") < (y.due || "9999") ? -1 : (x.due || "9999") > (y.due || "9999") ? 1 : 0;
-  myTodos.filter(t => !todoFilter || t.cat === todoFilter).sort(byDue).forEach(t => {
-    const c = catOf(t.cat);
-    items.push(`<div class="item"><button class="check" data-act="doneTodo" data-id="${t.id}"></button>
-      <div class="main"><div class="t">${esc(t.text)}</div><div class="s">${c ? `${esc(c.emoji)} ${esc(c.name)}` : "Ohne Kategorie"}${t.by && t.by !== p ? ` · von ${esc(nameOf(t.by))}` : ""}</div></div>
-      ${dueChip(t)}
-      <button class="del" data-act="deleteTodo" data-id="${t.id}">✕</button></div>`);
-  });
-  // Wohnungsaufgaben
-  if (!todoFilter || todoFilter === "wohnung") chores().filter(c => (c.assignee === p || c.assignee === "both") && !choreDone(c)).forEach(c =>
-    items.push(`<div class="item"><button class="check" data-act="toggleChore" data-id="${c.id}"></button>
-      <a class="main" href="#/wohnung"><div class="t">${esc(c.emoji)} ${esc(c.name)}</div><div class="s">Wohnung · ${c.freq === "monthly" ? "diesen Monat" : "diese Woche"}${c.assignee === "both" ? " · zusammen" : ""}</div></a></div>`));
-  // Schulden
-  const bal = balance();
-  const owes = bal > 0.005 ? "b" : bal < -0.005 ? "a" : null;
-  if (owes === p && !todoFilter) items.push(`<a class="item" href="#/geld"><div class="check" style="border-style:dashed">€</div>
-    <div class="main"><div class="t">${euro(Math.abs(bal))} an ${esc(nameOf(other(p)))} zurückzahlen</div><div class="s">Geld</div></div></a>`);
-  if (isSunday() && !store.get("weeks", nextWeekInfo().key) && !todoFilter)
-    items.unshift(`<a class="item" href="#/essen/rad"><div class="check" style="border-style:dashed">🎡</div>
-      <div class="main"><div class="t">Glücksrad für nächste Woche drehen</div><div class="s">Essen · jeden Sonntag</div></div></a>`);
-  const LIMIT = 5;
-  const shown = todoShowAll ? items : items.slice(0, LIMIT);
+  const all = store.list("todos", "createdAt", false).filter(t => t.person === p && !t.done);
+  const todos = all.filter(t => !todoFilter || t.cat === todoFilter).sort(byDue);
+  const count = id => all.filter(t => t.cat === id).length;
+  const cat = newTodoCat();
+  const short = k => { const a = String(n.a || ""), b = String(n.b || ""); return (k === "a" ? a : b).slice(0, a[0] === b[0] ? 2 : 1); };
+  const chip = (id, label, num) => `<button type="button" data-act="todoFilter" data-val="${esc(id)}" class="${todoFilter === id ? "on" : ""}" aria-pressed="${todoFilter === id}">${label}${num ? ` <b>${num}</b>` : ""}</button>`;
   return `
     <div class="todo-card">
       <div class="todo-head">
-        <h2>${isMe ? "Meine To-dos" : `To-dos von ${esc(nameOf(p))}`}</h2>
-        <div class="seg mini">
-          <button data-act="todoPerson" data-val="a" class="${p === "a" ? "on" : ""}">${esc(n.a)}</button>
-          <button data-act="todoPerson" data-val="b" class="${p === "b" ? "on" : ""}">${esc(n.b)}</button>
+        <h2>${isMe ? "Meine To-dos" : `To-dos von ${esc(nameOf(p))}`}${all.length ? ` <span class="td-count">· ${all.length}</span>` : ""}</h2>
+        <div class="td-who">
+          ${["a", "b"].map(k => `<button type="button" data-act="todoPerson" data-val="${k}" class="${p === k ? "on" : ""}" aria-label="To-dos von ${esc(nameOf(k))}" aria-pressed="${p === k}">${esc(short(k))}</button>`).join("")}
         </div>
       </div>
-      <form id="todo-form" data-person="${p}">
+      <form id="todo-form" data-person="${p}" class="${todoCompose ? "open" : ""}">
         <div class="addline">
-          <input class="input" id="todo-input" name="text" placeholder="${isMe ? "Neues To-do…" : `To-do für ${esc(nameOf(p))}…`}" enterkeyhint="done">
-          <label class="due-pick" title="Fällig am (optional)"><span>📅</span><input type="date" name="due" aria-label="Fällig am (optional)"></label>
-          <button class="btn primary">＋</button>
+          <input class="input" id="todo-input" name="text" placeholder="${isMe ? "Neues To-do…" : `To-do für ${esc(nameOf(p))}…`}" enterkeyhint="done" autocomplete="off">
+          <button class="btn primary" aria-label="Hinzufügen">＋</button>
         </div>
-        <input type="hidden" name="cat" value="${esc(todoCat)}">
-        <div class="seg mini scroll-row" data-seg="todoCat">
-          ${todoCats().map(c => `<button type="button" data-val="${esc(c.id)}" class="${c.id === todoCat ? "on" : ""}">${esc(c.emoji)} ${esc(c.name)}</button>`).join("")}
-          <button type="button" class="add-cat" data-act="addTodoCat">✎ Kategorien</button>
+        <div class="td-extra">
+          <label class="td-pill">${catDot(cat)}<select name="cat" aria-label="Kategorie">${cats.map(c => `<option value="${esc(c.id)}" ${c.id === cat ? "selected" : ""}>${esc(c.emoji)} ${esc(c.name)}</option>`).join("")}</select></label>
+          <label class="td-pill due-pick ${todoDraft.due ? "set" : ""}"><span>${todoDraft.due ? esc(dueText(todoDraft.due)) : "📅 Datum"}</span><input type="date" name="due" value="${esc(todoDraft.due)}" aria-label="Fällig am (optional)"></label>
         </div>
       </form>
-      ${usedCats.length ? `<div class="filter-row">
-        <span>Zeigen:</span>
-        <button data-act="todoFilter" data-val="" class="${!todoFilter ? "on" : ""}">Alles</button>
-        ${usedCats.map(c => `<button data-act="todoFilter" data-val="${esc(c.id)}" class="${todoFilter === c.id ? "on" : ""}">${esc(c.emoji)} ${esc(c.name)}</button>`).join("")}
-        <button data-act="todoFilter" data-val="wohnung" class="${todoFilter === "wohnung" ? "on" : ""}">🏡 Wohnung</button>
-      </div>` : ""}
-      ${items.length ? `<div class="list">${shown.join("")}</div>
-        ${items.length > LIMIT ? `<button class="btn small full" style="margin-top:8px" data-act="todoShowAll">${todoShowAll ? "Weniger anzeigen" : `${items.length - LIMIT} weitere anzeigen`}</button>` : ""}`
-      : `<div class="empty" style="padding:14px">Nichts zu tun 🎉</div>`}
+      <div class="td-cats">
+        ${chip("", "Alles", all.length)}
+        ${cats.map(c => chip(c.id, `${catDot(c.id)}${esc(c.emoji)} ${esc(c.name)}`, count(c.id))).join("")}
+        <button type="button" class="add-cat" data-act="addTodoCat">✎ Kategorien</button>
+      </div>
+      ${todos.length ? todoGroups(todos, p)
+      : `<div class="empty" style="padding:14px">${todoFilter && all.length ? `Nichts in ${esc(catOf(todoFilter).name)}. Oben eintippen, um etwas anzulegen.` : "Nichts zu tun 🎉"}</div>`}
+      ${todoHousehold(p)}
     </div>`;
 }
+
+// Löschen und Erledigen lassen sich rückgängig machen
+function removeTodo(id, msg) {
+  const t = store.get("todos", id);
+  if (!t) return;
+  const copy = { ...t };
+  store.remove("todos", id);
+  toast(msg, () => store.add("todos", copy, id));
+}
+
+function todoSheet(id) {
+  const t = store.get("todos", id);
+  if (!t) return;
+  openSheet("To-do bearbeiten", `
+    <label class="field"><span>Was ist zu tun?</span><textarea class="input" name="text" required>${esc(t.text)}</textarea></label>
+    <div class="row2">
+      <label class="field"><span>Kategorie</span><select class="input" name="cat">
+        ${catOf(t.cat) ? "" : `<option value="${esc(t.cat || "")}" selected>Ohne Kategorie</option>`}
+        ${todoCats().map(c => `<option value="${esc(c.id)}" ${c.id === t.cat ? "selected" : ""}>${esc(c.emoji)} ${esc(c.name)}</option>`).join("")}
+      </select></label>
+      <label class="field"><span>Fällig am</span><input class="input" type="date" name="due" value="${esc(t.due || "")}"></label>
+    </div>
+    <div class="field"><span>Für wen</span>${seg("person", [["a", esc(names().a)], ["b", esc(names().b)]], t.person)}</div>
+    <button class="btn primary full">Speichern</button>
+    <div class="row2" style="margin-top:10px">
+      <button type="button" class="btn" data-act="clearSheetDate">Datum entfernen</button>
+      <button type="button" class="btn danger" data-act="deleteTodo" data-id="${t.id}">To-do löschen</button>
+    </div>`, {
+      onSubmit(d) {
+        const text = d.text.trim();
+        if (!text) return false;
+        store.update("todos", id, { text, cat: d.cat, person: d.person, due: d.due || null });
+      }
+    });
+}
+
+// Wischen nach links löscht ein To-do
+let todoSwipe = null, todoSwiped = false;
+document.addEventListener("pointerdown", e => {
+  todoSwiped = false;
+  const row = e.target.closest?.(".td-row");
+  todoSwipe = row && e.isPrimary ? { row, x: e.clientX, y: e.clientY, dx: 0, on: false } : null;
+});
+document.addEventListener("pointermove", e => {
+  const s = todoSwipe;
+  if (!s) return;
+  const dx = e.clientX - s.x, dy = e.clientY - s.y;
+  if (!s.on) {
+    if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { todoSwipe = null; return; }
+    if (dx > -12) return;
+    s.on = true;
+    s.row.parentElement.classList.add("swiping");
+  }
+  s.dx = Math.min(0, dx);
+  s.row.style.transform = `translateX(${s.dx}px)`;
+});
+function endSwipe(cancelled) {
+  const s = todoSwipe;
+  todoSwipe = null;
+  if (!s || !s.on) return;
+  todoSwiped = true;
+  if (!cancelled && s.dx < -Math.min(110, s.row.offsetWidth * 0.35)) removeTodo(s.row.parentElement.dataset.id, "Gelöscht");
+  else { s.row.style.transform = ""; setTimeout(() => s.row.parentElement?.classList.remove("swiping"), 200); }
+}
+document.addEventListener("pointerup", () => endSwipe(false));
+document.addEventListener("pointercancel", () => endSwipe(true));
+// der Klick direkt nach dem Wischen soll nichts öffnen oder abhaken
+document.addEventListener("click", e => {
+  if (todoSwiped && e.target.closest(".td-swipe")) { e.preventDefault(); e.stopPropagation(); }
+  todoSwiped = false;
+}, true);
+
+// Eingabefeld angetippt: Kategorie und Datum einblenden; Tippen daneben klappt sie wieder ein
+document.addEventListener("focusin", e => {
+  if (e.target.id !== "todo-input") return;
+  todoCompose = true;
+  e.target.form.classList.add("open");
+});
+document.addEventListener("click", e => {
+  const form = document.getElementById("todo-form");
+  if (!todoCompose || !form || e.target.closest("#todo-form") || $("#todo-input").value.trim() || todoDraft.due) return;
+  todoCompose = false;
+  form.classList.remove("open");
+});
 
 // ============================================================
 //  Einstellungen
@@ -2734,12 +2875,15 @@ const actions = {
   // To-dos
   todoPerson(ds) { todoPerson = ds.val; render(); },
   todoShowAll() { todoShowAll = !todoShowAll; render(); },
-  todoFilter(ds) { todoFilter = ds.val; render(); },
+  todoHomeAll() { todoHomeAll = !todoHomeAll; render(); },
+  todoFilter(ds) { todoFilter = ds.val; todoDraft.cat = ""; todoShowAll = false; render(); },
+  editTodo: ds => todoSheet(ds.id),
+  clearSheetDate() { const i = document.querySelector('#sheet-form input[name="due"]'); if (i) i.value = ""; },
   addTodoCat: () => todoCatSheet(),
   deleteTodoCat(ds) {
     if (TODO_CATS.some(([id]) => id === ds.id)) store.update("settings", "main", { hiddenTodoCats: [...(settings().hiddenTodoCats || []), ds.id] });
     else store.remove("todoCats", ds.id);
-    if (todoCat === ds.id) todoCat = todoCats()[0]?.id || "";
+    if (todoDraft.cat === ds.id) todoDraft.cat = "";
     if (todoFilter === ds.id) todoFilter = "";
     toast("Kategorie gelöscht"); todoCatSheet();
   },
@@ -2751,8 +2895,8 @@ const actions = {
     todoCatSheet();
   },
   restoreTodoCats() { store.update("settings", "main", { hiddenTodoCats: [] }); toast("Standard-Kategorien wieder da ✓"); todoCatSheet(); },
-  doneTodo(ds) { store.remove("todos", ds.id); toast("Erledigt ✓"); if (navigator.vibrate) navigator.vibrate(20); },
-  deleteTodo: ds => store.remove("todos", ds.id),
+  doneTodo(ds) { removeTodo(ds.id, "Erledigt ✓"); if (navigator.vibrate) navigator.vibrate(20); },
+  deleteTodo(ds) { closeSheet(); removeTodo(ds.id, "Gelöscht"); },
   // Wohnung
   choreFilter(ds) { choreFilter = ds.val; render(); },
   addChore: () => choreSheet(),
@@ -2774,7 +2918,6 @@ document.addEventListener("click", e => {
     const wrap = segBtn.parentElement;
     wrap.querySelectorAll("button").forEach(b => b.classList.toggle("on", b === segBtn));
     wrap.previousElementSibling.value = segBtn.dataset.val;
-    if (wrap.dataset.seg === "todoCat") todoCat = segBtn.dataset.val;
     return;
   }
   const el = e.target.closest("[data-act]");
@@ -2787,11 +2930,15 @@ document.addEventListener("click", e => {
 document.addEventListener("change", e => {
   const el = e.target;
   if (el instanceof HTMLInputElement && el.dataset.due) store.update("todos", el.dataset.due, { due: el.value || null });
-  // im Eingabefeld zeigen, welches Datum gewählt ist
-  if (el instanceof HTMLInputElement && el.name === "due" && el.closest(".due-pick")) {
-    const pick = el.closest(".due-pick");
-    pick.classList.toggle("set", !!el.value);
-    pick.querySelector("span").textContent = el.value ? dueText(el.value) : "📅";
+  // Entwurf im Eingabefeld merken (bleibt beim Neuzeichnen erhalten)
+  if (el.closest("#todo-form") && el.name === "due") {
+    todoDraft.due = el.value;
+    el.parentElement.classList.toggle("set", !!el.value);
+    el.parentElement.querySelector("span").textContent = el.value ? dueText(el.value) : "📅 Datum";
+  }
+  if (el.closest("#todo-form") && el.name === "cat") {
+    todoDraft.cat = el.value;
+    el.parentElement.querySelector(".td-dot").style.background = catColor(el.value);
   }
 });
 
@@ -2812,10 +2959,13 @@ document.addEventListener("submit", e => {
     setTimeout(() => $("#shop-input")?.focus(), 0);
   } else if (f.id === "todo-form") {
     e.preventDefault();
-    const v = f.text.value.trim(), due = f.due?.value || "";
+    const v = f.text.value.trim(), due = f.due.value, cat = f.cat.value;
+    if (!v) { $("#todo-input").focus(); return; }
     f.text.value = "";
-    if (f.due) { f.due.value = ""; f.due.dispatchEvent(new Event("change", { bubbles: true })); }
-    if (v) store.add("todos", { text: v, cat: f.cat.value || todoCat, person: f.dataset.person, by: me(), done: false, ...(due ? { due } : {}) });
+    todoDraft = { cat: "", due: "" };
+    safeLS.set("zuhause-todo-kat", cat);
+    store.add("todos", { text: v, cat, person: f.dataset.person, by: me(), done: false, ...(due ? { due } : {}) });
+    render();
     setTimeout(() => $("#todo-input")?.focus(), 0);
   } else if (f.classList.contains("lern-form")) {
     e.preventDefault();
@@ -3269,7 +3419,10 @@ function renderNow() {
   else if (area === "katzen") html = viewKatzen();
   else if (area === "studium" && !isAnna()) html = viewStudium();
   else html = viewHome();
+  const catScroll = app.querySelector(".td-cats")?.scrollLeft || 0; // Kategorie-Reihe nicht zurückspringen lassen
   app.innerHTML = html;
+  const catRow = app.querySelector(".td-cats");
+  if (catRow) catRow.scrollLeft = catScroll;
 
   if (keep) {
     const el = document.getElementById(keep.id);
