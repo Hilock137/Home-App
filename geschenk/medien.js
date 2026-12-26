@@ -5,8 +5,14 @@ const OBERFLAECHEN = ["laub", "rinde", "fels", "beton", "holz", "rost", "asphalt
 
 const FASSUNG = new URL(import.meta.url).search; // gleiche ?v=NN wie dieses Modul: sonst mischt der Browser alte Bilder mit neuem Programm
 
+// Alle Bilder und Netze, die ladeMedien braucht (für das Vorladen auf der Startseite)
+export async function dateien() {
+  const { MODELLE } = await import("./modelle.js?v=79");
+  return [...[...OBERFLAECHEN, ...Object.keys(MODELLE)].flatMap(n => [n + "_d", n + "_n", n + "_a"]), "raum_boden", "raum_decke", "raum_links", "raum_rechts", "raum_stirn", "gestalt", "geber", "tannen", "tannen_n", "himmel"].map(n => `medien/${n}.webp`).concat("medien/geber_kopf.bin");
+}
+
 export async function ladeMedien() {
-  const { MODELLE } = await import("./modelle.js?v=78"), lader = new THREE.TextureLoader(), t = {}, weg = [];
+  const { MODELLE } = await import("./modelle.js?v=79"), lader = new THREE.TextureLoader(), t = {}, weg = [];
   const geo = {};
   // Netz aus Blender: Anzahl Punkte und Indizes, Punkte in 1/20000 m, Dreiecke, Farben mit eingerechnetem Licht
   const netz = async name => {

@@ -1,8 +1,9 @@
 // Geschenk zum Öffnen: Code eingeben, Schleife aufziehen, Trailer, Laken wegziehen, dann das Ticket.
 // Der Inhalt liegt nur verschlüsselt in daten.js; erst der richtige Code entschlüsselt ihn (PBKDF2 + AES-GCM).
 // Aufruf: const { openGeschenk } = await import("./geschenk/geschenk.js"); openGeschenk({ name, onClose });
-import { GESCHENK_DATEN } from "./daten.js?v=78";
-import { baueSzene, weich } from "./szene.js?v=78";
+import { GESCHENK_DATEN } from "./daten.js?v=79";
+import { baueSzene, weich } from "./szene.js?v=79";
+import { dateien } from "./medien.js?v=79";
 
 const normCode = c => String(c || "").replace(/\s+/g, "").toUpperCase();
 const bytes = b => Uint8Array.from(atob(b), c => c.charCodeAt(0));
@@ -34,6 +35,11 @@ const CSS = `
 .gk-finger i{position:absolute;left:0;right:0;top:0;height:3px;background:#fff3cf;box-shadow:0 0 18px 5px rgba(255,214,130,.75);transform:translateY(calc(144px - var(--s)*130px));opacity:0;transition:opacity .2s;pointer-events:none}
 .gk-finger.an i{opacity:1}
 .gk-finger.fertig{box-shadow:inset 0 0 0 3px #ffe9b0,0 0 34px rgba(255,205,110,.55)}
+/* Lichtstreifen vom Abdruck hinauf zum Paket; Hinweise lösen sich nacheinander ab */
+.gk-fuss:not(.aus){transition-delay:.38s}
+.gk-funke{position:absolute;left:50%;top:-6px;width:10px;height:74px;margin-left:-5px;border-radius:5px;background:linear-gradient(#fff6d8,rgba(255,205,110,.75) 30%,rgba(255,190,90,0));filter:blur(2px);opacity:0;pointer-events:none}
+.gk-scan.fertig .gk-funke{animation:gk-funke .62s cubic-bezier(.5,0,.75,.6) .08s}
+@keyframes gk-funke{0%{opacity:0;transform:translateY(120px) scaleY(.4)}25%{opacity:1}80%{opacity:1}100%{opacity:0;transform:translateY(-74px) scaleY(1.2)}}
 /* Aufdecken nur über Verschiebungen: läuft auch dann weiter, wenn die Seite gerade rechnet */
 .gk-kopf span{display:inline-block;overflow:hidden;transform:translateX(-101%);will-change:transform}
 .gk-kopf h1{transform:translateX(101%);will-change:transform}
@@ -121,6 +127,7 @@ function klang(dateien) {
     laeuft: () => spielt && { n: spielt.n, stelle: c.currentTime - spielt.null },
     stoff: () => rausch(2600, 0.16, 0.08, 0.9),
     auf: () => { rausch(700, 0.2, 0.05, 0.5); [220, 330, 440, 660].forEach((f, i) => ton(f, 0, 0.07, 1.2 + i * 0.25, 3.2)); },
+    zittern: () => { [0, 90, 170, 290, 370, 430, 520, 580, 650, 700].forEach((ms, i) => setTimeout(() => c.state === "running" && (rausch(900 + (i % 3) * 420, 0.05 + i * 0.012, 0.003, 0.06), ton(150 + (i % 2) * 40, 90, 0.05 + i * 0.01, 0.002, 0.05)), ms)); ton(70, 190, 0.1, 0.8, 0.4); },
     tauchen: () => { rausch(480, 0.3, 1.3, 0.7); ton(60, 210, 0.16, 1.2, 0.6); },
     schlag: () => { ton(105, 34, 0.75, 0.01, 1.5); rausch(180, 0.22, 0.01, 0.5); },
     sturz: () => { ton(520, 90, 0.05, 0.2, 2.2, "sawtooth"); rausch(1500, 0.22, 0.5, 1.8); },
@@ -148,6 +155,14 @@ function klang(dateien) {
   };
 }
 
+// Dateien schon holen, solange die Startseite offen ist; sie landen nur im Zwischenspeicher des Browsers
+export async function vorladen() {
+  if (navigator.connection?.saveData) return; const f = new URL(import.meta.url).search, liste = [...await dateien(), ...Object.keys(STUECKE).map(n => `medien/musik_${n}.mp3`), "medien/paket_schatten.webp", "archivo.woff2", "mea-culpa.woff2"].map(n => n.endsWith("woff2") ? n : n + f);
+  await Promise.all([0, 1, 2].map(async () => { while (liste.length) { const n = liste.shift(); try { await (await fetch(new URL(n, import.meta.url), { priority: "low" })).arrayBuffer(); } catch { return; } } }));
+}
+
+const STURZ_AB = 2.75, STURZ = 2.1; // Sekunden nach dem Lösen, Dauer; die Fahrt läuft dabei schon
+
 export function openGeschenk({ name = "", onClose = () => {}, manuell = false } = {}) {
   const stellen = GESCHENK_DATEN.stellen || 0, css = document.createElement("style"); css.textContent = CSS;
   const el = document.createElement("div"); el.className = "gk"; el.setAttribute("role", "dialog"); el.setAttribute("aria-label", "Geschenk");
@@ -156,7 +171,7 @@ export function openGeschenk({ name = "", onClose = () => {}, manuell = false } 
     <form class="gk-fuss gk-code"><label for="gk-feld">${stellen ? "Gib deinen Code ein" : "Mit deinem Code geht das Geschenk auf."}</label>
       <div${stellen ? ' class="gk-ziffern"' : ""}>${"<i></i>".repeat(stellen)}<input id="gk-feld" ${stellen ? `inputmode="numeric" maxlength="${stellen + 3}"` : ""} autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go" placeholder="Code"><button class="gk-k">Aufschließen</button></div><p role="status"></p></form>
     <div class="gk-fuss gk-warte aus" role="status">Dein Geschenk wird vorbereitet …</div>
-    <div class="gk-fuss gk-scan aus" data-teil="finger"><button class="gk-finger" type="button" aria-label="Finger auflegen">${abdruck().repeat(2)}<i></i></button><span role="status">Leg deinen Finger auf</span></div>
+    <div class="gk-fuss gk-scan aus" data-teil="finger"><button class="gk-finger" type="button" aria-label="Finger auflegen">${abdruck().repeat(2)}<i></i></button><div class="gk-funke"></div><span role="status">Leg deinen Finger auf</span></div>
     <div class="gk-fuss aus" data-teil="zieh"><button class="gk-zieh" type="button">Zieh an der Schleife</button></div>
     <div class="gk-fuss aus" data-teil="suche"><button class="gk-zieh" type="button">Leuchte mit dem Finger</button></div>
     <div class="gk-fuss aus" data-teil="decke"><button class="gk-zieh" type="button">Zieh die Decke weg</button></div>
@@ -173,7 +188,7 @@ export function openGeschenk({ name = "", onClose = () => {}, manuell = false } 
   const tastatur = () => { const v = window.visualViewport; el.style.setProperty("--tast", `${v ? Math.max(0, Math.round(innerHeight - v.height - v.offsetTop)) : 0}px`); }; window.visualViewport?.addEventListener("resize", tastatur); window.visualViewport?.addEventListener("scroll", tastatur); // Eingabe bleibt über der Handytastatur
 
   const ruhe = matchMedia("(prefers-reduced-motion: reduce)").matches, musik = holeMusik();
-  let S = null, ton = null, inhalt = null, phase = "zu", zeit = 0, u = 0, auf = -1, plan = null, griff = null, zug = [0, 0], los = false, filmT = -1, sprung = 9, haelt = false, zuletzt = -1, dtZuletzt = 0, raf = 0, vorher = 0, weg = false;
+  let S = null, ton = null, inhalt = null, phase = "zu", zeit = 0, u = 0, auf = -1, plan = null, griff = null, zug = [0, 0], los = false, filmT = -1, vonVorn = true, goldT = -1, sprung = 9, haelt = false, zuletzt = -1, dtZuletzt = 0, raf = 0, vorher = 0, weg = false;
   const kipp = [0, 0], kippZiel = [0, 0], gemacht = {};
   const einmal = (k, fn) => { if (!gemacht[k]) { gemacht[k] = 1; fn(); } };
   try { S = baueSzene($("canvas")); } catch (e) { console.warn("3D nicht verfügbar", e); }
@@ -211,7 +226,7 @@ export function openGeschenk({ name = "", onClose = () => {}, manuell = false } 
   ["pointerup", "pointercancel"].forEach(n => abdruckFeld.addEventListener(n, abheben)); abdruckFeld.addEventListener("contextmenu", e => e.preventDefault());
   abdruckFeld.addEventListener("click", e => { if (e.detail === 0) { vonSelbst = true; auflegen(); } });
   function scannen(dt) {
-    if (gescannt < 1) { gescannt = klemm(gescannt + (liegt ? dt / 1.5 : -dt * 1.4)); abdruckFeld.style.setProperty("--s", gescannt.toFixed(3)); if (gescannt < 1) return; abdruckFeld.classList.remove("an"); abdruckFeld.classList.add("fertig"); scan.querySelector("span").textContent = "Abdruck erkannt"; ton?.erkannt(); return; }
+    if (gescannt < 1) { gescannt = klemm(gescannt + (liegt ? dt / 1.5 : -dt * 1.4)); abdruckFeld.style.setProperty("--s", gescannt.toFixed(3)); if (gescannt < 1) return; abdruckFeld.classList.remove("an"); abdruckFeld.classList.add("fertig"); scan.classList.add("fertig"); scan.querySelector("span").textContent = "Abdruck erkannt"; ton?.erkannt(); return; }
     if ((gescannt += dt) > 1.9) { phase = "offen"; scan.classList.add("aus"); scan.inert = true; zieh.classList.remove("aus"); }
   }
   suche.querySelector("button").addEventListener("click", () => phase === "suche" && suchzeit > 14 && plan.halle.finde()); // Notausgang, falls der Tisch nicht gefunden wird
@@ -237,10 +252,10 @@ export function openGeschenk({ name = "", onClose = () => {}, manuell = false } 
   decke.querySelector("button").addEventListener("click", () => phase === "decke" && plan.halle.loesen());
 
   // ---------- Trailer ----------
-  const starten = () => { ["stille", "sturz", "geist", "tuer", "dunkel", "klick", "strom", "halle", "tisch", "gezogen", "loesung", "schluss", "da", ...plan.blitze.map((_, k) => "donner" + k)].forEach(k => { gemacht[k] = 0; }); plan.halle.neu(); filmT = 0; suchzeit = 0; suche.querySelector("button").textContent = "Leuchte mit dem Finger"; zuletzt = -1; phase = "film"; da.hidden = true; da.classList.add("aus"); film.hidden = weiter.hidden = false; ton?.flaecheAn(); };
+  const starten = (ab = 0) => { ["stille", "sturz", "geist", "tuer", "dunkel", "klick", "strom", "halle", "tisch", "gezogen", "loesung", "schluss", "da", ...plan.blitze.map((_, k) => "donner" + k)].forEach(k => { gemacht[k] = 0; }); plan.halle.neu(); filmT = ab; vonVorn = !ab; suchzeit = 0; suche.querySelector("button").textContent = "Leuchte mit dem Finger"; zuletzt = -1; phase = "film"; da.hidden = true; da.classList.add("aus"); film.hidden = weiter.hidden = false; ton?.flaecheAn(); };
   const vorspulen = () => { if (phase !== "film" || filmT >= plan.tuer) return; filmT = plan.tuer + 1.2; sprung = 0; }; // direkt ins Leichenschauhaus
   function filmSchritt() {
-    const liste = inhalt.t, ab = [0.9, ...plan.starts.map(x => x + 0.5)], H = plan.halle, drin = filmT >= plan.tuer; sprung += dtZuletzt;
+    const liste = inhalt.t, ab = [vonVorn ? 0.9 : STURZ + 0.4, ...plan.starts.map(x => x + 0.5)], H = plan.halle, drin = filmT >= plan.tuer; sprung += dtZuletzt;
     let i = 0; while (i < 4 && filmT >= plan.starts[i]) i++;
     const s = liste[i], t = filmT - ab[i], rest = i < 4 ? plan.starts[i] - filmT : plan.tuer - filmT - 0.4;
     const st = film.querySelector("strong"), b = film.querySelector("b"), sp = film.querySelector("span");
@@ -261,7 +276,7 @@ export function openGeschenk({ name = "", onClose = () => {}, manuell = false } 
       if (H.fund >= 0) einmal("strom", () => { suche.classList.add("aus"); H.leuchte(null); leuchtet = false; phase = "licht"; ton?.strom(); });
       if (H.fund > 1.2) einmal("tisch", () => { phase = "decke"; decke.classList.remove("aus"); }); }
     if (H.geloest) { einmal("gezogen", () => { haelt = false; decke.classList.add("aus"); phase = "gezogen"; ton?.laken(); }); if (H.tk > 0.5) einmal("loesung", () => ton?.laeuft()?.n !== "schluss" && ton?.auf()); if (H.tk > 2) einmal("schluss", () => ton?.schlag()); if (H.tk > 3.1) einmal("da", () => { phase = "ticket"; da.hidden = false; void da.offsetWidth; da.classList.remove("aus"); ton?.flaecheAus(); }); }
-    blende.style.opacity = Math.max(1 - weich(filmT / 1.1), 1 - weich(sprung / 0.7)); S.fahrtZeigen(filmT, ruhe, kipp);
+    blende.style.opacity = Math.max(vonVorn ? 1 - weich(filmT / 1.1) : 0, 1 - weich(sprung / 0.7)); S.fahrtZeigen(filmT, ruhe, kipp);
   }
 
   function schritt(dt) {
@@ -272,16 +287,19 @@ export function openGeschenk({ name = "", onClose = () => {}, manuell = false } 
     if (filmT >= 0) { filmT += dt; return filmSchritt(); }
     if (phase === "finger" || phase === "offen") ton?.musik("box", 0, 1.5);
     if (phase === "finger") scannen(dt);
-    if (los) u = Math.min(1, u + dt * 1.5);
+    if (los) u = Math.min(1, u + dt * (0.7 + u * 1.5)); // gibt erst zäh nach, dann rasch
     else if (griff) { u += (klemm(Math.hypot(...zug) / 2.1) - u) * Math.min(1, dt * 16); if (u > 0.93) loesen(); }
     else { u += (0 - u) * Math.min(1, dt * 7); zug = zug.map(v => v * Math.max(0, 1 - dt * 7)); }
     if (los && u >= 1 && auf < 0) { auf = 0; phase = "auf"; $(".gk-kopf").classList.add("aus"); }
-    let tauch = 0;
-    if (auf >= 0) { auf += dt; if (auf > 0.7) einmal("auf", () => ton?.auf()); 
-      // Deckel offen, Licht an: erst der Trailer, danach steigt das Ticket auf
-      if (auf > 2.1) einmal("tauchen", () => { ton?.tauchen(); ton?.leiern(1.6); });
-      tauch = ruhe ? 0 : Math.pow(klemm((auf - 2.1) / 1.9), 1.7); blende.style.opacity = weich((auf - 3.65) / 0.3); if (auf > 4) return starten(); }
-    S.paketBild({ u, zug, auf, tauch, kipp, zeit, ruhe });
+    let tauch = 0, sturz = 0;
+    if (gescannt >= 1 && !los) goldT = Math.max(0, goldT) + dt;
+    const welle = goldT < 0 || los ? -1 : goldT < 3.6 ? goldT - 0.45 : (goldT - 3.6) % 3.4;
+    if (auf >= 0) { auf += dt; if (auf > 0.35) einmal("zittern", () => ton?.zittern()); if (auf > 1.1) einmal("auf", () => ton?.auf());
+      // Deckel offen, Licht an: Sturz ins Paket, darin läuft die Fahrt schon; die Spieluhr leiert aus, während deren Musik aufzieht
+      if (auf > STURZ_AB) einmal("tauchen", () => { ton?.tauchen(); ton?.leiern(1.6); });
+      if (ruhe) blende.style.opacity = weich((auf - 3.65) / 0.3); else if (auf > STURZ_AB) { sturz = klemm((auf - STURZ_AB) / STURZ); tauch = Math.pow(sturz, 1.7); if (auf > STURZ_AB + 0.35) ton?.musik("fahrt", auf - STURZ_AB, 1.6); }
+      if (auf > STURZ_AB + (ruhe ? 1.25 : STURZ)) return starten(ruhe ? 0 : auf - STURZ_AB); }
+    S.paketBild({ u, zug, auf, tauch, sturz, fahrtT: auf - STURZ_AB, gold: welle * 2.4, goldKraft: welle < 0 || ruhe ? 0 : goldT < 3.6 ? 1.15 : 0.45, kipp, zeit, ruhe });
   }
   let takt = 0; // Bildabstand ohne Last, Vergleichswert für die Fahrt
   const lauf = t => { if (weg) return; if (filmT >= 0) plan.halle.geloest || plan.wache(t - vorher, takt || undefined); else if ((phase === "offen" || phase === "finger") && t - vorher < 60) takt += ((t - vorher) - takt) * (takt ? 0.1 : 1); schritt(Math.min(0.05, (t - vorher) / 1000)); vorher = t; raf = requestAnimationFrame(lauf); };
@@ -293,5 +311,5 @@ export function openGeschenk({ name = "", onClose = () => {}, manuell = false } 
   const taste = e => { if (e.key === "Escape") phase === "film" ? vorspulen() : zu(); };
   addEventListener("keydown", taste);
   $(".gk-zu").addEventListener("click", zu); $(".gk-n").addEventListener("click", zu); da.querySelector(".gk-k").addEventListener("click", () => S && starten()); weiter.addEventListener("click", vorspulen);
-  return { zu, schritt, klang: () => ton?.laeuft(), plan: () => plan && { dauer: plan.DAUER, starts: plan.starts, lift: plan.lift, sturz: plan.sturz, tuer: plan.tuer, geist: plan.geist } };
+  return { zu, schritt, film: () => filmT, klang: () => ton?.laeuft(), plan: () => plan && { dauer: plan.DAUER, starts: plan.starts, lift: plan.lift, sturz: plan.sturz, tuer: plan.tuer, geist: plan.geist } };
 }

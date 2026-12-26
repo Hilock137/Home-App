@@ -1,8 +1,8 @@
 // Die Reise als nächtliche Achterbahnfahrt aus der Ich-Perspektive.
 // Lift → Wald → Welle → Hochhausschlucht → Stollen → Leichenschauhaus (halle.js). Oberflächen und Modelle sind Scans aus medien.js; ohne sie läuft die Fahrt mit einfachen Farben.
 import * as THREE from "./three.module.min.js";
-import { baueOptik } from "./optik.js?v=78";
-import { baueHalle } from "./halle.js?v=78";
+import { baueOptik } from "./optik.js?v=79";
+import { baueHalle } from "./halle.js?v=79";
 
 const { sin, cos, PI, min, max, hypot, abs, floor, sqrt } = Math;
 const klemm = (x, a = 0, b = 1) => min(b, max(a, x)), weich = x => { x = klemm(x); return x * x * (3 - 2 * x); }, misch = (a, b, t) => a + (b - a) * t;
@@ -232,14 +232,23 @@ export function baueFahrt(renderer, rnd, abdruckBild, medien, ticket) {
       for (let k = 0; k < 4; k++) { const t0 = performance.now(); optik.probe = true; try { this.zeichne(starts[2] + 2 + k * 0.1, w, h, false); optik.stoppe(renderer); } finally { optik.probe = false; } ms = min(ms, performance.now() - t0); await naechstesBild(); }
       if (ms > 28) setze(2); else if (ms > 14) setze(1); return ms;
     },
+    // Wo liegen die beiden Schienen auf Bildhöhe y (-1 unten bis 1 oben)? → [[x, halbe Breite], …], damit das Geschenkband genau dort weiterläuft
+    schienenBei(y, t) {
+      const f = floor(woT(max(0, t))), a = V(), b = V(), aus = []; cam.updateMatrixWorld(); cam.updateProjectionMatrix();
+      for (const k of [-0.6, 0.6]) { let vorher = null, treffer = null;
+        for (let i = max(0, f - 12); i < f + 150 && !treffer; i++) { a.copy(P[i]).addScaledVector(RE[i], k); b.copy(a).addScaledVector(RE[i], 0.09); a.project(cam); b.project(cam); if (a.z > 1 || a.z < -1) { vorher = null; continue; } if (vorher && (vorher[1] - y) * (a.y - y) <= 0) { const q = (y - vorher[1]) / (a.y - vorher[1] || 1); treffer = [misch(vorher[0], a.x, q), abs(b.x - a.x)]; } vorher = [a.x, a.y]; }
+        aus.push(treffer); }
+      return aus[0] && aus[1] ? aus : null;
+    },
     async ticketProbe(w, h) { optik.probe = true; try { halle.probe(optik, w, h, stufe); } finally { optik.probe = false; } },
     weg() { optik.weg(); halle.weg(); umwelt?.dispose(); kopien.forEach(t => t.dispose()); ntex.dispose(); }, stufe: () => stufe,
-    zeichne(t, w, h, ruhe, kipp = [0, 0]) {
+    // hoch = 1: Blick von oben auf die Schienen (Sturz ins Paket), 0: Platz im Wagen
+    zeichne(t, w, h, ruhe, kipp = [0, 0], hoch = 0) {
       if (t >= tTuer) return halle.zeichne(optik, t - tTuer, w, h, ruhe, kipp, stufe);
       const f = woT(max(0, t)), i = min(N - 1, floor(f)), r = f - i, v = tempo[i], vor = min(N, i + Math.round((ruhe ? 9 : 6) / LANG * N));
       const p = P[i].clone().lerp(P[i + 1], r); oben.copy(HO[i]).lerp(HO[i + 1], r); if (ruhe) oben.set(0, 1, 0); oben.normalize();
       cam.position.copy(p).addScaledVector(oben, 1.55); ziel.copy(P[vor]).lerp(P[min(N, vor + 1)], r).addScaledVector(HO[vor], 1.1);
-      M.lookAt(cam.position, ziel, oben); q1.setFromRotationMatrix(M); cam.quaternion.copy(q1);
+      M.lookAt(cam.position, ziel, oben); q1.setFromRotationMatrix(M); cam.quaternion.copy(q1); if (hoch) { cam.position.y += 13 * hoch; cam.position.z += 2.5 * hoch; cam.rotateX(-1.2 * hoch); }
       if (!ruhe) { const e = klemm((v - 11) / 16) * 0.011 + 0.0015; cam.rotateZ(sin(t * 31) * e); cam.rotateX(sin(t * 43 + 1) * e); cam.position.y += t < this.lift ? abs(sin(t * 9)) * 0.03 : 0; }
       cam.aspect = w / h; cam.fov = misch(78, ruhe ? 80 : 98, klemm((v - 12) / 15)); cam.setViewOffset(w, h, 0, h * 0.1, w, h);
       const zuck = blitze.reduce((a, b) => { const d = t - b; return a + (d > 0 && d < 0.7 ? Math.exp(-d * 7) * (d > 0.12 && d < 0.17 ? 0.1 : 1) : 0); }, 0) * (ruhe ? 0.3 : 1);
