@@ -1,9 +1,9 @@
 // Geschenk zum Öffnen: Code eingeben, Schleife aufziehen, Trailer, Laken wegziehen, dann das Ticket.
 // Der Inhalt liegt nur verschlüsselt in daten.js; erst der richtige Code entschlüsselt ihn (PBKDF2 + AES-GCM).
 // Aufruf: const { openGeschenk } = await import("./geschenk/geschenk.js"); openGeschenk({ name, onClose });
-import { GESCHENK_DATEN } from "./daten.js?v=88";
-import { baueSzene, weich, KATZENZEIT, KATZENTON } from "./szene.js?v=88";
-import { dateien } from "./medien.js?v=88";
+import { GESCHENK_DATEN } from "./daten.js?v=89";
+import { baueSzene, weich, KATZENZEIT, KATZENTON } from "./szene.js?v=89";
+import { dateien } from "./medien.js?v=89";
 
 const normCode = c => String(c || "").replace(/\s+/g, "").toUpperCase();
 const bytes = b => Uint8Array.from(atob(b), c => c.charCodeAt(0));
@@ -86,6 +86,7 @@ const CSS = `
 .gk-ring{position:absolute;z-index:2;left:0;top:0;width:132px;height:132px;margin:-66px 0 0 -66px;pointer-events:none;opacity:0;transform:rotate(-90deg)}
 .gk-ring circle{fill:none;stroke:rgba(200,232,250,.22);stroke-width:5}.gk-ring circle+circle{stroke:#d9f0ff;stroke-linecap:round;stroke-dasharray:100;stroke-dashoffset:100}
 .gk-blende{position:absolute;inset:0;background:#c9ecff;opacity:0;pointer-events:none}
+.gk-pause{position:absolute;inset:0;z-index:4;display:grid;place-content:center;gap:18px;background:rgba(20,0,5,.86);text-align:center;font-size:21px;font-weight:600}.gk-pause p{margin:0}
 .gk-notfall{position:absolute;inset:18% var(--l) auto;padding:26px;border-radius:14px;background:#eaf0f3;color:#062338}
 .gk-notfall h2{margin:0 0 14px;font-size:44px;line-height:.9;font-weight:900;font-stretch:70%}
 .gk-notfall p{margin:4px 0}
@@ -179,7 +180,7 @@ export async function vorladen() {
 
 const STURZ = 2.1; // Dauer des Sturzes ins Paket; die Fahrt läuft dabei schon
 
-export function openGeschenk({ name = "", onClose = () => {}, manuell = false, flug = null } = {}) {
+export function openGeschenk({ name = "", onClose = () => {}, manuell = false, flug = null, weiterMit = null } = {}) {
   const stellen = GESCHENK_DATEN.stellen || 0, css = document.createElement("style"); css.textContent = CSS;
   const el = document.createElement("div"); el.className = flug ? "gk kommt" : "gk"; el.setAttribute("role", "dialog"); el.setAttribute("aria-label", "Geschenk");
   el.innerHTML = `<canvas aria-hidden="true"></canvas><div class="gk-blende"></div>
@@ -218,9 +219,9 @@ export function openGeschenk({ name = "", onClose = () => {}, manuell = false, f
 
   let prueft = false;
   form.addEventListener("submit", async e => {
-    e.preventDefault(); if (!normCode(feld.value) || phase !== "zu" || prueft) return; prueft = true;
+    e.preventDefault(); if (!(weiterMit || normCode(feld.value)) || phase !== "zu" || prueft) return; prueft = true;
     const p = form.querySelector("p"); ton = ton || klang(musik); ton?.wach();
-    try { inhalt = await entschluesseln(feld.value); }
+    try { inhalt = weiterMit || await entschluesseln(feld.value); }
     catch { p.textContent = "Der Code passt nicht. Schau noch mal genau hin."; form.classList.remove("nein"); void form.offsetWidth; form.classList.add("nein"); feld.value = ""; ziffern(); feld.focus(); prueft = false; return; }
     feld.blur(); form.classList.add("aus"); form.inert = true;
     const [j, m, t] = inhalt.g.datum.split("-").map(Number), h = new Date(), tage = Math.round((new Date(j, m - 1, t) - new Date(h.getFullYear(), h.getMonth(), h.getDate())) / 864e5);
@@ -331,9 +332,18 @@ export function openGeschenk({ name = "", onClose = () => {}, manuell = false, f
   const lauf = t => { if (weg) return; if (filmT >= 0) plan.halle.geloest || plan.wache(t - vorher, takt || undefined); else if ((phase === "offen" || phase === "finger") && t - vorher < 60) takt += ((t - vorher) - takt) * (takt ? 0.1 : 1); schritt(Math.min(0.05, (t - vorher) / 1000)); vorher = t; raf = requestAnimationFrame(lauf); };
   if (manuell) schritt(0); else { vorher = performance.now(); raf = requestAnimationFrame(lauf); }
 
+  if (weiterMit) form.requestSubmit(); // nach einer Unterbrechung ist der Code schon geprüft
   geschrieben.then(() => weg || S?.vorbereiten().catch(() => {}));
-  const zu = () => { if (weg) return; weg = true; cancelAnimationFrame(raf); removeEventListener("resize", messen); removeEventListener("keydown", taste); window.visualViewport?.removeEventListener("resize", tastatur); window.visualViewport?.removeEventListener("scroll", tastatur); document.removeEventListener("visibilitychange", sicht); ton?.flaecheAus(); ton?.ende(); S?.weg(); el.remove(); css.remove(); onClose(); };
-  const sicht = () => document.hidden ? ton?.pause() : ton?.wach(); document.addEventListener("visibilitychange", sicht);
+  // Bildschirm bleibt an: Fahrt und Übergabe laufen lange ohne Berührung, das iPhone würde sonst nach 30 Sekunden abdunkeln
+  let wachSperre = null; const wachhalten = async () => { try { if (weg || document.hidden || wachSperre || !navigator.wakeLock) return; const w = await navigator.wakeLock.request("screen"); if (weg) return w.release(); wachSperre = w; w.addEventListener("release", () => { wachSperre = null; }); } catch { /* Stromsparmodus oder altes Gerät */ } };
+  wachhalten(); el.addEventListener("pointerup", () => { wachhalten(); ton?.wach(); }); // ein Anruf hält auch den Ton an, die nächste Berührung holt ihn zurück
+  // Das iPhone kann der 3D-Szene im Hintergrund den Speicher wegnehmen; dann bleibt das Bild schwarz. Neu aufbauen, ohne nochmal nach dem Code zu fragen.
+  $("canvas").addEventListener("webglcontextlost", e => {
+    if (weg) return; e.preventDefault(); cancelAnimationFrame(raf); ton?.pause(); const k = document.createElement("div"); k.className = "gk-pause"; k.innerHTML = `<p>Kurz unterbrochen</p><button class="gk-k" type="button">Weitermachen</button>`; el.append(k);
+    k.querySelector("button").addEventListener("click", () => { const mit = inhalt; onClose = (alt => { let neu = false; return () => { if (!neu) { neu = true; openGeschenk({ name, onClose: alt, weiterMit: mit }); } }; })(onClose); zu(); });
+  });
+  const zu = () => { if (weg) return; weg = true; wachSperre?.release().catch(() => {}); cancelAnimationFrame(raf); removeEventListener("resize", messen); removeEventListener("keydown", taste); window.visualViewport?.removeEventListener("resize", tastatur); window.visualViewport?.removeEventListener("scroll", tastatur); document.removeEventListener("visibilitychange", sicht); ton?.flaecheAus(); ton?.ende(); S?.weg(); el.remove(); css.remove(); onClose(); };
+  const sicht = () => { if (document.hidden) ton?.pause(); else { ton?.wach(); wachhalten(); } }; document.addEventListener("visibilitychange", sicht);
   const taste = e => { if (e.key === "Escape") phase === "film" ? vorspulen() : zu(); };
   el.addEventListener("contextmenu", e => e.target === feld || e.preventDefault()); // kein Menü beim langen Halten
   addEventListener("keydown", taste);

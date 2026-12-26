@@ -1,7 +1,7 @@
 // Das Leichenschauhaus am Ende der Fahrt: eigener Raum mit Kühlfächern, Leichentisch, Laken und Ticket.
 // Ursprung liegt auf dem Boden in der Tür, der Raum erstreckt sich nach -z.
 import * as THREE from "./three.module.min.js";
-import { baueTuch } from "./tuch.js?v=88";
+import { baueTuch } from "./tuch.js?v=89";
 
 const { sin, cos, PI, min, max, abs, floor, hypot } = Math;
 const klemm = (x, a = 0, b = 1) => min(b, max(a, x)), weich = x => { x = klemm(x); return x * x * (3 - 2 * x); }, misch = (a, b, t) => a + (b - a) * t;
@@ -82,9 +82,27 @@ export function baueHalle({ renderer, rnd, medien, stoff, kiste, ticket }) {
   roehren.forEach(r => { r.m.material.color.setRGB(5, 6, 5.6); r.l.intensity = 9; }); const pm = new THREE.PMREMGenerator(renderer), umwelt = pm.fromScene(szene, 0.03, 0.1, 40, { position: V(0, 1.6, TZ + 4) }); pm.dispose(); szene.environment = umwelt.texture; szene.environmentIntensity = 0.55;
   if (ticket) { szene.add(ticket); ticket.visible = false; ticket.children.forEach(c => { c.material.color.setScalar(0.12); c.material.emissiveIntensity = 0.62; c.material.envMapIntensity = 0.35; }); }
 
-  // Übergabe: Der Tisch ist leer, an der Rückwand wächst ein Schatten von hinten, Schritte kommen näher, der Blick dreht sich ruhig um.
+  // Unter dem Laken liegt nur ein Fußzettel, von Hand beschriftet. Die Schrift entsteht aus einzelnen, leicht zittrigen Strichen.
+  const zettel = medien && new THREE.Group(); if (zettel) {
+    const c = document.createElement("canvas"); c.width = 1024; c.height = 640; const g = c.getContext("2d"); let q = 77; const z = () => (q = q * 16807 % 2147483647) / 2147483647 - 0.5;
+    g.fillStyle = "#d8c49a"; g.fillRect(0, 0, 1024, 640); for (let i = 0; i < 2600; i++) { g.fillStyle = i % 2 ? "rgba(90,60,20,.05)" : "rgba(255,245,215,.06)"; g.fillRect((z() + 0.5) * 1024, (z() + 0.5) * 640, 3 + (z() + 0.5) * 26, 1.5); }
+    [[930, 90, 190], [210, 600, 240], [40, 60, 150]].forEach(([x, y, w]) => { const v = g.createRadialGradient(x, y, w * 0.2, x, y, w); v.addColorStop(0, "rgba(110,70,25,.16)"); v.addColorStop(0.85, "rgba(110,70,25,.2)"); v.addColorStop(1, "rgba(110,70,25,0)"); g.fillStyle = v; g.fillRect(0, 0, 1024, 640); });
+    g.strokeStyle = "rgba(60,40,20,.45)"; g.lineWidth = 3; g.strokeRect(26, 26, 972, 588); g.lineWidth = 2; [205, 392, 578].forEach(y => { g.beginPath(); g.moveTo(180, y); g.lineTo(960, y); g.stroke(); });
+    g.fillStyle = "#3a2a18"; g.beginPath(); g.arc(92, 320, 40, 0, 7); g.fill(); g.fillStyle = "#17120d"; g.beginPath(); g.arc(92, 320, 21, 0, 7); g.fill();
+    const Z = { D: [[0, 0, 0, 1], [0, 0, 0.75, 0.2, 0.85, 0.55, 0.6, 0.9, -0.05, 1]], R: [[0, 0, 0.02, 1], [0, 0, 0.8, 0.08, 0.7, 0.45, 0, 0.52], [0.25, 0.5, 0.85, 1.03]], E: [[0, 0, 0.02, 1], [0, 0, 0.75, -0.03], [0, 0.48, 0.6, 0.45], [0, 1, 0.8, 0.96]], H: [[0, 0, 0.03, 1], [0.75, -0.03, 0.72, 1.02], [0, 0.5, 0.76, 0.46]], I: [[0.2, 0, 0.22, 1]], C: [[0.8, 0.1, 0.35, -0.03, 0, 0.45, 0.2, 0.95, 0.8, 0.9]], U: [[0, 0, 0.02, 0.75, 0.4, 1.02, 0.75, 0.75, 0.76, -0.02]], M: [[0, 1, 0.08, 0], [0.08, 0, 0.45, 0.6], [0.45, 0.6, 0.85, -0.03], [0.85, -0.03, 0.95, 1.02]] };
+    g.lineCap = g.lineJoin = "round"; const schreib = (wort, x, y, h) => { for (const b of wort) { if (b === " ") { x += h * 0.45; continue; } const dy = z() * 14; for (const s of Z[b]) for (let zug = 0; zug < 3; zug++) { g.strokeStyle = zug ? "rgba(120,8,14,.55)" : "rgba(92,4,10,.95)"; g.lineWidth = zug ? 4 : 13 + z() * 5; g.beginPath(); // mehrmals nachgezogen
+          const P = []; for (let i = 0; i < s.length; i += 2) P.push([x + s[i] * h * 0.66 + z() * 9, y + dy + s[i + 1] * h + z() * 9]); g.moveTo(...P[0]); if (P.length < 3) g.quadraticCurveTo((P[0][0] + P[1][0]) / 2 + z() * 8, (P[0][1] + P[1][1]) / 2 + z() * 8, ...P[1]); else { for (let i = 1; i < P.length - 1; i++) g.quadraticCurveTo(...P[i], (P[i][0] + P[i + 1][0]) / 2, (P[i][1] + P[i + 1][1]) / 2); g.lineTo(...P[P.length - 1]); } g.stroke(); } x += h * (b === "I" ? 0.42 : 0.86); } };
+    schreib("DREH", 270, 96, 190); schreib("DICH UM", 172, 368, 152);
+    const karte = new THREE.CanvasTexture(c); karte.colorSpace = THREE.SRGBColorSpace; karte.anisotropy = 8;
+    const form = new THREE.Shape(); form.moveTo(-0.3, -0.12); form.lineTo(-0.22, -0.19); form.lineTo(0.3, -0.19); form.lineTo(0.3, 0.19); form.lineTo(-0.22, 0.19); form.lineTo(-0.3, 0.12); const geo = new THREE.ShapeGeometry(form), a = geo.attributes.position, u = geo.attributes.uv; for (let i = 0; i < a.count; i++) u.setXY(i, a.getX(i) / 0.6 + 0.5, a.getY(i) / 0.38 + 0.5);
+    const blatt = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: karte, roughness: 0.95, envMapIntensity: 0.3 })); blatt.rotation.x = -PI / 2; blatt.receiveShadow = true;
+    const schnur = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[-0.246, 0, 0], [-0.3, 0.012, 0.01], [-0.37, 0.004, 0.06], [-0.44, 0.004, 0.02], [-0.42, 0.004, -0.06], [-0.34, 0.006, -0.05], [-0.246, 0.002, 0]].map(v => V(...v))), 40, 0.0035, 5), new THREE.MeshStandardMaterial({ color: 0xb9a888, roughness: 1 })); schnur.castShadow = true;
+    zettel.add(blatt, schnur); zettel.visible = false; zettel.position.set(0.03, TISCH.y + 0.006, 0.02); zettel.rotation.y = 0.07; tisch.add(zettel);
+  }
+
+  // Übergabe: Die Kamera fährt an den Zettel und wieder zurück, an der Rückwand wächst ein Schatten von hinten, Schritte kommen näher, der Blick dreht sich ruhig um.
   // Dort steht die Gestalt aus dem Tunnel und hält das Ticket hin. Zeiten in Sekunden nach dem Wegziehen.
-  const UEBERGABE = medien ? { schatten: 0.75, schritte: 1.35, dreh: 2.85, drehzeit: 1.15, ende: 3.7, dauer: 4.6 } : { schatten: 99, schritte: 99, dreh: 99, drehzeit: 1, ende: 99, dauer: 0 };
+  const UEBERGABE = medien ? { lesen: 0.3, zurueck: 2.35, schatten: 2.75, schritte: 3.2, dreh: 4.7, drehzeit: 1.15, ende: 5.55, dauer: 6.45 } : { schatten: 99, schritte: 99, dreh: 99, drehzeit: 1, ende: 99, dauer: 0 };
   const schatten = new THREE.Mesh(new THREE.PlaneGeometry(4, 3), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { k: { value: 0 } },
     vertexShader: "varying vec2 q;void main(){q=position.xy+vec2(0.,1.5);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
     fragmentShader: `uniform float k;varying vec2 q;void main(){float g=.75+.35*k,m=.55+1.22*k;vec2 p=(q-vec2(.42-.2*k,m))/g,r=p/vec2(.3,.4);float kopf=1.-smoothstep(.78,1.12,length(r)+.3*max(0.,r.y)*abs(r.x));
@@ -127,6 +145,9 @@ export function baueHalle({ renderer, rnd, medien, stoff, kiste, ticket }) {
       if (los >= 0) los += dt; const nach = los < 0 ? -1 : los - UEBERGABE.dauer; tk = max(0, nach - 0.55); // nach = Zeit seit der Übergabe
       cam.position.set(kipp[0] * 0.16 * da + (ruhe ? 0 : sin(t * 0.7) * 0.012), AUGE + (ruhe ? 0 : sin(t * 1.1) * 0.012 + sin(t * 34) * 0.012 * (1 - da)) + 0.5 * da, misch(0.9, zEnde, weg)); cam.up.set(0, 1, 0);
       cam.lookAt(kipp[0] * 0.1 * da, misch(1.6, 0.9, da) - kipp[1] * 0.08 * da, TZ); 
+      if (zettel && los >= 0) { // heran an den Zettel, lesen, zurück zur Rückwand; bei reduzierter Bewegung ein Schnitt
+        const nah = ruhe ? +(los > 0.7 && los < UEBERGABE.zurueck + 0.6) : weich((los - UEBERGABE.lesen) / 1.15) * (1 - weich((los - UEBERGABE.zurueck) / 1.35));
+        if (nah) { const breit = 0.36 / (0.577 * min(a, 1.1)), p = cam.position; p.set(p.x * (1 - nah), misch(p.y, TISCH.y + breit * 0.86, nah), misch(p.z, TZ + 0.04 + breit * 0.52, nah)); cam.lookAt(0.02 * nah, misch(0.9, TISCH.y, nah), TZ + 0.02 * nah); } }
       // nach dem Wegziehen fährt der Blick herum zur Gestalt (bei reduzierter Bewegung im Dunkeln)
       const mit = UEBERGABE.dauer > 0, wieWeit = klemm((los - UEBERGABE.dreh) / UEBERGABE.drehzeit), hinterDir = los > UEBERGABE.dreh, um180 = ruhe ? (hinterDir ? 1 : 0) : weich(wieWeit), zF = zEnde + NAH - 0.16 * weich((los - UEBERGABE.ende) / 2); // beim Hinhalten kommt die Gestalt langsam näher
       if (um180 > 0) { cam.position.y += (1.75 - AUGE - 0.5) * um180; const w = PI * um180; /* steigt das Ticket auf, senkt sich der Blick zu den Katzen */ cam.lookAt(cam.position.x + sin(w) * NAH - kipp[0] * 0.2 * um180, cam.position.y + misch((0.9 - AUGE - 0.5) / abstand, -0.19 - kipp[1] * 0.04 - (besuch ? 0.075 * weich((tk - 0.4) / 2) : 0), um180) * NAH, cam.position.z - cos(w) * NAH); }
@@ -161,6 +182,7 @@ export function baueHalle({ renderer, rnd, medien, stoff, kiste, ticket }) {
       biegung.value.set(ruhe ? 0 : sin(t * 1.05) * 0.009, 0.022 * weich((los - UEBERGABE.ende) / 2.4) + (ruhe ? 0 : sin(t * 1.7) * 0.0015));
       const vorne = um180 < 1; tisch.visible = birne.visible = vorne; moebel.forEach(m => { m.visible = vorne; }); // hinter der Kamera nichts zeichnen
 
+      if (zettel) zettel.visible = los >= 0;
       // Laken: einmal hebt sich die Brust, beim Wegziehen sinkt die Gestalt in sich zusammen
       const zieh = zug ? klemm(hand.distanceTo(start) / 0.5) : 0, luft = ruhe || los >= 0 ? 0 : t - FAHRZEIT - 1.2; tuch.atem(luft > 0 && luft % 7 < 2.6 ? sin(luft % 7 / 2.6 * PI) * 0.02 : 0); tuch.form(los >= 0 ? klemm(0.55 - los * 2.6) : 1 - 0.45 * zieh);
       if (zug) gefasst = t; if (zug) tuch.fuehren(tisch.worldToLocal(hand.clone()));
@@ -189,7 +211,7 @@ export function baueHalle({ renderer, rnd, medien, stoff, kiste, ticket }) {
       optik.zeichne(renderer, szene, cam, { tempo: ruhe ? 0 : um180 > 0 ? 0.55 * sin(wieWeit * PI) : (1 - weg) * 0.75, zeit: t, stufe: tk > 3.6 ? min(stufe, 1) : stufe }); // scharf stellen erst, wenn das Ticket steht: ein Wechsel der Auflösung ruckelt
  },
     // Vorbereitung: Raum, Tischlicht und Ticket einmal rechnen, dann alles zurücksetzen
-    probe(optik, w, h, stufe) { for (const [t, l] of [[0.4, 3], [FAHRZEIT, 2.2], [FAHRZEIT, 3.2], [FAHRZEIT + 1, -1], [FAHRZEIT, UEBERGABE.dauer + 1.2]]) { vorher = t; los = l; fund = l < 0 ? -1 : 9; halle.zeichne(optik, t, w, h, false, [0, 0], stufe); } halle.neu(); },
+    probe(optik, w, h, stufe) { for (const [t, l] of [[0.4, UEBERGABE.dreh + 0.15], [FAHRZEIT, 1.4], [FAHRZEIT, UEBERGABE.dreh - 0.65], [FAHRZEIT, UEBERGABE.dreh + 0.35], [FAHRZEIT + 1, -1], [FAHRZEIT, UEBERGABE.dauer + 1.2]]) { vorher = t; los = l; fund = l < 0 ? -1 : 9; halle.zeichne(optik, t, w, h, false, [0, 0], stufe); } halle.neu(); },
     weg() { umwelt.dispose(); },
   };
   return halle;
