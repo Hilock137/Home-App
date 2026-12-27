@@ -36,7 +36,8 @@ const LICHT = kette();
 const stern = (() => { let d = ""; for (let i = 0; i < 10; i++) { const r = i % 2 ? 5.2 : 12.5, a = i * Math.PI / 5 - Math.PI / 2; d += `${i ? "L" : "M"}${z(MITTE + Math.cos(a) * r)} ${z(15 + Math.sin(a) * r)}`; } return `<path d="${d}Z" fill="#F7C948" stroke="#D99A1E" stroke-width=".8" stroke-linejoin="round"/>`; })();
 
 // Dasselbe Paket wie auf der Codeseite, aus der 3D-Szene freigestellt gerechnet; beim Antippen fliegt genau dieses Bild an seinen Platz dort
-export const PAKET = `<img class="gift-bild" src="${new URL("geschenk/paket.webp?v=89", import.meta.url)}" width="1000" height="1000" alt="" decoding="sync" draggable="false">`;
+export const PAKET = `<img class="gift-bild" src="${new URL("geschenk/paket.webp?v=90", import.meta.url)}" width="1000" height="1000" alt="" decoding="sync" draggable="false">`;
+const ALPAKA = `<img class="xm-alpaka" src="${new URL("geschenk/alpaka.webp?v=90", import.meta.url)}" width="420" height="588" alt="" decoding="sync" draggable="false">`;
 
 let bild = "", an = true;
 export const baumLichter = () => (an = !an);
@@ -53,5 +54,6 @@ export function weihnachtsSzene(katzen) {
     <svg class="xm-schnee" viewBox="0 0 358 96" preserveAspectRatio="none" aria-hidden="true"><path d="M0 40C54 10 118 12 176 26S300 40 358 14V96H0Z" class="xm-h1"/><path d="M0 62C70 40 150 46 214 56S320 58 358 46V96H0Z" class="xm-h2"/></svg>
     <button type="button" class="xm-geschenk" data-act="openGift">${PAKET}<b>Für dich</b><span>Tippe auf das Geschenk</span></button>
     <button type="button" class="xm-baum${an ? "" : " aus"}" data-act="baumLichter" aria-pressed="${an}" aria-label="Lichter am Baum">${bild}</button>
+    ${ALPAKA}
     <span class="xm-flocken" aria-hidden="true">${Array.from({ length: 16 }, (_, i) => `<i style="left:${(i * 37 + 5) % 98}%;--g:${3 + (i * 7) % 4}px;animation-duration:${9 + (i * 5) % 7}s;animation-delay:-${(i * 3.7) % 15}s"></i>`).join("")}</span></section>`;
 }
