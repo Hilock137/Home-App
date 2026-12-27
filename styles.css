@@ -1091,6 +1091,8 @@ body[data-theme="pinnwand"] .book-mini b, body[data-theme="pinnwand"] .rate-star
 .xm-geschenk:active .gift-bild { transform: rotate(-3deg) scale(.97); }
 .xm-geschenk b { display: block; font-size: 23px; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; }
 .xm-geschenk span { font-size: 15px; }
+.xm-alpaka { position: absolute; left: calc(41% - 4px); bottom: 48px; z-index: 1; width: 94px; height: auto; pointer-events: none; }
+@media (max-width: 350px) { .xm-alpaka { width: 76px; } }
 .xm-baum:focus-visible, .xm-geschenk:focus-visible { outline: 3px solid #1F2A44; outline-offset: 2px; border-radius: 10px; }
 .xm-flocken { position: absolute; inset: -190px 0 0; overflow: hidden; pointer-events: none; }
 .xm-flocken i { position: absolute; top: -8px; width: var(--g); height: var(--g); border-radius: 50%; background: #fff; animation: xmSchnee linear infinite; }
