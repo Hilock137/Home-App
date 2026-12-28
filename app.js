@@ -1,5 +1,6 @@
 import { store, safeLS, newId } from "./store.js?v=90";
 import { weihnachtsSzene, baumLichter, PAKET } from "./weihnachten.js?v=90";
+import { istPdf, pdfsListe, pdfHinzu, pdfLoeschen, pdfsDesModulsLoeschen, speicherDauerhaft, groesseText, cloudMoeglich, cloudZuGross, cloudHoch, cloudWeg, cloudRunter } from "./lernen.js?v=100";
 import { DISH_RECIPES, CATEGORIES } from "./recipes-data.js?v=90";
 
 // ============================================================
@@ -3224,12 +3225,13 @@ function stuSort(list) {
 }
 function stuRow(m) {
   const d = m.date ? daysUntil(m.date) : null;
-  return `<div class="item stu-row stu-${esc(m.status)}" data-act="editStudium" data-id="${m.id}">
+  return `<div class="item stu-row stu-${esc(m.status)}" data-act="openModul" data-id="${m.id}">
     <div class="main"><div class="t">${esc(m.name)}</div>
       <div class="s">${esc(m.form || "Prüfung")}${m.ects ? ` · ${m.ects} ECTS` : ""}${m.date ? ` · ${fmtDate(m.date, { day: "numeric", month: "short", year: "numeric" })}` : ""}${m.date && stuOpen(m) ? ` · <b>${stuDaysText(d)}</b>` : ""}</div></div>
     <span class="stu-badge">${esc(stuStatusText(m))}</span></div>`;
 }
-function viewStudium() {
+function viewStudium(tab, id) {
+  if (tab === "modul") return viewModul(id);
   const all = stuModules(), sem = studiumSem();
   const sems = [...new Set([sem, ...all.map(m => Number(m.sem) || 1)])].sort((a, b) => a - b);
   const cur = stuSort(all.filter(m => (Number(m.sem) || 1) === sem));
@@ -3272,7 +3274,8 @@ function studiumSheet(m) {
 }
 const studiumActions = {
   editStudium: ds => studiumSheet(ds.id ? store.get("studium", ds.id) : null),
-  deleteStudium(ds) { closeSheet(); ask("Modul löschen?", "Löschen", () => store.remove("studium", ds.id)); },
+  deleteStudium(ds) { closeSheet(); ask("Modul löschen? Die PDFs dazu werden auch gelöscht.", "Löschen", () => { store.remove("studium", ds.id); store.list("modulauswertungen").concat(store.list("modulauftraege")).filter(a => a.modulId === ds.id).forEach(a => store.remove(store.data.modulauswertungen[a.id] ? "modulauswertungen" : "modulauftraege", a.id)); pdfsDesModulsLoeschen(ds.id).catch(() => { }); if (stuPdf.modulId === ds.id) stuPdf.list = []; location.hash = "#/studium"; }); },
+  openModul(ds) { location.hash = `#/studium/modul/${ds.id}`; },
   studiumSem(ds) { const n = Math.max(1, studiumSem() + Number(ds.val)); store.add("settings", { ...settings(), studiumSem: n }, "main"); },
   studiumImport() {
     openSheet("Module einfügen", `
@@ -3287,6 +3290,159 @@ const studiumActions = {
   }
 };
 Object.assign(actions, studiumActions);
+
+// ---------- Modulseite: PDFs, Sonderanweisungen, Lernen ----------
+// Die PDFs bleiben auf diesem Gerät (IndexedDB, siehe lernen.js). In die Datenbank (Firebase) gehören nur
+// Modulname, Prüfungsangaben und der Text der Sonderanweisungen.
+const stuPdf = { modulId: "", list: [], loading: false, drag: false };
+async function stuLoadPdfs(modulId) {
+  if (stuPdf.loading) return;
+  stuPdf.modulId = modulId; stuPdf.loading = true;
+  try { stuPdf.list = await pdfsListe(modulId); } catch { stuPdf.list = []; stuPdf.error = true; }
+  stuPdf.loading = false; render();
+  if (cloudMoeglich(store) && !stuPdf.error) {
+    try { const neu = await cloudRunter(store, modulId, stuPdf.list); if (neu.length && stuPdf.modulId === modulId) { stuPdf.list = [...stuPdf.list, ...neu].sort((a, b) => a.added - b.added); toast(`${neu.length} PDF${neu.length === 1 ? "" : "s"} von deinem anderen Gerät geholt ☁️`); render(); } }
+    catch (e) { console.error(e); }
+  }
+}
+async function stuCloudUp(rec) {
+  if (!cloudMoeglich(store)) return;
+  if (cloudZuGross(rec)) { toast("Über 15 MB: bleibt nur auf diesem Gerät"); return; }
+  try { await cloudHoch(store, rec); } catch (e) { console.error(e); toast("Abgleich mit Firebase hat nicht geklappt, PDF liegt nur hier"); }
+}
+async function stuAddFiles(modulId, files) {
+  const pdfs = [...files].filter(istPdf), skipped = files.length - pdfs.length;
+  if (!pdfs.length) { toast("Das waren keine PDFs"); return; }
+  speicherDauerhaft();
+  let ok = 0;
+  for (const f of pdfs) {
+    try { const rec = await pdfHinzu(modulId, f, newId()); if (stuPdf.modulId === modulId) stuPdf.list.push(rec); ok++; stuCloudUp(rec, f); } catch { toast("Speichern hat nicht geklappt"); }
+  }
+  if (ok) toast(`${ok} PDF${ok === 1 ? "" : "s"} gespeichert 📄${skipped ? ` · ${skipped} übersprungen` : ""}`);
+  render();
+}
+// Auftrag für Claude: Stoff, Prüfungsart und Sonderanweisungen in einem Text
+function stuLernAuftrag(m, pdfs) {
+  const l = [`Ich lerne für das Modul „${m.name}“${m.form ? ` (Prüfung: ${m.form}` : ""}${m.form && m.date ? `, am ${fmtDate(m.date, { day: "numeric", month: "long", year: "numeric" })}` : m.form ? "" : ""}${m.form ? ")" : ""}.`];
+  l.push(pdfs.length ? `Der Lernstoff steht in den angehängten PDFs: ${pdfs.map(p => p.name).join(", ")}.` : "Der Lernstoff kommt gleich als PDF dazu.");
+  if ((m.notes || "").trim()) l.push(`Sonderanweisungen, bitte genau beachten:\n${m.notes.trim()}`);
+  l.push("Lerne bitte mit mir auf Basis dieser PDFs: Gib mir zuerst einen kurzen Überblick, was für die Prüfung wichtig ist. Frag mich danach einzeln ab, wie in der Prüfung, warte auf meine Antwort, korrigiere ehrlich und erkläre, was fehlt. Komm auf meine Schwächen später noch einmal zurück. Nimm nur Stoff aus den PDFs.");
+  return l.join("\n\n");
+}
+const stuAuswertungen = mid => {
+  const l = store.list("modulauswertungen").filter(a => a.modulId === mid);
+  return l.length ? `<div class="list">${l.map(a => `<details class="item stu-aw"><summary><b>${esc(a.titel || "Auswertung")}</b> <span>${fmtDate(new Date(a.createdAt || Date.now()).toISOString().slice(0, 10), { day: "numeric", month: "short" })}</span></summary>
+    <div class="stu-aw-text">${esc(a.text || "").replace(/\n/g, "<br>")}</div>
+    <button type="button" class="del" data-act="auswertungWeg" data-id="${a.id}" aria-label="Auswertung löschen">✕</button></details>`).join("")}</div>` : `<p class="note">Noch keine Auswertung.</p>`;
+};
+function viewModul(id) {
+  const m = store.get("studium", id);
+  if (!m) return `${header("Modul", "#/studium")}${empty("🎓", "Dieses Modul gibt es nicht mehr.")}`;
+  if (stuPdf.modulId !== id) { stuPdf.list = []; stuPdf.error = false; stuPdf.modulId = id; setTimeout(() => stuLoadPdfs(id), 0); }
+  const d = m.date ? daysUntil(m.date) : null, list = stuPdf.list;
+  return `
+    ${header(esc(m.name), "#/studium", `<button type="button" class="icon-btn" data-act="editStudium" data-id="${m.id}" aria-label="Modul bearbeiten">✎</button>`)}
+    <div class="hero stu-hero" style="background:var(--studium)">
+      <div class="label">${esc(m.form || "Prüfung")}${m.ects ? ` · ${m.ects} ECTS` : ""}</div>
+      ${m.date && stuOpen(m) ? `<div class="big">${d === 0 ? "Heute!" : d > 0 ? `${d} Tag${d === 1 ? "" : "e"}` : "Vorbei"}</div><div class="small">${fmtDate(m.date, { weekday: "short", day: "numeric", month: "long" })}</div>`
+        : `<div class="big">🎓</div><div class="small">${esc(stuStatusText(m))}</div>`}
+    </div>
+
+    <div class="section-title">Sonderanweisungen</div>
+    <div class="card">
+      <textarea class="input" id="stu-notes" data-stunotes="${m.id}" rows="5" placeholder="z. B. Für die Klausur sind nur die Folien 1–40 relevant. Prüfungsart: Multiple Choice, 60 Minuten, ohne Hilfsmittel.">${esc(m.notes || "")}</textarea>
+      <p class="note" style="padding:0;margin:8px 0 0">Das Lernen richtet sich danach: welche Folien zählen, wie geprüft wird, worauf der Dozent Wert legt.</p>
+    </div>
+
+    <div class="section-title">PDFs <span style="text-transform:none;letter-spacing:0;font-weight:500">${list.length ? `${list.length} Datei${list.length === 1 ? "" : "en"}` : ""}</span></div>
+    <label class="stu-drop${stuPdf.drag ? " over" : ""}" data-drop="${m.id}">
+      <input type="file" accept="application/pdf,.pdf" multiple hidden data-stufile="${m.id}">
+      <span class="e">📄</span><b>PDFs hochladen</b><span>Tippen zum Auswählen oder Dateien hierher ziehen</span>
+    </label>
+    ${list.length ? `<div class="list" style="margin-top:12px">${list.map(p => `
+      <div class="item stu-pdf"><div class="ic">📕</div>
+        <div class="main" data-act="openPdf" data-id="${p.id}"><div class="t">${esc(p.name)}</div><div class="s">${groesseText(p.size)} · ${fmtDate(new Date(p.added).toISOString().slice(0, 10), { day: "numeric", month: "short" })}</div></div>
+        <button type="button" class="del" data-act="deletePdf" data-id="${p.id}" aria-label="PDF löschen">✕</button></div>`).join("")}</div>`
+      : `<p class="note">${stuPdf.loading ? "Lade…" : stuPdf.error ? "Auf diesem Gerät kann nichts gespeichert werden." : "Noch keine PDFs in diesem Modul."}</p>`}
+    <p class="note" style="margin-top:8px">${cloudMoeglich(store) ? "☁️ Die PDFs werden über euer Firebase mit deinen anderen Geräten abgeglichen (bis 15 MB je Datei)." : "🔒 Ohne Verbindung zu Firebase bleiben die PDFs nur auf diesem Gerät."}</p>
+
+    <div class="section-title">Auswertung von Claude <button type="button" data-act="auswertungEinfuegen" data-id="${m.id}">＋ Einfügen</button></div>
+    ${stuAuswertungen(m.id)}
+    <div class="card" style="margin-top:12px">
+      <p class="note" style="padding:0;margin:0 0 10px">Lass dir die PDFs auswerten. Claude arbeitet sie durch und legt das Ergebnis hier ab.</p>
+      <div class="row2"><button type="button" class="btn" data-act="auswertungAnfragen" data-id="${m.id}" data-art="Zusammenfassung">Zusammenfassung</button><button type="button" class="btn" data-act="auswertungAnfragen" data-id="${m.id}" data-art="Prüfungsvorbereitung">Prüfungsvorbereitung</button></div>
+      ${store.list("modulauftraege").filter(a => a.modulId === m.id && a.status === "offen").map(a => `<div class="s" style="margin-top:8px;color:var(--muted);font-size:13px">⏳ ${esc(a.art)} angefragt <button type="button" class="del" data-act="auftragWeg" data-id="${a.id}" aria-label="Anfrage zurückziehen">✕</button></div>`).join("")}
+    </div>
+
+    <div class="section-title">Lernen</div>
+    <div class="card">
+      <p class="note" style="padding:0;margin:0 0 12px">Claude fragt dich auf Basis deiner PDFs ab und beachtet dabei deine Sonderanweisungen.</p>
+      <button type="button" class="btn primary full" data-act="lernenMitClaude" data-id="${m.id}" ${list.length ? "" : "disabled"}>Mit Claude lernen</button>
+      <button type="button" class="btn full" style="margin-top:8px" data-act="kopiereLernauftrag" data-id="${m.id}">Lernauftrag kopieren</button>
+    </div>`;
+}
+const modulActions = {
+  auswertungAnfragen(ds) {
+    if (store.list("modulauftraege").some(a => a.modulId === ds.id && a.art === ds.art && a.status === "offen")) { toast("Ist schon angefragt"); return; }
+    store.add("modulauftraege", { modulId: ds.id, art: ds.art, status: "offen" }); toast(`${ds.art} angefragt ⏳`);
+  },
+  auftragWeg(ds) { store.remove("modulauftraege", ds.id); },
+  auswertungWeg(ds) { ask("Auswertung löschen?", "Löschen", () => store.remove("modulauswertungen", ds.id)); },
+  auswertungEinfuegen(ds) {
+    openSheet("Auswertung einfügen", `
+      <label class="field"><span>Titel</span><input class="input" name="titel" placeholder="z. B. Zusammenfassung Kapitel 1–3" required></label>
+      <textarea class="input" name="text" rows="8" placeholder="Text von Claude hier einfügen" required></textarea>
+      <button class="btn primary full" style="margin-top:10px">Speichern</button>`, {
+      onSubmit(d) { if (!d.titel.trim() || !d.text.trim()) return false; store.add("modulauswertungen", { modulId: ds.id, titel: d.titel.trim(), text: d.text.trim() }); toast("Gespeichert"); }
+    });
+  },
+  openPdf(ds) {
+    const p = stuPdf.list.find(x => x.id === ds.id); if (!p) return;
+    const url = URL.createObjectURL(p.blob);
+    if (!window.open(url, "_blank")) location.href = url;
+    setTimeout(() => URL.revokeObjectURL(url), 120000);
+  },
+  deletePdf(ds) {
+    const p = stuPdf.list.find(x => x.id === ds.id); if (!p) return;
+    ask(`„${esc(p.name)}“ löschen?`, "Löschen", async () => { try { await pdfLoeschen(p.id); if (cloudMoeglich(store)) cloudWeg(store, p.id).catch(console.error); stuPdf.list = stuPdf.list.filter(x => x.id !== p.id); } catch { toast("Löschen hat nicht geklappt"); } render(); });
+  },
+  async kopiereLernauftrag(ds) {
+    const m = store.get("studium", ds.id); if (!m) return;
+    try { await navigator.clipboard.writeText(stuLernAuftrag(m, stuPdf.list)); toast("Lernauftrag kopiert 📋"); } catch { toast("Kopieren nicht möglich"); }
+  },
+  // Teilen-Menü mit PDFs und Auftrag, dort „Claude“ wählen; sonst Auftrag kopieren
+  async lernenMitClaude(ds) {
+    const m = store.get("studium", ds.id); if (!m) return;
+    const text = stuLernAuftrag(m, stuPdf.list);
+    const files = stuPdf.list.map(p => new File([p.blob], p.name, { type: "application/pdf" }));
+    try {
+      if (navigator.canShare && navigator.canShare({ files })) { await navigator.share({ files, text }); return; }
+    } catch (e) { if (e && e.name === "AbortError") return; }
+    try { await navigator.clipboard.writeText(text); } catch { }
+    toast("Auftrag kopiert 📋 In Claude einfügen");
+  }
+};
+Object.assign(actions, modulActions);
+// Upload per Auswahl-Dialog und per Drag-and-drop
+document.addEventListener("change", e => {
+  const el = e.target;
+  if (el instanceof HTMLInputElement && el.dataset.stufile) { stuAddFiles(el.dataset.stufile, el.files); el.value = ""; }
+  if (el instanceof HTMLTextAreaElement && el.dataset.stunotes) {
+    const m = store.get("studium", el.dataset.stunotes);
+    if (m && (m.notes || "") !== el.value) { store.update("studium", m.id, { notes: el.value.trim() }); toast("Sonderanweisungen gespeichert"); }
+  }
+});
+["dragenter", "dragover"].forEach(t => document.addEventListener(t, e => {
+  const z = e.target.closest?.("[data-drop]"); if (!z) return;
+  e.preventDefault(); z.classList.add("over");
+}));
+document.addEventListener("dragleave", e => { const z = e.target.closest?.("[data-drop]"); if (z && !z.contains(e.relatedTarget)) z.classList.remove("over"); });
+document.addEventListener("drop", e => {
+  const z = e.target.closest?.("[data-drop]");
+  if (!z) { if (e.dataTransfer?.types?.includes("Files") && (location.hash || "").startsWith("#/studium/modul/")) e.preventDefault(); return; }
+  e.preventDefault(); z.classList.remove("over");
+  stuAddFiles(z.dataset.drop, e.dataTransfer.files);
+});
 
 // ============================================================
 //  Laufende Katzen: ab und zu läuft eine Katze über die Startseite
@@ -3450,7 +3606,7 @@ function renderNow() {
   else if (area === "wohnung") html = viewWohnung();
   else if (area === "ausbildung") { ensureLernCats(); html = viewAusbildung(); }
   else if (area === "katzen") html = viewKatzen();
-  else if (area === "studium" && !isAnna()) html = viewStudium();
+  else if (area === "studium" && !isAnna()) html = viewStudium(tab, id);
   else html = viewHome();
   const catScroll = app.querySelector(".td-cats")?.scrollLeft || 0; // Kategorie-Reihe nicht zurückspringen lassen
   app.innerHTML = html;
