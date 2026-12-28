@@ -57,3 +57,44 @@ export function speicherDauerhaft() {
 }
 
 export const groesseText = b => b >= 1048576 ? `${(b / 1048576).toFixed(1).replace(".", ",")} MB` : `${Math.max(1, Math.round(b / 1024))} KB`;
+
+// ---------- Abgleich über Firebase (nur wenn die App mit dem Haushalt verbunden ist) ----------
+// Metadaten: haushalte/<code>/pdfdateien/<id>, Inhalt in Stücken: haushalte/<code>/pdfteile/<id>_<n> (Base64).
+// Diese beiden Sammlungen hängen bewusst nicht am normalen Datenstand, damit nicht jedes Gerät alle PDFs dauernd lädt.
+const TEIL = 600000, MAX_CLOUD = 15 * 1048576;
+export const cloudMoeglich = st => st.mode === "cloud" && !!st.db && !!st.household;
+export const cloudZuGross = f => f.size > MAX_CLOUD;
+const b64 = blob => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1] || ""); r.onerror = () => rej(r.error); r.readAsDataURL(blob); });
+const ref = (st, ...pfad) => st.fs.doc(st.db, "haushalte", st.household, ...pfad);
+
+export async function cloudHoch(st, rec) {
+  const { setDoc } = st.fs, teile = [];
+  const text = await b64(rec.blob);
+  for (let i = 0; i * TEIL < text.length; i++) teile.push(text.slice(i * TEIL, (i + 1) * TEIL));
+  for (let i = 0; i < teile.length; i++) await setDoc(ref(st, "pdfteile", `${rec.id}_${i}`), { d: teile[i] });
+  await setDoc(ref(st, "pdfdateien", rec.id), { modulId: rec.modulId, name: rec.name, size: rec.size, added: rec.added, teile: teile.length });
+}
+export async function cloudWeg(st, id) {
+  const { getDoc, deleteDoc } = st.fs;
+  const snap = await getDoc(ref(st, "pdfdateien", id));
+  const n = snap.exists() ? snap.data().teile || 0 : 0;
+  for (let i = 0; i < n; i++) await deleteDoc(ref(st, "pdfteile", `${id}_${i}`));
+  await deleteDoc(ref(st, "pdfdateien", id));
+}
+// Holt PDFs des Moduls, die auf diesem Gerät noch fehlen
+export async function cloudRunter(st, modulId, lokal) {
+  const { getDocs, getDoc, query, collection, where } = st.fs;
+  const snap = await getDocs(query(collection(st.db, "haushalte", st.household, "pdfdateien"), where("modulId", "==", modulId)));
+  const neu = [];
+  for (const d of snap.docs) {
+    if (lokal.some(x => x.id === d.id)) continue;
+    const m = d.data(); let text = "";
+    for (let i = 0; i < (m.teile || 0); i++) text += (await getDoc(ref(st, "pdfteile", `${d.id}_${i}`))).data().d;
+    const bin = atob(text), bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    const rec = { id: d.id, modulId, name: m.name, size: m.size, added: m.added, blob: new Blob([bytes], { type: "application/pdf" }) };
+    const db = await openDb(), tx = db.transaction(STORE, "readwrite"); tx.objectStore(STORE).put(rec); await done(tx);
+    neu.push(rec);
+  }
+  return neu;
+}

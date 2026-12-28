@@ -1,6 +1,6 @@
 import { store, safeLS, newId } from "./store.js?v=90";
 import { weihnachtsSzene, baumLichter, PAKET } from "./weihnachten.js?v=90";
-import { istPdf, pdfsListe, pdfHinzu, pdfLoeschen, pdfsDesModulsLoeschen, speicherDauerhaft, groesseText } from "./lernen.js?v=99";
+import { istPdf, pdfsListe, pdfHinzu, pdfLoeschen, pdfsDesModulsLoeschen, speicherDauerhaft, groesseText, cloudMoeglich, cloudZuGross, cloudHoch, cloudWeg, cloudRunter } from "./lernen.js?v=100";
 import { DISH_RECIPES, CATEGORIES } from "./recipes-data.js?v=90";
 
 // ============================================================
@@ -3274,7 +3274,7 @@ function studiumSheet(m) {
 }
 const studiumActions = {
   editStudium: ds => studiumSheet(ds.id ? store.get("studium", ds.id) : null),
-  deleteStudium(ds) { closeSheet(); ask("Modul löschen? Die PDFs dazu werden auch gelöscht.", "Löschen", () => { store.remove("studium", ds.id); pdfsDesModulsLoeschen(ds.id).catch(() => { }); if (stuPdf.modulId === ds.id) stuPdf.list = []; location.hash = "#/studium"; }); },
+  deleteStudium(ds) { closeSheet(); ask("Modul löschen? Die PDFs dazu werden auch gelöscht.", "Löschen", () => { store.remove("studium", ds.id); store.list("modulauswertungen").concat(store.list("modulauftraege")).filter(a => a.modulId === ds.id).forEach(a => store.remove(store.data.modulauswertungen[a.id] ? "modulauswertungen" : "modulauftraege", a.id)); pdfsDesModulsLoeschen(ds.id).catch(() => { }); if (stuPdf.modulId === ds.id) stuPdf.list = []; location.hash = "#/studium"; }); },
   openModul(ds) { location.hash = `#/studium/modul/${ds.id}`; },
   studiumSem(ds) { const n = Math.max(1, studiumSem() + Number(ds.val)); store.add("settings", { ...settings(), studiumSem: n }, "main"); },
   studiumImport() {
@@ -3300,6 +3300,15 @@ async function stuLoadPdfs(modulId) {
   stuPdf.modulId = modulId; stuPdf.loading = true;
   try { stuPdf.list = await pdfsListe(modulId); } catch { stuPdf.list = []; stuPdf.error = true; }
   stuPdf.loading = false; render();
+  if (cloudMoeglich(store) && !stuPdf.error) {
+    try { const neu = await cloudRunter(store, modulId, stuPdf.list); if (neu.length && stuPdf.modulId === modulId) { stuPdf.list = [...stuPdf.list, ...neu].sort((a, b) => a.added - b.added); toast(`${neu.length} PDF${neu.length === 1 ? "" : "s"} von deinem anderen Gerät geholt ☁️`); render(); } }
+    catch (e) { console.error(e); }
+  }
+}
+async function stuCloudUp(rec) {
+  if (!cloudMoeglich(store)) return;
+  if (cloudZuGross(rec)) { toast("Über 15 MB: bleibt nur auf diesem Gerät"); return; }
+  try { await cloudHoch(store, rec); } catch (e) { console.error(e); toast("Abgleich mit Firebase hat nicht geklappt, PDF liegt nur hier"); }
 }
 async function stuAddFiles(modulId, files) {
   const pdfs = [...files].filter(istPdf), skipped = files.length - pdfs.length;
@@ -3307,7 +3316,7 @@ async function stuAddFiles(modulId, files) {
   speicherDauerhaft();
   let ok = 0;
   for (const f of pdfs) {
-    try { const rec = await pdfHinzu(modulId, f, newId()); if (stuPdf.modulId === modulId) stuPdf.list.push(rec); ok++; } catch { toast("Speichern hat nicht geklappt"); }
+    try { const rec = await pdfHinzu(modulId, f, newId()); if (stuPdf.modulId === modulId) stuPdf.list.push(rec); ok++; stuCloudUp(rec, f); } catch { toast("Speichern hat nicht geklappt"); }
   }
   if (ok) toast(`${ok} PDF${ok === 1 ? "" : "s"} gespeichert 📄${skipped ? ` · ${skipped} übersprungen` : ""}`);
   render();
@@ -3320,6 +3329,12 @@ function stuLernAuftrag(m, pdfs) {
   l.push("Lerne bitte mit mir auf Basis dieser PDFs: Gib mir zuerst einen kurzen Überblick, was für die Prüfung wichtig ist. Frag mich danach einzeln ab, wie in der Prüfung, warte auf meine Antwort, korrigiere ehrlich und erkläre, was fehlt. Komm auf meine Schwächen später noch einmal zurück. Nimm nur Stoff aus den PDFs.");
   return l.join("\n\n");
 }
+const stuAuswertungen = mid => {
+  const l = store.list("modulauswertungen").filter(a => a.modulId === mid);
+  return l.length ? `<div class="list">${l.map(a => `<details class="item stu-aw"><summary><b>${esc(a.titel || "Auswertung")}</b> <span>${fmtDate(new Date(a.createdAt || Date.now()).toISOString().slice(0, 10), { day: "numeric", month: "short" })}</span></summary>
+    <div class="stu-aw-text">${esc(a.text || "").replace(/\n/g, "<br>")}</div>
+    <button type="button" class="del" data-act="auswertungWeg" data-id="${a.id}" aria-label="Auswertung löschen">✕</button></details>`).join("")}</div>` : `<p class="note">Noch keine Auswertung.</p>`;
+};
 function viewModul(id) {
   const m = store.get("studium", id);
   if (!m) return `${header("Modul", "#/studium")}${empty("🎓", "Dieses Modul gibt es nicht mehr.")}`;
@@ -3349,7 +3364,15 @@ function viewModul(id) {
         <div class="main" data-act="openPdf" data-id="${p.id}"><div class="t">${esc(p.name)}</div><div class="s">${groesseText(p.size)} · ${fmtDate(new Date(p.added).toISOString().slice(0, 10), { day: "numeric", month: "short" })}</div></div>
         <button type="button" class="del" data-act="deletePdf" data-id="${p.id}" aria-label="PDF löschen">✕</button></div>`).join("")}</div>`
       : `<p class="note">${stuPdf.loading ? "Lade…" : stuPdf.error ? "Auf diesem Gerät kann nichts gespeichert werden." : "Noch keine PDFs in diesem Modul."}</p>`}
-    <p class="note" style="margin-top:8px">🔒 Die PDFs bleiben nur auf diesem Gerät und werden nirgends hochgeladen.</p>
+    <p class="note" style="margin-top:8px">${cloudMoeglich(store) ? "☁️ Die PDFs werden über euer Firebase mit deinen anderen Geräten abgeglichen (bis 15 MB je Datei)." : "🔒 Ohne Verbindung zu Firebase bleiben die PDFs nur auf diesem Gerät."}</p>
+
+    <div class="section-title">Auswertung von Claude <button type="button" data-act="auswertungEinfuegen" data-id="${m.id}">＋ Einfügen</button></div>
+    ${stuAuswertungen(m.id)}
+    <div class="card" style="margin-top:12px">
+      <p class="note" style="padding:0;margin:0 0 10px">Lass dir die PDFs auswerten. Claude arbeitet sie durch und legt das Ergebnis hier ab.</p>
+      <div class="row2"><button type="button" class="btn" data-act="auswertungAnfragen" data-id="${m.id}" data-art="Zusammenfassung">Zusammenfassung</button><button type="button" class="btn" data-act="auswertungAnfragen" data-id="${m.id}" data-art="Prüfungsvorbereitung">Prüfungsvorbereitung</button></div>
+      ${store.list("modulauftraege").filter(a => a.modulId === m.id && a.status === "offen").map(a => `<div class="s" style="margin-top:8px;color:var(--muted);font-size:13px">⏳ ${esc(a.art)} angefragt <button type="button" class="del" data-act="auftragWeg" data-id="${a.id}" aria-label="Anfrage zurückziehen">✕</button></div>`).join("")}
+    </div>
 
     <div class="section-title">Lernen</div>
     <div class="card">
@@ -3359,6 +3382,20 @@ function viewModul(id) {
     </div>`;
 }
 const modulActions = {
+  auswertungAnfragen(ds) {
+    if (store.list("modulauftraege").some(a => a.modulId === ds.id && a.art === ds.art && a.status === "offen")) { toast("Ist schon angefragt"); return; }
+    store.add("modulauftraege", { modulId: ds.id, art: ds.art, status: "offen" }); toast(`${ds.art} angefragt ⏳`);
+  },
+  auftragWeg(ds) { store.remove("modulauftraege", ds.id); },
+  auswertungWeg(ds) { ask("Auswertung löschen?", "Löschen", () => store.remove("modulauswertungen", ds.id)); },
+  auswertungEinfuegen(ds) {
+    openSheet("Auswertung einfügen", `
+      <label class="field"><span>Titel</span><input class="input" name="titel" placeholder="z. B. Zusammenfassung Kapitel 1–3" required></label>
+      <textarea class="input" name="text" rows="8" placeholder="Text von Claude hier einfügen" required></textarea>
+      <button class="btn primary full" style="margin-top:10px">Speichern</button>`, {
+      onSubmit(d) { if (!d.titel.trim() || !d.text.trim()) return false; store.add("modulauswertungen", { modulId: ds.id, titel: d.titel.trim(), text: d.text.trim() }); toast("Gespeichert"); }
+    });
+  },
   openPdf(ds) {
     const p = stuPdf.list.find(x => x.id === ds.id); if (!p) return;
     const url = URL.createObjectURL(p.blob);
@@ -3367,7 +3404,7 @@ const modulActions = {
   },
   deletePdf(ds) {
     const p = stuPdf.list.find(x => x.id === ds.id); if (!p) return;
-    ask(`„${esc(p.name)}“ löschen?`, "Löschen", async () => { try { await pdfLoeschen(p.id); stuPdf.list = stuPdf.list.filter(x => x.id !== p.id); } catch { toast("Löschen hat nicht geklappt"); } render(); });
+    ask(`„${esc(p.name)}“ löschen?`, "Löschen", async () => { try { await pdfLoeschen(p.id); if (cloudMoeglich(store)) cloudWeg(store, p.id).catch(console.error); stuPdf.list = stuPdf.list.filter(x => x.id !== p.id); } catch { toast("Löschen hat nicht geklappt"); } render(); });
   },
   async kopiereLernauftrag(ds) {
     const m = store.get("studium", ds.id); if (!m) return;
