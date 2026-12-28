@@ -1099,3 +1099,13 @@ body[data-theme="pinnwand"] .book-mini b, body[data-theme="pinnwand"] .rate-star
 @keyframes xmSchnee { from { transform: translate(0, 0); } 50% { transform: translate(14px, 210px); } to { transform: translate(-4px, 420px); } }
 body[data-theme="miami"] .xm { --schnee: #4A2379; --schnee2: #37175F; --schrift: #FFF0F7; }
 @media (prefers-reduced-motion: reduce) { .xm-licht > g { animation: none; } .xm-flocken { display: none; } }
+
+/* Studium: Modulseite */
+.stu-drop { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; padding: 22px 14px; border: 2px dashed var(--line); border-radius: var(--r); background: var(--card); cursor: pointer; color: var(--muted); font-size: 13px; }
+.stu-drop b { color: var(--text); font-size: 16px; }
+.stu-drop .e { font-size: 30px; }
+.stu-drop.over { border-color: var(--accent); background: var(--card2); }
+.stu-pdf .main { cursor: pointer; min-width: 0; }
+.stu-pdf .t { white-space: normal; word-break: break-word; }
+#stu-notes { width: 100%; resize: vertical; min-height: 110px; line-height: 1.4; }
+.btn[disabled] { opacity: .4; pointer-events: none; }
