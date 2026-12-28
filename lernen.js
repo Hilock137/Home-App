@@ -64,7 +64,7 @@ export const groesseText = b => b >= 1048576 ? `${(b / 1048576).toFixed(1).repla
 const TEIL = 600000, MAX_CLOUD = 15 * 1048576;
 export const cloudMoeglich = st => st.mode === "cloud" && !!st.db && !!st.household;
 export const cloudZuGross = f => f.size > MAX_CLOUD;
-const b64 = blob => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1] || ""); r.onerror = () => rej(r.error); r.readAsDataURL(blob); });
+export const b64 = blob => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1] || ""); r.onerror = () => rej(r.error); r.readAsDataURL(blob); });
 const ref = (st, ...pfad) => st.fs.doc(st.db, "haushalte", st.household, ...pfad);
 
 export async function cloudHoch(st, rec) {

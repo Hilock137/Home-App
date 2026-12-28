@@ -1,6 +1,6 @@
 import { store, safeLS, newId } from "./store.js?v=90";
 import { weihnachtsSzene, baumLichter, PAKET } from "./weihnachten.js?v=90";
-import { istPdf, pdfsListe, pdfHinzu, pdfLoeschen, pdfsDesModulsLoeschen, speicherDauerhaft, groesseText, cloudMoeglich, cloudZuGross, cloudHoch, cloudWeg, cloudRunter } from "./lernen.js?v=100";
+import { istPdf, pdfsListe, pdfHinzu, pdfLoeschen, pdfsDesModulsLoeschen, speicherDauerhaft, groesseText, cloudMoeglich, cloudZuGross, cloudHoch, cloudWeg, cloudRunter, b64 } from "./lernen.js?v=102";
 import { DISH_RECIPES, CATEGORIES } from "./recipes-data.js?v=90";
 
 // ============================================================
@@ -3310,13 +3310,19 @@ async function stuCloudUp(rec) {
   if (cloudZuGross(rec)) { toast("Über 15 MB: bleibt nur auf diesem Gerät"); return; }
   try { await cloudHoch(store, rec); } catch (e) { console.error(e); toast("Abgleich mit Firebase hat nicht geklappt, PDF liegt nur hier"); }
 }
+// Eine frisch hochgeladene Modulbeschreibung wird ohne Knopfdruck ausgelesen
+function stuAutoInfo(modulId, name) {
+  if (!stuIstBeschreibung(name)) return;
+  const art = "Prüfungsinfo aus Modulbeschreibung";
+  if (!store.list("modulauftraege").some(a => a.modulId === modulId && a.art === art)) store.add("modulauftraege", { modulId, art, status: "offen" });
+}
 async function stuAddFiles(modulId, files) {
   const pdfs = [...files].filter(istPdf), skipped = files.length - pdfs.length;
   if (!pdfs.length) { toast("Das waren keine PDFs"); return; }
   speicherDauerhaft();
   let ok = 0;
   for (const f of pdfs) {
-    try { const rec = await pdfHinzu(modulId, f, newId()); if (stuPdf.modulId === modulId) stuPdf.list.push(rec); ok++; stuCloudUp(rec, f); } catch { toast("Speichern hat nicht geklappt"); }
+    try { const rec = await pdfHinzu(modulId, f, newId()); if (stuPdf.modulId === modulId) stuPdf.list.push(rec); ok++; await stuCloudUp(rec); stuAutoInfo(modulId, rec.name); } catch { toast("Speichern hat nicht geklappt"); }
   }
   if (ok) toast(`${ok} PDF${ok === 1 ? "" : "s"} gespeichert 📄${skipped ? ` · ${skipped} übersprungen` : ""}`);
   render();
@@ -3375,10 +3381,10 @@ function viewModul(id) {
     <div class="section-title">Auswertung von Claude <button type="button" data-act="auswertungEinfuegen" data-id="${m.id}">＋ Einfügen</button></div>
     ${stuAuswertungen(m.id)}
     <div class="card" style="margin-top:12px">
-      <p class="note" style="padding:0;margin:0 0 10px">Lass dir die PDFs auswerten. Claude arbeitet sie durch und legt das Ergebnis hier ab.</p>
+      <p class="note" style="padding:0;margin:0 0 10px">Ein Tipp genügt: Claude auf deinem Mac liest die PDFs und trägt das Ergebnis hier ein. Am Handy angefragt, passiert das, sobald das Dashboard am Mac die Home App geöffnet hat.</p>
       <div class="row2"><button type="button" class="btn" data-act="auswertungAnfragen" data-id="${m.id}" data-art="Zusammenfassung">Zusammenfassung</button><button type="button" class="btn" data-act="auswertungAnfragen" data-id="${m.id}" data-art="Prüfungsvorbereitung">Prüfungsvorbereitung</button></div>
       <button type="button" class="btn full" style="margin-top:8px" data-act="auswertungAnfragen" data-id="${m.id}" data-art="Prüfungsinfo aus Modulbeschreibung">Prüfungsinfo aus Modulbeschreibung</button>
-      ${store.list("modulauftraege").filter(a => a.modulId === m.id && a.status === "offen").map(a => `<div class="s" style="margin-top:8px;color:var(--muted);font-size:13px">⏳ ${esc(a.art)} angefragt <button type="button" class="del" data-act="auftragWeg" data-id="${a.id}" aria-label="Anfrage zurückziehen">✕</button></div>`).join("")}
+      ${store.list("modulauftraege").filter(a => a.modulId === m.id && a.status === "offen").map(a => `<div class="s" style="margin-top:8px;color:var(--muted);font-size:13px">${stuLaeuft.has(a.id) ? `⏳ Claude liest gerade: ${esc(a.art)}` : stuFehler.has(a.id) ? `⚠️ ${esc(a.art)} hat nicht geklappt, Knopf nochmal drücken` : `⏳ ${esc(a.art)} angefragt, wird am Mac bearbeitet`} <button type="button" class="del" data-act="auftragWeg" data-id="${a.id}" aria-label="Anfrage zurückziehen">✕</button></div>`).join("")}
     </div>
 
     <div class="section-title">Lernen</div>
@@ -3388,10 +3394,50 @@ function viewModul(id) {
       <button type="button" class="btn full" style="margin-top:8px" data-act="kopiereLernauftrag" data-id="${m.id}">Lernauftrag kopieren</button>
     </div>`;
 }
+// ---------- Automatisch auswerten: das Dashboard am Mac reicht die PDFs an das Claude auf dem Mac weiter ----------
+const stuClaude = () => window.webkit?.messageHandlers?.claudeModul;
+const stuIstBeschreibung = name => /^modul(beschreibung|handbuch)?(?![a-zäöü])/i.test(name || "");
+const stuLaeuft = new Set(), stuFehler = new Set();
+let stuArbeitet = false, stuTimer = null;
+async function stuBearbeite(a) {
+  const m = store.get("studium", a.modulId); if (!m) return;
+  let pdfs = await pdfsListe(m.id);
+  if (cloudMoeglich(store)) pdfs = pdfs.concat(await cloudRunter(store, m.id, pdfs));
+  const info = a.art.startsWith("Prüfungsinfo");
+  if (info && pdfs.some(p => stuIstBeschreibung(p.name))) pdfs = pdfs.filter(p => stuIstBeschreibung(p.name));
+  if (!info && pdfs.some(p => !stuIstBeschreibung(p.name))) pdfs = pdfs.filter(p => !stuIstBeschreibung(p.name));
+  if (!pdfs.length) throw new Error("In diesem Modul liegt noch kein PDF.");
+  const dateien = [];
+  for (const p of pdfs) dateien.push({ name: p.name, b64: await b64(p.blob) });
+  const text = await stuClaude().postMessage({ art: a.art, modul: m.name, hinweise: m.notes || "", pdfs: dateien });
+  if (!store.get("modulauftraege", a.id)) return; // inzwischen zurückgezogen
+  if (info) store.update("studium", m.id, { pruefinfo: text });
+  else store.add("modulauswertungen", { modulId: m.id, titel: a.art, text });
+  store.remove("modulauftraege", a.id);
+  toast(`${a.art} eingetragen ✓`);
+}
+// Offene Anfragen nacheinander abarbeiten, auch solche, die am Handy angelegt wurden
+async function stuPruefeAuftraege() {
+  if (!stuClaude() || stuArbeitet || !store.allLoaded) return;
+  const a = store.list("modulauftraege", "createdAt", false).find(x => x.status === "offen" && !stuFehler.has(x.id) && store.get("studium", x.modulId));
+  if (!a) return;
+  stuArbeitet = true; stuLaeuft.add(a.id); render();
+  try { await stuBearbeite(a); }
+  catch (e) { console.error(e); stuFehler.add(a.id); toast(String(e?.message || e)); }
+  stuArbeitet = false; stuLaeuft.delete(a.id); render();
+  stuSpaeterPruefen();
+}
+function stuSpaeterPruefen() { clearTimeout(stuTimer); stuTimer = setTimeout(stuPruefeAuftraege, 800); }
+store.onChange(stuSpaeterPruefen);
+setTimeout(stuPruefeAuftraege, 4000);
+
 const modulActions = {
   auswertungAnfragen(ds) {
-    if (store.list("modulauftraege").some(a => a.modulId === ds.id && a.art === ds.art && a.status === "offen")) { toast("Ist schon angefragt"); return; }
-    store.add("modulauftraege", { modulId: ds.id, art: ds.art, status: "offen" }); toast(`${ds.art} angefragt ⏳`);
+    if (stuPdf.modulId === ds.id && !stuPdf.loading && !stuPdf.list.length) { toast("Lade erst ein PDF hoch"); return; }
+    const alt = store.list("modulauftraege").find(a => a.modulId === ds.id && a.art === ds.art && a.status === "offen");
+    if (alt) { stuFehler.delete(alt.id); toast(stuClaude() ? "Claude versucht es noch einmal…" : "Ist schon angefragt"); stuSpaeterPruefen(); return; }
+    store.add("modulauftraege", { modulId: ds.id, art: ds.art, status: "offen" });
+    toast(stuClaude() ? "Claude liest die PDFs…" : "Angefragt. Wird am Mac im Dashboard bearbeitet ⏳");
   },
   auftragWeg(ds) { store.remove("modulauftraege", ds.id); },
   auswertungWeg(ds) { ask("Auswertung löschen?", "Löschen", () => store.remove("modulauswertungen", ds.id)); },
