@@ -2152,6 +2152,10 @@ const addMonths = (s, n) => { const d = parseDate(s), day = d.getDate(); d.setDa
 const catChores = () => chores().filter(c => c.emoji === "🐈" || /katz|trinkbrunnen|futter|streu/i.test(c.name));
 const vorratLeft = v => v.days - (daysUntil(today()) - daysUntil(v.since)) ; // Tage, die der Vorrat noch reicht
 function pflegeDue() { return store.list("katzenpflege").filter(p => daysUntil(p.next) <= 7); }
+// Ampel im Katzen-Bereich: rot = überfällig oder leer, gelb = in den nächsten 7 Tagen oder fast leer, sonst grün
+const kzPflege = p => { const d = daysUntil(p.next); return d <= 0 ? "rot" : d <= 7 ? "gelb" : "gruen"; };
+const kzVorrat = v => { const l = vorratLeft(v); return l <= 0 ? "rot" : l <= 3 ? "gelb" : "gruen"; };
+const KZ_STUFEN = { gruen: ["Gut", "Alles im grünen Bereich"], gelb: ["Bald", "Bald ist etwas zu tun"], rot: ["Dringend", "Jetzt dringend"] };
 function katzenSub() {
   const due = pflegeDue().length, low = store.list("katzenvorrat").filter(v => vorratLeft(v) <= 3).length;
   if (due) return `${due} × Pflege bald fällig`;
@@ -2174,17 +2178,23 @@ function viewKatzen() {
   const vorrat = store.list("katzenvorrat", "createdAt", false);
   const cc = catChores();
   const when = d => d < 0 ? `seit ${-d} Tag${d === -1 ? "" : "en"} fällig` : d === 0 ? "heute fällig" : d === 1 ? "morgen" : `in ${d} Tagen`;
-  const due = pflegeDue().length;
+  const punkte = [
+    ...pflege.map(p => ({ stufe: kzPflege(p), text: `${p.emoji} ${p.name}: ${when(daysUntil(p.next))}` })),
+    ...vorrat.map(v => ({ stufe: kzVorrat(v), text: `${v.emoji} ${v.name}: ${vorratLeft(v) <= 0 ? "leer" : `noch ${vorratLeft(v)} Tag${vorratLeft(v) === 1 ? "" : "e"}`}` }))
+  ].filter(x => x.stufe !== "gruen").sort((a, b) => (a.stufe === "rot" ? 0 : 1) - (b.stufe === "rot" ? 0 : 1));
+  const stufe = punkte.length ? punkte[0].stufe : "gruen";
   return `
     ${header("Katzen")}
-    <div class="hero kz-hero" style="background:var(--katzen)">
+    <div class="hero kz-hero kz-${stufe}">
       ${realCats(46, theme() === "pinnwand" ? "#1F2A44" : "#170A26", "kz-cats")}
-      <div class="small">${due ? `${due} Pflege-Termin${due > 1 ? "e" : ""} in den nächsten 7 Tagen` : vorrat.some(v => vorratLeft(v) <= 3) ? `${esc(vorrat.filter(v => vorratLeft(v) <= 3).map(v => v.name).join(", "))} wird knapp` : "Alles im grünen Bereich"}</div>
+      <div class="kz-status">${KZ_STUFEN[stufe][1]}</div>
+      ${punkte.length ? `<div class="small">${punkte.slice(0, 3).map(x => esc(x.text)).join("<br>")}${punkte.length > 3 ? `<br>und ${punkte.length - 3} weitere` : ""}</div>` : ""}
+      <div class="kz-ampel" role="img" aria-label="Status: ${KZ_STUFEN[stufe][0]}">${["gruen", "gelb", "rot"].map(k => `<span class="kz-${k} ${k === stufe ? "an" : ""}"><i></i>${KZ_STUFEN[k][0]}</span>`).join("")}</div>
     </div>
 
     <div class="section-title">Gesundheit & Pflege <button type="button" data-act="addPflege">＋ Neu</button></div>
     ${pflege.length ? `<div class="list">${pflege.map(p => { const d = daysUntil(p.next);
-      return `<div class="item ${d <= 0 ? "kz-due" : ""}">
+      return `<div class="item kz-zeile kz-${kzPflege(p)}">
         <button class="check" data-act="donePflege" data-id="${p.id}" aria-label="${esc(p.name)} erledigt"></button>
         <div class="main" data-act="editPflege" data-id="${p.id}"><div class="t">${esc(p.emoji)} ${esc(p.name)}</div>
           <div class="s">${esc(p.who || "Alle vier")} · ${fmtDate(p.next, { day: "numeric", month: "short", year: "numeric" })} · ${when(d)}</div></div>
@@ -2194,9 +2204,9 @@ function viewKatzen() {
 
     <div class="section-title">Vorrat <button type="button" data-act="addVorrat">＋ Neu</button></div>
     ${vorrat.length ? `<div class="list">${vorrat.map(v => { const left = Math.max(0, vorratLeft(v)), pct = Math.max(0, Math.min(100, left / v.days * 100));
-      return `<div class="item kz-vorrat">
+      return `<div class="item kz-vorrat kz-zeile kz-${kzVorrat(v)}">
         <div class="main" data-act="editVorrat" data-id="${v.id}"><div class="t">${esc(v.emoji)} ${esc(v.name)}</div>
-          <div class="kz-bar ${left <= 3 ? "low" : ""}"><i style="width:${pct}%"></i></div>
+          <div class="kz-bar"><i style="width:${pct}%"></i></div>
           <div class="s">${left ? `reicht noch etwa ${left} Tag${left === 1 ? "" : "e"}` : "leer"}${left <= 3 ? " · steht auf der Einkaufsliste" : ""}</div></div>
         <button class="btn small" data-act="refillVorrat" data-id="${v.id}">Aufgefüllt</button></div>`; }).join("")}</div>`
       : `<div class="card kz-empty"><p class="note" style="padding:0;margin:0 0 10px">Trag ein, wie lange eine Packung reicht. Wird es knapp, landet sie automatisch auf der Einkaufsliste.</p>
