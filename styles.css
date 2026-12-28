@@ -1137,5 +1137,4 @@ body[data-theme="pinnwand"] .kz-zeile.kz-rot .s { color: #B3161C; }
 .stu-fort-balken i { display: block; height: 100%; border-radius: 5px; background: var(--accent); transition: width .6s ease; }
 .stu-fort-zeit { font-size: 12px; color: var(--muted); }
 /* Die beiden Auswertungs-Knöpfe brechen auf schmalen Handys untereinander um */
-.card .row2 { flex-wrap: wrap; }
-.card .row2 .btn { flex: 1 1 140px; min-width: 0; }
+.card .row2 { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
