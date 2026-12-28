@@ -3325,6 +3325,7 @@ async function stuAddFiles(modulId, files) {
 function stuLernAuftrag(m, pdfs) {
   const l = [`Ich lerne für das Modul „${m.name}“${m.form ? ` (Prüfung: ${m.form}` : ""}${m.form && m.date ? `, am ${fmtDate(m.date, { day: "numeric", month: "long", year: "numeric" })}` : m.form ? "" : ""}${m.form ? ")" : ""}.`];
   l.push(pdfs.length ? `Der Lernstoff steht in den angehängten PDFs: ${pdfs.map(p => p.name).join(", ")}.` : "Der Lernstoff kommt gleich als PDF dazu.");
+  if ((m.pruefinfo || "").trim()) l.push(`Prüfung und Benotung laut Modulbeschreibung:\n${m.pruefinfo.trim()}`);
   if ((m.notes || "").trim()) l.push(`Sonderanweisungen, bitte genau beachten:\n${m.notes.trim()}`);
   l.push("Lerne bitte mit mir auf Basis dieser PDFs: Gib mir zuerst einen kurzen Überblick, was für die Prüfung wichtig ist. Frag mich danach einzeln ab, wie in der Prüfung, warte auf meine Antwort, korrigiere ehrlich und erkläre, was fehlt. Komm auf meine Schwächen später noch einmal zurück. Nimm nur Stoff aus den PDFs.");
   return l.join("\n\n");
@@ -3346,6 +3347,11 @@ function viewModul(id) {
       <div class="label">${esc(m.form || "Prüfung")}${m.ects ? ` · ${m.ects} ECTS` : ""}</div>
       ${m.date && stuOpen(m) ? `<div class="big">${d === 0 ? "Heute!" : d > 0 ? `${d} Tag${d === 1 ? "" : "e"}` : "Vorbei"}</div><div class="small">${fmtDate(m.date, { weekday: "short", day: "numeric", month: "long" })}</div>`
         : `<div class="big">🎓</div><div class="small">${esc(stuStatusText(m))}</div>`}
+    </div>
+
+    <div class="section-title">Prüfung und Benotung</div>
+    <div class="card">
+      <textarea class="input" id="stu-info" data-stuinfo="${m.id}" rows="3" placeholder="Steht in der Modulbeschreibung, z. B. Dauer, Anteil an der Note, Aufgabenarten. Claude trägt das aus der Beschreibung ein.">${esc(m.pruefinfo || "")}</textarea>
     </div>
 
     <div class="section-title">Sonderanweisungen</div>
@@ -3371,6 +3377,7 @@ function viewModul(id) {
     <div class="card" style="margin-top:12px">
       <p class="note" style="padding:0;margin:0 0 10px">Lass dir die PDFs auswerten. Claude arbeitet sie durch und legt das Ergebnis hier ab.</p>
       <div class="row2"><button type="button" class="btn" data-act="auswertungAnfragen" data-id="${m.id}" data-art="Zusammenfassung">Zusammenfassung</button><button type="button" class="btn" data-act="auswertungAnfragen" data-id="${m.id}" data-art="Prüfungsvorbereitung">Prüfungsvorbereitung</button></div>
+      <button type="button" class="btn full" style="margin-top:8px" data-act="auswertungAnfragen" data-id="${m.id}" data-art="Prüfungsinfo aus Modulbeschreibung">Prüfungsinfo aus Modulbeschreibung</button>
       ${store.list("modulauftraege").filter(a => a.modulId === m.id && a.status === "offen").map(a => `<div class="s" style="margin-top:8px;color:var(--muted);font-size:13px">⏳ ${esc(a.art)} angefragt <button type="button" class="del" data-act="auftragWeg" data-id="${a.id}" aria-label="Anfrage zurückziehen">✕</button></div>`).join("")}
     </div>
 
@@ -3427,6 +3434,10 @@ Object.assign(actions, modulActions);
 document.addEventListener("change", e => {
   const el = e.target;
   if (el instanceof HTMLInputElement && el.dataset.stufile) { stuAddFiles(el.dataset.stufile, el.files); el.value = ""; }
+  if (el instanceof HTMLTextAreaElement && el.dataset.stuinfo) {
+    const m = store.get("studium", el.dataset.stuinfo);
+    if (m && (m.pruefinfo || "") !== el.value.trim()) { store.update("studium", m.id, { pruefinfo: el.value.trim() }); toast("Prüfungsinfo gespeichert"); }
+  }
   if (el instanceof HTMLTextAreaElement && el.dataset.stunotes) {
     const m = store.get("studium", el.dataset.stunotes);
     if (m && (m.notes || "") !== el.value) { store.update("studium", m.id, { notes: el.value.trim() }); toast("Sonderanweisungen gespeichert"); }
