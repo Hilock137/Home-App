@@ -865,10 +865,8 @@ body[data-theme="pinnwand"] .hero[style*="var(--katzen)"] { background: #FFD9A8 
 .kz-hero { padding-top: 40px; }
 .kz-cats { display: flex; justify-content: center; gap: 4px; margin-bottom: 6px; }
 .kz-hero .small { text-align: center; font-weight: 600; }
-.kz-due .s { color: var(--accent); font-weight: 600; }
 .kz-bar { height: 8px; border-radius: 4px; background: var(--card2); overflow: hidden; margin: 6px 0 4px; }
-.kz-bar i { display: block; height: 100%; border-radius: 4px; background: var(--geld-c, #2E9E6B); }
-.kz-bar.low i { background: var(--accent); }
+.kz-bar i { display: block; height: 100%; border-radius: 4px; background: var(--kz); }
 .kz-vorrat .btn { flex: none; }
 .kz-empty .seg button { font-size: 14px; }
 .item .r.mini { font-size: 12px; color: var(--muted); white-space: nowrap; }
@@ -1114,3 +1112,20 @@ body[data-theme="miami"] .xm { --schnee: #4A2379; --schnee2: #37175F; --schrift:
 .stu-aw summary span { color: var(--muted); font-size: 13px; white-space: nowrap; }
 .stu-aw-text { margin-top: 10px; font-size: 14px; line-height: 1.5; }
 .stu-aw .del { position: absolute; right: 10px; top: 12px; }
+
+/* Katzen-Ampel: --kz ist die Signalfarbe, --kz-hell der Verlauf dazu */
+.kz-gruen { --kz: #2FBF71; --kz-hell: #A6EFB0; --kz-tief: #37C978; }
+.kz-gelb  { --kz: #F5B800; --kz-hell: #FFE66B; --kz-tief: #FFB52E; }
+.kz-rot   { --kz: #F0484E; --kz-hell: #FFA199; --kz-tief: #FF5A5F; }
+.hero.kz-hero { background: linear-gradient(150deg, var(--kz-hell), var(--kz-tief)); color: #170A26; }
+.kz-status { text-align: center; font: 800 27px/1.1 "Bricolage Grotesque", sans-serif; margin: 2px 0 6px; text-wrap: balance; }
+.kz-ampel { display: flex; justify-content: center; gap: 4px; width: max-content; margin: 14px auto 0; padding: 5px; border-radius: 999px; background: #170A26; color: #fff; font-size: 13px; font-weight: 700; }
+.kz-ampel span { display: flex; align-items: center; gap: 7px; padding: 5px 11px; border-radius: 999px; opacity: .5; }
+.kz-ampel span.an { opacity: 1; background: rgba(255,255,255,.14); }
+.kz-ampel i { width: 11px; height: 11px; border-radius: 50%; background: var(--kz); }
+.kz-ampel span.an i { box-shadow: 0 0 10px 2px var(--kz); }
+.item.kz-zeile { box-shadow: inset 5px 0 0 var(--kz); padding-left: 18px; }
+.kz-zeile.kz-gelb .s, .kz-zeile.kz-rot .s { color: var(--kz); font-weight: 700; }
+body[data-theme="pinnwand"] .hero.kz-hero { background: var(--kz-hell) !important; }
+body[data-theme="pinnwand"] .kz-zeile.kz-gelb .s { color: #8A6100; }
+body[data-theme="pinnwand"] .kz-zeile.kz-rot .s { color: #B3161C; }
