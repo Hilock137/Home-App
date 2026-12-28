@@ -3394,7 +3394,7 @@ function viewModul(id) {
       <p class="note" style="padding:0;margin:0 0 10px">Ein Tipp genügt: Claude auf deinem Mac liest die PDFs und trägt das Ergebnis hier ein. Am Handy angefragt, passiert das, sobald das Dashboard am Mac die Home App geöffnet hat.</p>
       <div class="row2"><button type="button" class="btn" data-act="auswertungAnfragen" data-id="${m.id}" data-art="Zusammenfassung">Zusammenfassung</button><button type="button" class="btn" data-act="auswertungAnfragen" data-id="${m.id}" data-art="Prüfungsvorbereitung">Prüfungsvorbereitung</button></div>
       <button type="button" class="btn full" style="margin-top:8px" data-act="auswertungAnfragen" data-id="${m.id}" data-art="Prüfungsinfo aus Modulbeschreibung">Prüfungsinfo aus Modulbeschreibung</button>
-      ${store.list("modulauftraege").filter(a => a.modulId === m.id && a.status === "offen").map(a => `<div class="s" style="margin-top:8px;color:var(--muted);font-size:13px">${stuLaeuft.has(a.id) ? `⏳ Claude liest gerade: ${esc(a.art)}` : stuFehler.has(a.id) ? `⚠️ ${esc(a.art)} hat nicht geklappt, Knopf nochmal drücken` : `⏳ ${esc(a.art)} angefragt, wird am Mac bearbeitet`} <button type="button" class="del" data-act="auftragWeg" data-id="${a.id}" aria-label="Anfrage zurückziehen">✕</button></div>`).join("")}
+      ${store.list("modulauftraege").filter(a => a.modulId === m.id && a.status === "offen").map(a => `<div class="s" style="margin-top:8px;color:var(--muted);font-size:13px">${stuLaeuft.has(a.id) ? `⏳ Claude liest gerade: ${esc(a.art)}` : stuFehler.has(a.id) ? `⚠️ ${esc(a.art)} hat nicht geklappt, Knopf nochmal drücken` : `⏳ ${esc(a.art)} angefragt, wird am Mac bearbeitet`} <button type="button" class="del" data-act="auftragWeg" data-id="${a.id}" aria-label="Anfrage zurückziehen">✕</button>${stuLaeuft.has(a.id) ? `<div id="stu-fort">${stuFortHtml()}</div>` : ""}</div>`).join("")}
     </div>
 
     <div class="section-title">Lernen</div>
@@ -3409,6 +3409,22 @@ const stuClaude = () => window.webkit?.messageHandlers?.claudeModul;
 const stuIstBeschreibung = name => /^modul(beschreibung|handbuch)?(?![a-zäöü])/i.test(name || "");
 const stuLaeuft = new Set(), stuFehler = new Set();
 let stuArbeitet = false, stuTimer = null;
+// Fortschritt der laufenden Anfrage: bis 40 % geschätzt (Vorbereiten, Lesen), danach meldet das Dashboard den echten Stand.
+// Ältere Dashboard-Versionen melden nichts, dann bleibt es bei der Schätzung.
+const stuFort = { pct: 0, gemeldet: 0, text: "", seit: 0, leseDauer: 30, ab: 0 };
+function stuFortHtml() {
+  const sek = Math.max(0, Math.round((Date.now() - stuFort.seit) / 1000));
+  return `<div class="stu-fort-kopf"><span>${stuFort.text}</span><b>${stuFort.pct} %</b></div>
+    <div class="stu-fort-balken" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${stuFort.pct}"><i style="width:${stuFort.pct}%"></i></div>
+    <div class="stu-fort-zeit">läuft seit ${Math.floor(sek / 60)}:${pad(sek % 60)} Min</div>`;
+}
+function stuFortZeigen(pct, text) {
+  if (pct != null) stuFort.pct = Math.max(stuFort.pct, Math.min(100, Math.round(pct)));
+  if (text) stuFort.text = text;
+  const el = document.getElementById("stu-fort");
+  if (el) el.innerHTML = stuFortHtml();
+}
+window.stuFortschritt = p => { stuFort.gemeldet = p; stuFortZeigen(p, p > 40 ? "Claude schreibt" : "Claude liest"); };
 async function stuBearbeite(a) {
   const m = store.get("studium", a.modulId); if (!m) return;
   let pdfs = await pdfsListe(m.id);
@@ -3418,8 +3434,19 @@ async function stuBearbeite(a) {
   if (!info && pdfs.some(p => !stuIstBeschreibung(p.name))) pdfs = pdfs.filter(p => !stuIstBeschreibung(p.name));
   if (!pdfs.length) throw new Error("In diesem Modul liegt noch kein PDF.");
   const dateien = [];
-  for (const p of pdfs) dateien.push({ name: p.name, b64: await b64(p.blob) });
-  const text = await stuClaude().postMessage({ art: a.art, modul: m.name, hinweise: m.notes || "", pdfs: dateien });
+  for (const p of pdfs) {
+    dateien.push({ name: p.name, b64: await b64(p.blob) });
+    stuFortZeigen(10 * dateien.length / pdfs.length, "PDFs werden vorbereitet");
+  }
+  stuFort.ab = Date.now();
+  stuFort.leseDauer = 15 + 3 * pdfs.reduce((n, p) => n + p.size, 0) / 1048576;
+  stuFortZeigen(10, "Claude liest");
+  // Schätzung nähert sich 39 %, ohne sie zu erreichen, solange noch keine echte Meldung da ist
+  const takt = setInterval(() => stuFortZeigen(stuFort.gemeldet ? null : 10 + 29 * (1 - Math.exp(-(Date.now() - stuFort.ab) / 1000 / stuFort.leseDauer))), 1000);
+  let text;
+  try { text = await stuClaude().postMessage({ art: a.art, modul: m.name, hinweise: m.notes || "", pdfs: dateien }); }
+  finally { clearInterval(takt); }
+  stuFortZeigen(100, "Fertig");
   if (!store.get("modulauftraege", a.id)) return; // inzwischen zurückgezogen
   if (info) store.update("studium", m.id, { pruefinfo: text });
   else store.add("modulauswertungen", { modulId: m.id, titel: a.art, text });
@@ -3431,7 +3458,8 @@ async function stuPruefeAuftraege() {
   if (!stuClaude() || stuArbeitet || !store.allLoaded) return;
   const a = store.list("modulauftraege", "createdAt", false).find(x => x.status === "offen" && !stuFehler.has(x.id) && store.get("studium", x.modulId));
   if (!a) return;
-  stuArbeitet = true; stuLaeuft.add(a.id); render();
+  stuArbeitet = true; stuLaeuft.add(a.id);
+  Object.assign(stuFort, { pct: 0, gemeldet: 0, text: "PDFs werden geholt", seit: Date.now() }); render();
   try { await stuBearbeite(a); }
   catch (e) { console.error(e); stuFehler.add(a.id); toast(String(e?.message || e)); }
   stuArbeitet = false; stuLaeuft.delete(a.id); render();

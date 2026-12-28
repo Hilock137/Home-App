@@ -1129,3 +1129,13 @@ body[data-theme="miami"] .xm { --schnee: #4A2379; --schnee2: #37175F; --schrift:
 body[data-theme="pinnwand"] .hero.kz-hero { background: var(--kz-hell) !important; }
 body[data-theme="pinnwand"] .kz-zeile.kz-gelb .s { color: #8A6100; }
 body[data-theme="pinnwand"] .kz-zeile.kz-rot .s { color: #B3161C; }
+/* Fortschritt der Auswertung */
+#stu-fort { margin-top: 8px; color: var(--text); }
+.stu-fort-kopf { display: flex; justify-content: space-between; font-size: 14px; }
+.stu-fort-kopf b { font-variant-numeric: tabular-nums; }
+.stu-fort-balken { height: 10px; border-radius: 5px; background: var(--card2); overflow: hidden; margin: 6px 0 4px; }
+.stu-fort-balken i { display: block; height: 100%; border-radius: 5px; background: var(--accent); transition: width .6s ease; }
+.stu-fort-zeit { font-size: 12px; color: var(--muted); }
+/* Die beiden Auswertungs-Knöpfe brechen auf schmalen Handys untereinander um */
+.card .row2 { flex-wrap: wrap; }
+.card .row2 .btn { flex: 1 1 140px; min-width: 0; }
