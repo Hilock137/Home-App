@@ -51,7 +51,7 @@ function toast(msg, undo) {
 
 // ---------- Personen ----------
 const settings = () => store.get("settings", "main") || {};
-const names = () => ({ a: settings().nameA || "Ich", b: settings().nameB || "Partner/in" });
+const names = () => ({ a: settings().nameA || "Ich", b: settings().nameB || "Partner" });
 const me = () => safeLS.get("zuhause-ich") || "a";
 const other = p => (p === "a" ? "b" : "a");
 const nameOf = p => names()[p];
@@ -3343,7 +3343,7 @@ function stuLernAuftrag(m, pdfs) {
   l.push(pdfs.length ? `Der Lernstoff steht in den angehängten PDFs: ${pdfs.map(p => p.name).join(", ")}.` : "Der Lernstoff kommt gleich als PDF dazu.");
   if ((m.pruefinfo || "").trim()) l.push(`Prüfung und Benotung laut Modulbeschreibung:\n${m.pruefinfo.trim()}`);
   if ((m.notes || "").trim()) l.push(`Sonderanweisungen, bitte genau beachten:\n${m.notes.trim()}`);
-  l.push("Lerne bitte mit mir auf Basis dieser PDFs: Gib mir zuerst einen kurzen Überblick, was für die Prüfung wichtig ist. Frag mich danach einzeln ab, wie in der Prüfung, warte auf meine Antwort, korrigiere ehrlich und erkläre, was fehlt. Komm auf meine Schwächen später noch einmal zurück. Nimm nur Stoff aus den PDFs.");
+  l.push("Lerne bitte mit mir auf Basis dieser PDFs: Gib mir zuerst einen kurzen Überblick, was für die Prüfung wichtig ist. Frag mich danach einzeln ab, wie in der Prüfung, warte auf meine Antwort, korrigiere ehrlich und erkläre, was fehlt. Komm auf meine Schwächen später noch einmal zurück. Nimm nur Stoff aus den PDFs. Gendere nicht, auch wenn die PDFs es tun.");
   return l.join("\n\n");
 }
 const stuAuswertungen = mid => {
