@@ -58,6 +58,10 @@ window.APP_CONFIG = {
       meals: { 0: "Vegetarische Köttbullar", 1: "Lachs mit Dillkartoffeln", 3: "Karjalanpiirakka", 5: "Raggmunk" } },
     // 21.–27. Dezember 2026: Mo, Di und So (Schweizerisch, kalorienarm)
     "2026-W52": { theme: "Schweizerisch", emoji: "🧀",
-      meals: { 0: "Älplermagronen", 1: "Raclette", 6: "Rösti" } }
+      meals: { 0: "Älplermagronen", 1: "Raclette", 6: "Rösti" } },
+    // 28. Dezember 2026 bis 3. Januar 2027: Flexibel (kein festes Thema, zählt nicht für das Glücksrad)
+    "2026-W53": { theme: "Flexibel", emoji: "🔀", counted: false, override: true },
+    // 4.–10. Januar 2027: Italienisch (Gerichte in der App auf Tage verteilen)
+    "2027-W01": { theme: "Italienisch", emoji: "🍝", override: true }
   }
 };
