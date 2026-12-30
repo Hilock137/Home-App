@@ -1,4 +1,4 @@
-import { store, safeLS, newId } from "./store.js?v=90";
+import { store, safeLS, newId } from "./store.js?v=108";
 import { weihnachtsSzene, baumLichter, PAKET } from "./weihnachten.js?v=90";
 import { istPdf, pdfsListe, pdfHinzu, pdfLoeschen, pdfsDesModulsLoeschen, speicherDauerhaft, groesseText, cloudMoeglich, cloudZuGross, cloudHoch, cloudWeg, cloudRunter, b64 } from "./lernen.js?v=102";
 import { DISH_RECIPES, CATEGORIES } from "./recipes-data.js?v=90";
@@ -230,6 +230,7 @@ const TICON = {
   geld: '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>',
   freizeit: '<path d="M3 20h18M12 20V9M12 9c-3-3-7-2-8 0M12 9c3-3 7-2 8 0M12 9c-1-3-4-5-6-4M12 9c1-3 4-5 6-4"/>',
   wohnung: '<path d="M4 11l8-6 8 6v8a1 1 0 0 1-1 1h-4v-5h-6v5H5a1 1 0 0 1-1-1z"/>',
+  essen: '<path d="M7 3v7a2 2 0 0 0 4 0V3M9 3v18M17 21V3c-2 1-3 4-3 8h3"/>',
   buch: '<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5M19 19v2H6"/><path d="M9 7h6M9 10h4"/>',
   katze: '<path d="M5 20c0-5 2-8 7-8s7 3 7 8"/><path d="M7 12.5L6 4l4 3.5h4L18 4l-1 8.5"/><path d="M10 10.5h.01M14 10.5h.01"/><path d="M19 20c2 0 3-1.5 2.5-3"/>',
   gear: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>'
@@ -345,13 +346,14 @@ function viewHomeMiami() {
     </div>
     ${giftCard()}
     ${essen}
-    <div class="mh-grid with-lern">
+    <div class="mh-grid with-lern${isAnna() ? "" : " with-ern"}">
       ${tile("#/sport", "sport", "sport", "Sport", "Fortschritte & Workout", 150)}
       ${tile("#/geld", "geld", "geld", "Geld", p.balText, 80)}
       ${tile("#/freizeit", "freizeit", "freizeit", "Freizeit", "Urlaub, Ideen, Termine", 80)}
       ${tile("#/wohnung", "wohnung", "wohnung", "Wohnung", "Wochenplan", 90)}
       ${tile("#/katzen", "katzen", "katze", "Katzen", katzenSub(), 90)}
       ${isAnna() ? tile("#/ausbildung", "ausbildung", "buch", "Ausbildung", lernSub(), 90) : tile("#/studium", "studium", "buch", "Studium", studiumSub(), 90)}
+      ${isAnna() ? "" : tile("#/ernaehrung", "ernaehrung", "essen", "Ernährung", ernSub(), 90)}
     </div>
     ${p.below}`;
 }
@@ -438,6 +440,7 @@ function viewHomePinnwand() {
       ${note("#/wohnung", "wohnung", "wohnung", "Wohnung", "Wochenplan & Aufgaben", "#2E7D5B")}
       ${note("#/katzen", "katzen", "katze", "Katzen", katzenSub(), "#FF7A3D")}
       ${isAnna() ? note("#/ausbildung", "ausbildung", "buch", "Ausbildung", lernSub(), "#7C4DFF") : note("#/studium", "studium", "buch", "Studium", studiumSub(), "#00A3A3")}
+      ${isAnna() ? "" : note("#/ernaehrung", "ernaehrung", "essen", "Ernährung", ernSub(), "#2E7D5B")}
     </div>
     ${p.below}`;
 }
@@ -3303,6 +3306,106 @@ const studiumActions = {
 };
 Object.assign(actions, studiumActions);
 
+// ============================================================
+//  ERNÄHRUNG (nur Cedi). Der Plan liegt nur in den App-Daten, nie im Code (das Repository ist öffentlich).
+// ============================================================
+const ernPlan = () => store.get("ernaehrung", "plan");
+const ernMakro = x => [x.kcal && `${x.kcal} kcal`, x.eiweiss && `${x.eiweiss} g Eiweiß`, x.fett && `${x.fett} g Fett`, x.kh && `${x.kh} g KH`].filter(Boolean).join(" · ");
+const ernListe = l => (l || []).length ? `<div class="card"><ul class="ern-regeln">${l.map(r => `<li>${esc(r)}</li>`).join("")}</ul></div>` : "";
+const ernKarte = (titel, rechts, ...zeilen) => `<div class="card ern-karte"><div class="ern-kopf"><b>${esc(titel)}</b>${rechts ? `<span>${esc(rechts)}</span>` : ""}</div>${zeilen.filter(Boolean).map(z => `<p>${esc(z)}</p>`).join("")}</div>`;
+const ernTitel = t => `<div class="section-title"><span>${t}</span></div>`;
+
+function ernFenster(p, now = new Date()) {
+  const [von, bis] = p.fenster || [12, 20];
+  const min = now.getHours() * 60 + now.getMinutes(), offen = min >= von * 60 && min < bis * 60;
+  const rest = ((offen ? bis : von) * 60 - min + 1440) % 1440;
+  return { offen, von, bis, rest: `${Math.floor(rest / 60)} h ${rest % 60} min` };
+}
+
+function ernHeute(p) {
+  const f = ernFenster(p), z = p.ziel || {};
+  return `
+    <div class="hero" style="background:var(--essen)">
+      <div class="label">${f.offen ? "Essensfenster offen" : "Fastenzeit"} · ${f.von} bis ${f.bis} Uhr</div>
+      <div class="big">${f.offen ? "Noch" : "In"} ${f.rest}</div>
+      <div class="small">${f.offen ? "bis das Fenster schließt" : "darfst du wieder essen"}</div>
+    </div>
+    <div class="ern-ziel">${[[z.kcal, "kcal"], [z.eiweiss, "g Eiweiß"], [z.fett, "g Fett"], [z.kh, "g KH"]].map(([v, l]) => `<div><b>${esc(v || "–")}</b><span>${l}</span></div>`).join("")}</div>
+    ${p.zielNotiz ? `<p class="note">${esc(p.zielNotiz)}</p>` : ""}
+    ${ernTitel("Dein Tag")}
+    ${(p.aufteilung || []).map(a => ernKarte(`${a.zeit ? a.zeit + " · " : ""}${a.name}`, "", ernMakro(a), a.text)).join("")}
+    ${p.werte ? ernKarte("Deine Werte", "", p.werte) : ""}
+    ${p.ausschluesse ? `<p class="note warn">${esc(p.ausschluesse)}</p>` : ""}`;
+}
+
+function ernFruehstueck(p) {
+  return `${p.fruehstueckTipp ? `<p class="note">${esc(p.fruehstueckTipp)}</p>` : ""}
+    ${(p.fruehstuecke || []).map(r => ernKarte(r.name, `${r.kcal} kcal`, `${r.eiweiss} g Eiweiß · ${r.fett} g Fett · ${r.kh} g KH`, r.zutaten, r.zubereitung)).join("")}`;
+}
+
+function ernAbend(p) {
+  const a = p.arbeit || {}, plan = mealPlan(weekInfo().key);
+  const tage = DAY_NAMES.map((name, i) => {
+    const m = plan[i];
+    if (!m?.dish) return "";
+    const r = recipeFor(m);
+    return ernKarte(m.dish, i === todayIdx() ? "Heute" : name, r?.kcal ? `pro Portion: ${ernMakro({ kcal: r.kcal, eiweiss: r.protein, fett: r.fat })}` : "");
+  }).join("");
+  return `
+    ${ernTitel("Zu Hause · diese Woche")}
+    ${tage || `<p class="note">Für diese Woche steht noch kein Gericht im <a href="#/essen/woche" style="text-decoration:underline">Wochenplan</a>.</p>`}
+    ${ernListe(p.zuhause?.regeln)}
+    ${ernTitel("Auf der Arbeit")}
+    ${ernListe(a.regeln)}
+    ${(a.gerichte || []).length ? ernTitel("Zum Mitnehmen") : ""}
+    ${a.notiz ? `<p class="note">${esc(a.notiz)}</p>` : ""}
+    ${(a.gerichte || []).map(g => ernKarte(g.name, "", g.zutaten)).join("")}`;
+}
+
+function ernSupps(p) {
+  return `${(p.supplements || []).map(s => ernKarte(s.name, s.optional ? "optional" : "", [s.menge, s.zeit].filter(Boolean).join(" · "), s.wofuer)).join("")}
+    ${p.weglassen ? ernKarte("Weglassen", "", p.weglassen) : ""}
+    ${p.blutwerte ? ernKarte("Blutwerte", "", p.blutwerte) : ""}`;
+}
+
+function viewErnaehrung(tab) {
+  const p = ernPlan();
+  const einfuegen = `<button type="button" class="btn full" style="margin-top:14px" data-act="ernImport">${p ? "Plan ersetzen" : "Plan einfügen"}</button>`;
+  if (!p) return `${header("Ernährung")}${empty("🥗", "Noch kein Plan da. Füge deinen Ernährungsplan einmal ein.")}${einfuegen}`;
+  const t = ["fruehstueck", "abend", "supplements"].includes(tab) ? tab : "heute";
+  const body = { heute: ernHeute, fruehstueck: ernFruehstueck, abend: ernAbend, supplements: ernSupps }[t](p);
+  return `
+    ${header("Ernährung")}
+    ${tabs("#/ernaehrung", [["heute", "🕛 Heute"], ["fruehstueck", "🥣 Frühstück"], ["abend", "🍽️ Abend"], ["supplements", "💊 Supps"]], t)}
+    ${body}
+    ${t === "heute" ? einfuegen : ""}`;
+}
+
+function ernSub() {
+  const p = ernPlan();
+  if (!p) return "Plan einfügen";
+  const f = ernFenster(p);
+  return f.offen ? `Essen bis ${f.bis} Uhr` : `Fasten bis ${f.von} Uhr`;
+}
+
+Object.assign(actions, {
+  ernImport() {
+    openSheet("Plan einfügen", `
+      <p class="note" style="margin-top:0">Füge hier den Code mit deinem Ernährungsplan ein. Ein vorhandener Plan wird ersetzt.</p>
+      <textarea class="input" name="code" rows="6" style="font-family:monospace;font-size:12px" required></textarea>
+      <button class="btn primary full" style="margin-top:10px">Einfügen</button>`, {
+      onSubmit(d) {
+        let p;
+        try { p = JSON.parse(d.code.trim()); } catch { }
+        if (!p || p.typ !== "ernaehrung" || !p.ziel) { toast("Code nicht lesbar"); return false; }
+        store.add("ernaehrung", p, "plan");
+        toast("Ernährungsplan übernommen 🥗");
+      }
+    });
+  }
+});
+
+
 // ---------- Modulseite: PDFs, Sonderanweisungen, Lernen ----------
 // Die PDFs bleiben auf diesem Gerät (IndexedDB, siehe lernen.js). In die Datenbank (Firebase) gehören nur
 // Modulname, Prüfungsangaben und der Text der Sonderanweisungen.
@@ -3704,6 +3807,7 @@ function renderNow() {
   else if (area === "ausbildung") { ensureLernCats(); html = viewAusbildung(); }
   else if (area === "katzen") html = viewKatzen();
   else if (area === "studium" && !isAnna()) html = viewStudium(tab, id);
+  else if (area === "ernaehrung" && !isAnna()) html = viewErnaehrung(tab);
   else html = viewHome();
   const catScroll = app.querySelector(".td-cats")?.scrollLeft || 0; // Kategorie-Reihe nicht zurückspringen lassen
   app.innerHTML = html;
