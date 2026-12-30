@@ -1138,3 +1138,16 @@ body[data-theme="pinnwand"] .kz-zeile.kz-rot .s { color: #B3161C; }
 .stu-fort-zeit { font-size: 12px; color: var(--muted); }
 /* Die beiden Auswertungs-Knöpfe brechen auf schmalen Handys untereinander um */
 .card .row2 { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+
+/* ---------- Ernährung ---------- */
+.mh-grid.with-lern.with-ern { grid-template-rows: 92px 92px 78px 78px 78px; grid-template-areas: "sport geld" "sport freizeit" "wohnung katzen" "ausbildung ausbildung" "ernaehrung ernaehrung"; }
+.mh-ernaehrung { grid-area: ernaehrung; background: linear-gradient(150deg, #8CF0B4, #2FBF7A); }
+.ph-ernaehrung { grid-column: span 2; min-height: 96px; background: #D6F3C9; transform: rotate(-1deg); }
+.ern-ziel { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 6px; }
+.ern-ziel div { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px 4px; text-align: center; }
+.ern-ziel b { display: block; font-size: 20px; }
+.ern-ziel span { font-size: 11px; color: var(--muted); }
+.ern-kopf { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+.ern-kopf span { flex: none; font-size: 13px; color: var(--muted); }
+.ern-karte p { margin: 6px 0 0; font-size: 14px; line-height: 1.45; }
+.ern-regeln { margin: 0; padding-left: 18px; font-size: 14px; line-height: 1.5; }
