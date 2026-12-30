@@ -1151,3 +1151,21 @@ body[data-theme="pinnwand"] .kz-zeile.kz-rot .s { color: #B3161C; }
 .ern-kopf span { flex: none; font-size: 13px; color: var(--muted); }
 .ern-karte p { margin: 6px 0 0; font-size: 14px; line-height: 1.45; }
 .ern-regeln { margin: 0; padding-left: 18px; font-size: 14px; line-height: 1.5; }
+.ern-supps { list-style: none; margin: 0 0 14px; padding: 0 14px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; }
+.ern-supps li + li { border-top: 1px solid var(--line); }
+.ern-supps summary, .ern-zeile { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 8px 0; list-style: none; }
+.ern-supps summary { cursor: pointer; }
+.ern-supps summary::-webkit-details-marker { display: none; }
+.ern-supps summary::after { content: "⌄"; flex: none; margin-top: -6px; color: var(--muted); transition: transform .15s; }
+.ern-supps details[open] summary::after { transform: rotate(180deg); }
+.ern-zeit { flex: none; width: 48px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.ern-name { flex: 1; min-width: 0; font-weight: 600; font-size: 15px; }
+.ern-name small { display: block; font-weight: 400; font-size: 12px; color: var(--muted); }
+.ern-menge { flex: none; font-size: 14px; text-align: right; }
+.ern-supps p { margin: 0 0 10px; font-size: 13px; line-height: 1.45; color: var(--muted); }
+.ern-supps.tag p { padding-left: 60px; }
+.ern-box { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; padding: 0 0 12px; }
+.ern-box span { text-align: center; padding: 9px 0; border-radius: 6px 6px 12px 12px; border: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+.ern-box span.heute { border: 2px solid var(--text); padding: 8px 0; }
+.ern-box span.voll { background: #2FBF7A; border-color: #2FBF7A; color: #08261A; font-weight: 700; }
+.ern-box span.voll.heute { border-color: var(--text); }
