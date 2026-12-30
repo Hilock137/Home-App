@@ -577,7 +577,9 @@ function seedWeeks() {
   store.update("settings", "main", { seededWeeks: [...done, ...todo] });
   todo.forEach(k => {
     const { meals, ...w } = fixed[k];
-    if (!store.get("weeks", k)) store.add("weeks", { key: k, ...w, by: "a", counted: true }, k);
+    const data = { key: k, by: "a", counted: true, ...w };
+    if (!store.get("weeks", k)) store.add("weeks", data, k);
+    else if (w.override) store.update("weeks", k, data);
     if (meals && !store.get("meals", k)) Object.entries(meals).forEach(([d, dish]) => setMeal(k, Number(d), dish, true));
   });
 }
