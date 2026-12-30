@@ -3362,10 +3362,23 @@ function ernAbend(p) {
     ${(a.gerichte || []).map(g => ernKarte(g.name, "", g.zutaten)).join("")}`;
 }
 
+// Supplements: erst täglich (nach Uhrzeit), dann wöchentlich (mit Tablettenbox-Leiste), dann optional
+const ernTakt = s => s.optional ? "optional" : s.takt === "woche" || /pro Woche/i.test(s.menge || "") ? "woche" : "tag";
+function ernSupp(s, links) {
+  const kopf = `${links ? `<span class="ern-zeit">${esc(s.zeit || "")}</span>` : ""}<span class="ern-name">${esc(s.name)}${!links && s.zeit ? `<small>${esc(s.zeit)}</small>` : ""}</span><span class="ern-menge">${esc(s.menge || "")}</span>`;
+  const box = ernTakt(s) === "woche" ? `<div class="ern-box">${DAY_NAMES.map((n, i) => `<span class="${i === (s.tag || 0) ? "voll" : ""}${i === todayIdx() ? " heute" : ""}">${n.slice(0, 2)}</span>`).join("")}</div>` : "";
+  return `<li>${s.wofuer ? `<details><summary>${kopf}</summary><p>${esc(s.wofuer)}</p></details>` : `<div class="ern-zeile">${kopf}</div>`}${box}</li>`;
+}
 function ernSupps(p) {
-  return `${(p.supplements || []).map(s => ernKarte(s.name, s.optional ? "optional" : "", [s.menge, s.zeit].filter(Boolean).join(" · "), s.wofuer)).join("")}
-    ${p.weglassen ? ernKarte("Weglassen", "", p.weglassen) : ""}
-    ${p.blutwerte ? ernKarte("Blutwerte", "", p.blutwerte) : ""}`;
+  const von = z => Number((/\d+/.exec(z || "") || [99])[0]);
+  const gruppe = (titel, takt) => {
+    const l = (p.supplements || []).filter(s => ernTakt(s) === takt);
+    if (takt === "tag") l.sort((a, b) => von(a.zeit) - von(b.zeit));
+    return l.length ? `${ernTitel(titel)}<ul class="ern-supps ${takt}">${l.map(s => ernSupp(s, takt === "tag")).join("")}</ul>` : "";
+  };
+  return `${gruppe("Täglich", "tag")}${gruppe("Wöchentlich", "woche")}${gruppe("Optional", "optional")}
+    ${p.weglassen ? `<p class="note"><b>Weglassen:</b> ${esc(p.weglassen)}</p>` : ""}
+    ${p.blutwerte ? `<p class="note"><b>Blutwerte:</b> ${esc(p.blutwerte)}</p>` : ""}`;
 }
 
 function viewErnaehrung(tab) {
