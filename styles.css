@@ -1169,3 +1169,17 @@ body[data-theme="pinnwand"] .kz-zeile.kz-rot .s { color: #B3161C; }
 .ern-box span.heute { border: 2px solid var(--text); padding: 8px 0; }
 .ern-box span.voll { background: #2FBF7A; border-color: #2FBF7A; color: #08261A; font-weight: 700; }
 .ern-box span.voll.heute { border-color: var(--text); }
+.ern-std .ern-kopf b { font-size: 18px; }
+.ern-std .ern-kopf span { font-size: 18px; font-weight: 700; color: var(--text); }
+.ern-balken { height: 10px; margin: 12px 0 6px; border-radius: 99px; background: var(--line); overflow: hidden; }
+.ern-balken i { display: block; height: 100%; background: #2FBF7A; }
+.ern-ziel-text { margin: 0 0 8px; font-size: 13px; color: var(--muted); }
+.ern-ziel-text b { color: var(--text); }
+.ern-zutaten { list-style: none; margin: 0; padding: 0; }
+.ern-zutaten li { display: flex; gap: 12px; padding: 7px 0; font-size: 15px; border-top: 1px solid var(--line); }
+.ern-zutaten li span:first-child { flex: none; width: 56px; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ern-supps .ern-zutaten li + li { border-top: 1px solid var(--line); }
+.ern-supps .ern-zutaten li:first-child { border-top: 0; }
+.ern-schritte { margin: 10px 0 4px; padding-left: 20px; font-size: 14px; line-height: 1.5; color: var(--muted); }
+.ern-supps .ern-schritte { padding-bottom: 8px; }
+.ern-supps .ern-schritte li + li { border-top: 0; }
