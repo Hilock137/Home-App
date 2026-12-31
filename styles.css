@@ -1183,3 +1183,8 @@ body[data-theme="pinnwand"] .kz-zeile.kz-rot .s { color: #B3161C; }
 .ern-schritte { margin: 10px 0 4px; padding-left: 20px; font-size: 14px; line-height: 1.5; color: var(--muted); }
 .ern-supps .ern-schritte { padding-bottom: 8px; }
 .ern-supps .ern-schritte li + li { border-top: 0; }
+
+/* ---------- Herunterziehen zum Aktualisieren ---------- */
+#pull { position: fixed; left: 50%; top: calc(env(safe-area-inset-top) - 44px); z-index: 9000; padding: 9px 16px; border-radius: 99px; white-space: nowrap;
+  font-size: 13px; font-weight: 600; background: #fff; color: #170A26; box-shadow: 0 6px 18px rgba(0,0,0,.3); pointer-events: none; }
+#pull.reif { background: #2FBF7A; color: #08261A; }
