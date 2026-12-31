@@ -1211,3 +1211,7 @@ body[data-theme="pinnwand"] #pull { --ring: #E53935; }
 @keyframes pull-dreht { from { transform: rotate(-90deg); } to { transform: rotate(270deg); } }
 @keyframes pull-blinzelt { 0%, 40%, 60%, 100% { transform: scaleY(1); } 50% { transform: scaleY(.1); } }
 @media (prefers-reduced-motion: reduce) { #pull *, #pull { animation: none !important; transition: none !important; } .pull-kreis { transform: none; } }
+#app.raus { opacity: 0; transition: opacity .25s ease-in; }
+#app.rein { animation: seite-rein .45s ease-out; }
+@keyframes seite-rein { from { opacity: 0; transform: translateY(12px); } }
+@media (prefers-reduced-motion: reduce) { #app.rein { animation: none; } #app.raus { transition: none; } }
