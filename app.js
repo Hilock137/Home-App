@@ -1,7 +1,8 @@
-import { store, safeLS, newId } from "./store.js?v=108";
+import { store, safeLS, newId } from "./store.js?v=116";
 import { PAKET, ALPAKA } from "./weihnachten.js?v=115";
 import { silvester, partyHut, countdownNeon, abreisskalender, girlande, himmel, feuerwerk, countdownStarten } from "./silvester.js?v=114";
 import { istPdf, pdfsListe, pdfHinzu, pdfLoeschen, pdfsDesModulsLoeschen, speicherDauerhaft, groesseText, cloudMoeglich, cloudZuGross, cloudHoch, cloudWeg, cloudRunter, b64 } from "./lernen.js?v=102";
+import { KAT_STATUS, KAT_WICHTIG, themaNeu, antwortLesen, vorhandenText, einsortieren, pakete, fortschrittText } from "./kategorien.js?v=116";
 import { DISH_RECIPES, CATEGORIES } from "./recipes-data.js?v=90";
 
 // ============================================================
@@ -3265,7 +3266,7 @@ function stuRow(m) {
   const d = m.date ? daysUntil(m.date) : null;
   return `<div class="item stu-row stu-${esc(m.status)}" data-act="openModul" data-id="${m.id}">
     <div class="main"><div class="t">${esc(m.name)}</div>
-      <div class="s">${esc(m.form || "Prüfung")}${m.ects ? ` · ${m.ects} ECTS` : ""}${m.date ? ` · ${fmtDate(m.date, { day: "numeric", month: "short", year: "numeric" })}` : ""}${m.date && stuOpen(m) ? ` · <b>${stuDaysText(d)}</b>` : ""}</div></div>
+      <div class="s">${esc(m.form || "Prüfung")}${m.ects ? ` · ${m.ects} ECTS` : ""}${m.date ? ` · ${fmtDate(m.date, { day: "numeric", month: "short", year: "numeric" })}` : ""}${m.date && stuOpen(m) ? ` · <b>${stuDaysText(d)}</b>` : ""}${stuKats(m.id).length ? ` · ${fortschrittText(stuKats(m.id))}` : ""}</div></div>
     <span class="stu-badge">${esc(stuStatusText(m))}</span></div>`;
 }
 function viewStudium(tab, id) {
@@ -3312,7 +3313,7 @@ function studiumSheet(m) {
 }
 const studiumActions = {
   editStudium: ds => studiumSheet(ds.id ? store.get("studium", ds.id) : null),
-  deleteStudium(ds) { closeSheet(); ask("Modul löschen? Die PDFs dazu werden auch gelöscht.", "Löschen", () => { store.remove("studium", ds.id); store.list("modulauswertungen").concat(store.list("modulauftraege")).filter(a => a.modulId === ds.id).forEach(a => store.remove(store.data.modulauswertungen[a.id] ? "modulauswertungen" : "modulauftraege", a.id)); pdfsDesModulsLoeschen(ds.id).catch(() => { }); if (stuPdf.modulId === ds.id) stuPdf.list = []; location.hash = "#/studium"; }); },
+  deleteStudium(ds) { closeSheet(); ask("Modul löschen? Die PDFs dazu werden auch gelöscht.", "Löschen", () => { store.remove("studium", ds.id); store.list("modulauswertungen").concat(store.list("modulauftraege")).filter(a => a.modulId === ds.id).forEach(a => store.remove(store.data.modulauswertungen[a.id] ? "modulauswertungen" : "modulauftraege", a.id)); stuKats(ds.id).forEach(k => store.remove("modulkategorien", k.id)); pdfsDesModulsLoeschen(ds.id).catch(() => { }); if (stuPdf.modulId === ds.id) stuPdf.list = []; location.hash = "#/studium"; }); },
   openModul(ds) { location.hash = `#/studium/modul/${ds.id}`; },
   studiumSem(ds) { const n = Math.max(1, studiumSem() + Number(ds.val)); store.add("settings", { ...settings(), studiumSem: n }, "main"); },
   studiumImport() {
@@ -3499,15 +3500,117 @@ async function stuAddFiles(modulId, files) {
   if (ok) toast(`${ok} PDF${ok === 1 ? "" : "s"} gespeichert 📄${skipped ? ` · ${skipped} übersprungen` : ""}`);
   render();
 }
-// Auftrag für Claude: Stoff, Prüfungsart und Sonderanweisungen in einem Text
-function stuLernAuftrag(m, pdfs) {
+// Auftrag für Claude: Stoff, Prüfungsart und Sonderanweisungen in einem Text; mit „kat“ nur für diese Kategorie
+function stuLernAuftrag(m, pdfs, kat) {
   const l = [`Ich lerne für das Modul „${m.name}“${m.form ? ` (Prüfung: ${m.form}` : ""}${m.form && m.date ? `, am ${fmtDate(m.date, { day: "numeric", month: "long", year: "numeric" })}` : m.form ? "" : ""}${m.form ? ")" : ""}.`];
   l.push(pdfs.length ? `Der Lernstoff steht in den angehängten PDFs: ${pdfs.map(p => p.name).join(", ")}.` : "Der Lernstoff kommt gleich als PDF dazu.");
   if ((m.pruefinfo || "").trim()) l.push(`Prüfung und Benotung laut Modulbeschreibung:\n${m.pruefinfo.trim()}`);
   if ((m.notes || "").trim()) l.push(`Sonderanweisungen, bitte genau beachten:\n${m.notes.trim()}`);
+  if (kat) {
+    const themen = (kat.themen || []).map(t => `- ${t.name}${t.datei || t.folien ? ` (${[t.datei, t.folien && `Folien ${t.folien}`].filter(Boolean).join(", ")})` : ""}, Wichtigkeit ${t.wichtig}`);
+    l.push(`Heute nur die Kategorie „${kat.name}“. Frag nichts anderes ab.${themen.length ? `\nUnterthemen, die wichtigen zuerst und am gründlichsten:\n${themen.join("\n")}` : ""}`);
+  }
   l.push("Lerne bitte mit mir auf Basis dieser PDFs: Gib mir zuerst einen kurzen Überblick, was für die Prüfung wichtig ist. Frag mich danach einzeln ab, wie in der Prüfung, warte auf meine Antwort, korrigiere ehrlich und erkläre, was fehlt. Komm auf meine Schwächen später noch einmal zurück. Nimm nur Stoff aus den PDFs. Gendere nicht, auch wenn die PDFs es tun.");
   return l.join("\n\n");
 }
+const stuAnfrageZeile = a => `<div class="s" style="margin-top:8px;color:var(--muted);font-size:13px">${stuLaeuft.has(a.id) ? `⏳ Claude liest gerade: ${esc(a.art)}` : stuFehler.has(a.id) ? `⚠️ ${esc(a.art)} hat nicht geklappt, Knopf nochmal drücken` : `⏳ ${esc(a.art)} angefragt, wird am Mac bearbeitet`} <button type="button" class="del" data-act="auftragWeg" data-id="${a.id}" aria-label="Anfrage zurückziehen">✕</button>${stuLaeuft.has(a.id) ? `<div id="stu-fort">${stuFortHtml()}</div>` : ""}</div>`;
+
+// ---------- Kategorien aus den Skripten ----------
+const stuKats = mid => store.list("modulkategorien", "sort", false).filter(k => k.modulId === mid);
+const stuKatOffen = new Set();
+const stuThemaZeile = (k, t) => `<button type="button" class="kat-thema" data-act="themaEdit" data-id="${k.id}" data-thema="${t.id}">
+  <span class="kat-thema-kopf"><b>${esc(t.name)}</b>${t.neu ? `<span class="kat-neu">neu</span>` : ""}<span class="kat-wichtig ${t.wichtig}">${esc((KAT_WICHTIG.find(w => w[0] === t.wichtig) || KAT_WICHTIG[1])[1])}</span></span>
+  <small>${esc([t.datei, t.folien && `Folien ${t.folien}`, t.grund].filter(Boolean).join(" · "))}</small></button>`;
+function stuKategorie(k) {
+  return `<div class="card kat">
+    <details data-kat="${k.id}" ${stuKatOffen.has(k.id) ? "open" : ""}><summary><b>${esc(k.name)}</b>${k.neu || (k.themen || []).some(t => t.neu) ? `<span class="kat-neu">neu</span>` : ""}<span>${(k.themen || []).length} ${(k.themen || []).length === 1 ? "Thema" : "Themen"}</span></summary>
+      ${(k.themen || []).map(t => stuThemaZeile(k, t)).join("")}
+      <div class="row2" style="margin-top:8px"><button type="button" class="btn" data-act="themaEdit" data-id="${k.id}">＋ Unterthema</button><button type="button" class="btn" data-act="katEdit" data-id="${k.id}" data-modul="${k.modulId}">✎ Ändern</button></div>
+    </details>
+    <div class="kat-status">${KAT_STATUS.map(([s, l]) => `<button type="button" class="${k.status === s ? `on ${s}` : ""}" aria-pressed="${k.status === s}" data-act="katStatus" data-id="${k.id}" data-val="${s}">${l}</button>`).join("")}</div>
+    <button type="button" class="btn full" data-act="gezieltLernen" data-id="${k.id}">Gezielt lernen</button>
+  </div>`;
+}
+function stuKategorien(m) {
+  const kats = stuKats(m.id);
+  return `
+    <div class="section-title">Kategorien <button type="button" data-act="katEdit" data-modul="${m.id}">＋ Kategorie</button></div>
+    ${kats.length ? `<p class="kat-fort">${fortschrittText(kats)}</p>${kats.map(stuKategorie).join("")}` : `<p class="note">Noch keine Kategorien. Claude auf deinem Mac bildet sie aus den PDFs und beachtet dabei die Sonderanweisungen.</p>`}
+    <button type="button" class="btn full" data-act="auswertungAnfragen" data-id="${m.id}" data-art="Kategorien">${kats.length ? "Kategorien aktualisieren" : "Kategorien erstellen"}</button>
+    ${store.list("modulauftraege").filter(a => a.modulId === m.id && a.status === "offen" && a.art === "Kategorien").map(stuAnfrageZeile).join("")}`;
+}
+document.addEventListener("toggle", e => {
+  const id = e.target.dataset?.kat;
+  if (id) stuKatOffen[e.target.open ? "add" : "delete"](id);
+}, true);
+function katSheet(k, modulId) {
+  openSheet(k ? "Kategorie ändern" : "Kategorie hinzufügen", `
+    <label class="field"><span>Name</span><input class="input" name="name" value="${esc(k?.name || "")}" required></label>
+    <button class="btn primary full">Speichern</button>
+    ${k ? `<button type="button" class="btn full" style="margin-top:8px" data-act="katWeg" data-id="${k.id}">Kategorie löschen</button>` : ""}`, {
+    onSubmit(d) {
+      const name = d.name.trim(); if (!name) return false;
+      if (k) store.update("modulkategorien", k.id, { name });
+      else store.add("modulkategorien", { modulId, name, status: "offen", neu: false, sort: Math.max(0, ...stuKats(modulId).map(x => x.sort || 0)) + 1, themen: [] });
+    }
+  });
+}
+function themaSheet(k, t) {
+  openSheet(t ? "Unterthema ändern" : "Unterthema hinzufügen", `
+    <label class="field"><span>Name</span><input class="input" name="name" value="${esc(t?.name || "")}" required></label>
+    <div class="addline">
+      <label class="field" style="flex:2"><span>Skript</span><input class="input" name="datei" value="${esc(t?.datei || "")}"></label>
+      <label class="field" style="flex:1"><span>Folien</span><input class="input" name="folien" value="${esc(t?.folien || "")}" placeholder="z. B. 3–8"></label></div>
+    <label class="field"><span>Wichtigkeit</span><select class="input" name="wichtig">${KAT_WICHTIG.map(([v, l]) => `<option value="${v}" ${v === (t?.wichtig || "mittel") ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+    <label class="field"><span>Grund</span><input class="input" name="grund" value="${esc(t?.grund || "")}"></label>
+    <button class="btn primary full">Speichern</button>
+    ${t ? `<button type="button" class="btn full" style="margin-top:8px" data-act="themaWeg" data-id="${k.id}" data-thema="${t.id}">Unterthema löschen</button>` : ""}`, {
+    onSubmit(d) {
+      if (!d.name.trim()) return false;
+      const neu = themaNeu(d, t?.id || newId());
+      const themen = t ? (k.themen || []).map(x => x.id === t.id ? neu : x) : [...(k.themen || []), neu];
+      stuKatOffen.add(k.id);
+      store.update("modulkategorien", k.id, { themen });
+    }
+  });
+}
+// Erstellen und Aktualisieren: nur noch nicht gelesene Skripte gehen an Claude, Vorhandenes bleibt
+async function stuBearbeiteKategorien(a, m, pdfs) {
+  const gelesen = new Set(stuKats(m.id).length ? m.katPdfs || [] : []);
+  const offen = pdfs.filter(p => !gelesen.has(p.id));
+  if (!offen.length) { store.remove("modulauftraege", a.id); toast("Keine neuen Skripte seit dem letzten Mal"); return; }
+  const erstmals = !stuKats(m.id).length, teile = pakete(offen);
+  for (const teil of teile) {
+    const roh = await stuClaudeFragen(a, m, teil, { vorhanden: vorhandenText(stuKats(m.id)) });
+    if (!store.get("modulauftraege", a.id)) return; // inzwischen zurückgezogen
+    const antwort = antwortLesen(roh);
+    const { dazu, geaendert } = einsortieren(stuKats(m.id), antwort, newId, !erstmals);
+    if (erstmals && !dazu.length && !stuKats(m.id).length) throw new Error("Claude hat in den PDFs keine Kategorien gefunden.");
+    dazu.forEach(({ id, ...k }) => store.add("modulkategorien", { ...k, modulId: m.id }, id));
+    geaendert.forEach(g => store.update("modulkategorien", g.id, g.patch));
+    teil.forEach(p => gelesen.add(p.id));
+    store.update("studium", m.id, { katPdfs: [...gelesen] });
+  }
+  store.remove("modulauftraege", a.id);
+  toast("Kategorien eingetragen ✓");
+}
+Object.assign(actions, {
+  katStatus(ds) { store.update("modulkategorien", ds.id, { status: ds.val, neu: false, themen: (store.get("modulkategorien", ds.id)?.themen || []).map(t => ({ ...t, neu: false })) }); },
+  katEdit(ds) { katSheet(ds.id ? store.get("modulkategorien", ds.id) : null, ds.modul); },
+  katWeg(ds) { closeSheet(); ask("Kategorie mit allen Unterthemen löschen?", "Löschen", () => store.remove("modulkategorien", ds.id)); },
+  themaEdit(ds) { const k = store.get("modulkategorien", ds.id); if (k) themaSheet(k, (k.themen || []).find(t => t.id === ds.thema)); },
+  themaWeg(ds) {
+    const k = store.get("modulkategorien", ds.id); closeSheet();
+    if (k) ask("Unterthema löschen?", "Löschen", () => store.update("modulkategorien", k.id, { themen: k.themen.filter(t => t.id !== ds.thema) }));
+  },
+  gezieltLernen(ds) {
+    const k = store.get("modulkategorien", ds.id), m = k && store.get("studium", k.modulId); if (!m) return;
+    const namen = new Set((k.themen || []).map(t => t.datei).filter(Boolean));
+    const passend = stuPdf.list.filter(p => namen.has(p.name));
+    stuAnClaude(m, passend.length ? passend : stuPdf.list, k);
+  }
+});
+
 const stuAuswertungen = mid => {
   const l = store.list("modulauswertungen").filter(a => a.modulId === mid);
   return l.length ? `<div class="list">${l.map(a => `<details class="item stu-aw"><summary><b>${esc(a.titel || "Auswertung")}</b> <span>${fmtDate(new Date(a.createdAt || Date.now()).toISOString().slice(0, 10), { day: "numeric", month: "short" })}</span></summary>
@@ -3556,8 +3659,10 @@ function viewModul(id) {
       <p class="note" style="padding:0;margin:0 0 10px">Ein Tipp genügt: Claude auf deinem Mac liest die PDFs und trägt das Ergebnis hier ein. Am Handy angefragt, passiert das, sobald das Dashboard am Mac die Home App geöffnet hat.</p>
       <div class="row2"><button type="button" class="btn" data-act="auswertungAnfragen" data-id="${m.id}" data-art="Zusammenfassung">Zusammenfassung</button><button type="button" class="btn" data-act="auswertungAnfragen" data-id="${m.id}" data-art="Prüfungsvorbereitung">Prüfungsvorbereitung</button></div>
       <button type="button" class="btn full" style="margin-top:8px" data-act="auswertungAnfragen" data-id="${m.id}" data-art="Prüfungsinfo aus Modulbeschreibung">Prüfungsinfo aus Modulbeschreibung</button>
-      ${store.list("modulauftraege").filter(a => a.modulId === m.id && a.status === "offen").map(a => `<div class="s" style="margin-top:8px;color:var(--muted);font-size:13px">${stuLaeuft.has(a.id) ? `⏳ Claude liest gerade: ${esc(a.art)}` : stuFehler.has(a.id) ? `⚠️ ${esc(a.art)} hat nicht geklappt, Knopf nochmal drücken` : `⏳ ${esc(a.art)} angefragt, wird am Mac bearbeitet`} <button type="button" class="del" data-act="auftragWeg" data-id="${a.id}" aria-label="Anfrage zurückziehen">✕</button>${stuLaeuft.has(a.id) ? `<div id="stu-fort">${stuFortHtml()}</div>` : ""}</div>`).join("")}
+      ${store.list("modulauftraege").filter(a => a.modulId === m.id && a.status === "offen" && a.art !== "Kategorien").map(stuAnfrageZeile).join("")}
     </div>
+
+    ${stuKategorien(m)}
 
     <div class="section-title">Lernen</div>
     <div class="card">
@@ -3587,14 +3692,8 @@ function stuFortZeigen(pct, text) {
   if (el) el.innerHTML = stuFortHtml();
 }
 window.stuFortschritt = p => { stuFort.gemeldet = p; stuFortZeigen(p, p > 40 ? "Claude schreibt" : "Claude liest"); };
-async function stuBearbeite(a) {
-  const m = store.get("studium", a.modulId); if (!m) return;
-  let pdfs = await pdfsListe(m.id);
-  if (cloudMoeglich(store)) pdfs = pdfs.concat(await cloudRunter(store, m.id, pdfs));
-  const info = a.art.startsWith("Prüfungsinfo");
-  if (info && pdfs.some(p => stuIstBeschreibung(p.name))) pdfs = pdfs.filter(p => stuIstBeschreibung(p.name));
-  if (!info && pdfs.some(p => !stuIstBeschreibung(p.name))) pdfs = pdfs.filter(p => !stuIstBeschreibung(p.name));
-  if (!pdfs.length) throw new Error("In diesem Modul liegt noch kein PDF.");
+async function stuClaudeFragen(a, m, pdfs, extra = {}) {
+  Object.assign(stuFort, { pct: 0, gemeldet: 0 });
   const dateien = [];
   for (const p of pdfs) {
     dateien.push({ name: p.name, b64: await b64(p.blob) });
@@ -3606,9 +3705,21 @@ async function stuBearbeite(a) {
   // Schätzung nähert sich 39 %, ohne sie zu erreichen, solange noch keine echte Meldung da ist
   const takt = setInterval(() => stuFortZeigen(stuFort.gemeldet ? null : 10 + 29 * (1 - Math.exp(-(Date.now() - stuFort.ab) / 1000 / stuFort.leseDauer))), 1000);
   let text;
-  try { text = await stuClaude().postMessage({ art: a.art, modul: m.name, hinweise: m.notes || "", pdfs: dateien }); }
+  try { text = await stuClaude().postMessage({ art: a.art, modul: m.name, hinweise: m.notes || "", pdfs: dateien, ...extra }); }
   finally { clearInterval(takt); }
   stuFortZeigen(100, "Fertig");
+  return text;
+}
+async function stuBearbeite(a) {
+  const m = store.get("studium", a.modulId); if (!m) return;
+  let pdfs = await pdfsListe(m.id);
+  if (cloudMoeglich(store)) pdfs = pdfs.concat(await cloudRunter(store, m.id, pdfs));
+  const info = a.art.startsWith("Prüfungsinfo");
+  if (info && pdfs.some(p => stuIstBeschreibung(p.name))) pdfs = pdfs.filter(p => stuIstBeschreibung(p.name));
+  if (!info && pdfs.some(p => !stuIstBeschreibung(p.name))) pdfs = pdfs.filter(p => !stuIstBeschreibung(p.name));
+  if (!pdfs.length) throw new Error("In diesem Modul liegt noch kein PDF.");
+  if (a.art === "Kategorien") return stuBearbeiteKategorien(a, m, pdfs);
+  const text = await stuClaudeFragen(a, m, pdfs);
   if (!store.get("modulauftraege", a.id)) return; // inzwischen zurückgezogen
   if (info) store.update("studium", m.id, { pruefinfo: text });
   else store.add("modulauswertungen", { modulId: m.id, titel: a.art, text });
@@ -3631,6 +3742,15 @@ function stuSpaeterPruefen() { clearTimeout(stuTimer); stuTimer = setTimeout(stu
 store.onChange(stuSpaeterPruefen);
 setTimeout(stuPruefeAuftraege, 4000);
 
+async function stuAnClaude(m, pdfs, kat) {
+  const text = stuLernAuftrag(m, pdfs, kat);
+  const files = pdfs.map(p => new File([p.blob], p.name, { type: "application/pdf" }));
+  try {
+    if (files.length && navigator.canShare && navigator.canShare({ files })) { await navigator.share({ files, text }); return; }
+  } catch (e) { if (e && e.name === "AbortError") return; }
+  try { await navigator.clipboard.writeText(text); } catch { }
+  toast("Auftrag kopiert 📋 In Claude einfügen");
+}
 const modulActions = {
   auswertungAnfragen(ds) {
     if (stuPdf.modulId === ds.id && !stuPdf.loading && !stuPdf.list.length) { toast("Lade erst ein PDF hoch"); return; }
@@ -3664,15 +3784,8 @@ const modulActions = {
     try { await navigator.clipboard.writeText(stuLernAuftrag(m, stuPdf.list)); toast("Lernauftrag kopiert 📋"); } catch { toast("Kopieren nicht möglich"); }
   },
   // Teilen-Menü mit PDFs und Auftrag, dort „Claude“ wählen; sonst Auftrag kopieren
-  async lernenMitClaude(ds) {
-    const m = store.get("studium", ds.id); if (!m) return;
-    const text = stuLernAuftrag(m, stuPdf.list);
-    const files = stuPdf.list.map(p => new File([p.blob], p.name, { type: "application/pdf" }));
-    try {
-      if (navigator.canShare && navigator.canShare({ files })) { await navigator.share({ files, text }); return; }
-    } catch (e) { if (e && e.name === "AbortError") return; }
-    try { await navigator.clipboard.writeText(text); } catch { }
-    toast("Auftrag kopiert 📋 In Claude einfügen");
+  lernenMitClaude(ds) {
+    const m = store.get("studium", ds.id); if (m) return stuAnClaude(m, stuPdf.list);
   }
 };
 Object.assign(actions, modulActions);
