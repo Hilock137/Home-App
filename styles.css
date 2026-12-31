@@ -1185,6 +1185,29 @@ body[data-theme="pinnwand"] .kz-zeile.kz-rot .s { color: #B3161C; }
 .ern-supps .ern-schritte li + li { border-top: 0; }
 
 /* ---------- Herunterziehen zum Aktualisieren ---------- */
-#pull { position: fixed; left: 50%; top: calc(env(safe-area-inset-top) - 44px); z-index: 9000; padding: 9px 16px; border-radius: 99px; white-space: nowrap;
-  font-size: 13px; font-weight: 600; background: #fff; color: #170A26; box-shadow: 0 6px 18px rgba(0,0,0,.3); pointer-events: none; }
-#pull.reif { background: #2FBF7A; color: #08261A; }
+#pull { --ring: #FF3E8A; --fertig: #2FBF7A; position: fixed; left: 0; right: 0; top: calc(env(safe-area-inset-top) - 92px); z-index: 9000; display: flex; flex-direction: column; align-items: center; gap: 6px;
+  transform: translateY(var(--y, 0px)); opacity: calc(var(--p, 0) * 2); pointer-events: none; }
+body[data-theme="pinnwand"] #pull { --ring: #E53935; }
+#pull.zurueck { transition: transform .25s ease-in, opacity .25s ease-in; }
+.pull-kreis { width: 64px; height: 64px; border-radius: 50%; background: #170A26; box-shadow: 0 8px 22px rgba(0,0,0,.35);
+  transform: scale(calc(.6 + var(--p, 0) * .4)); transition: box-shadow .2s; }
+.pull-kreis svg { display: block; }
+.pull-spur, .pull-ring { fill: none; stroke-width: 4; }
+.pull-spur { stroke: rgba(255,255,255,.14); }
+.pull-ring { stroke: var(--ring); stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: calc(100 - var(--p, 0) * 100); transform: rotate(-90deg); transform-origin: 32px 32px; }
+.pull-fell { fill: #F6F3F0; }
+.pull-ohr, .pull-nase { fill: #E88FA0; }
+.pull-augen ellipse { fill: #9BE37A; }
+.pull-pupillen ellipse { fill: #111; }
+.pull-augen, .pull-pupillen { transform: scaleY(calc(.1 + var(--p, 0) * var(--p, 0) * .9)); transform-origin: 32px 31px; }
+.pull-mund { fill: none; stroke: #6B5A66; stroke-width: 1.2; stroke-linecap: round; }
+.pull-text { padding: 4px 12px; border-radius: 99px; background: #170A26; color: #fff; font-size: 12px; font-weight: 600; white-space: nowrap; }
+#pull.reif .pull-ring, #pull.laedt .pull-ring { stroke: var(--fertig); }
+#pull.reif .pull-kreis { animation: pull-plopp .3s ease-out; box-shadow: 0 0 0 6px rgba(47,191,122,.25), 0 8px 22px rgba(0,0,0,.35); }
+#pull.reif .pull-pupillen ellipse { rx: 2.4px; }
+#pull.laedt .pull-ring { stroke-dasharray: 28 72; stroke-dashoffset: 0; animation: pull-dreht .8s linear infinite; }
+#pull.laedt .pull-augen, #pull.laedt .pull-pupillen { animation: pull-blinzelt 1.4s ease-in-out infinite; }
+@keyframes pull-plopp { 50% { transform: scale(1.16); } }
+@keyframes pull-dreht { from { transform: rotate(-90deg); } to { transform: rotate(270deg); } }
+@keyframes pull-blinzelt { 0%, 40%, 60%, 100% { transform: scaleY(1); } 50% { transform: scaleY(.1); } }
+@media (prefers-reduced-motion: reduce) { #pull *, #pull { animation: none !important; transition: none !important; } .pull-kreis { transform: none; } }
