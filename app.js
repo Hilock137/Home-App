@@ -3939,6 +3939,7 @@ setInterval(() => { if (pendingRender && !spinning) { pendingRender = false; ren
   try { await store.init(); }
   catch (err) { console.error(err); toast("Sync konnte nicht starten"); }
   render();
+  if (sessionStorage.getItem("pull-neu")) pullAngekommen();
   startCloudBackup();
   if ("serviceWorker" in navigator && location.protocol === "https:") setupUpdates();
 })();
@@ -4029,18 +4030,50 @@ function pullErlaubt(el) {
   for (let n = el; n && n !== document.body; n = n.parentElement) if (n.scrollTop > 0) return false;
   return true;
 }
+const warte = ms => new Promise(ok => setTimeout(ok, ms));
+// Seite weich einblenden
+function sanftHinein() {
+  app.classList.remove("raus", "rein");
+  void app.offsetWidth; // Animation neu starten
+  app.classList.add("rein");
+  app.addEventListener("animationend", e => { if (e.target === app) app.classList.remove("rein"); }, { once: true });
+}
+function pullFertig(text) {
+  pullZeigen(PULL_AB, text, "reif");
+  setTimeout(pullWeg, 700);
+}
+// Neu geladen wird nur bei einer neuen Version. Daten sind ohnehin live, dafür reicht neu zeichnen.
 async function neuLaden() {
+  const start = Date.now();
   try {
     const reg = await navigator.serviceWorker?.getRegistration();
     if (reg) {
       await reg.update();
       const w = reg.installing; // neue Version wird gerade geladen: kurz darauf warten
       if (w) await new Promise(ok => { w.addEventListener("statechange", () => w.state !== "installing" && ok()); setTimeout(ok, 6000); });
-      if (reg.waiting) { reg.waiting.postMessage("update-jetzt"); setTimeout(() => location.reload(), 3000); return; }
+      if (reg.waiting) {
+        app.classList.add("raus");
+        await warte(250);
+        sessionStorage.setItem("pull-neu", document.body.dataset.theme || "miami"); // nach dem Neuladen weiter anzeigen
+        reg.waiting.postMessage("update-jetzt");
+        setTimeout(() => location.reload(), 3000);
+        return;
+      }
     }
-  } catch { /* ohne Internet: einfach neu laden */ }
-  location.reload();
+  } catch { /* ohne Internet: nur neu zeichnen */ }
+  await warte(Math.max(0, 700 - (Date.now() - start)));
+  render();
+  sanftHinein();
+  pullFertig("Alles aktuell");
 }
+// Nach dem Neuladen: Katze steht noch da, bis die Daten da sind
+async function pullAngekommen() {
+  sessionStorage.removeItem("pull-neu");
+  for (let i = 0; i < 50 && store.status === "verbinde…"; i++) await warte(100);
+  sanftHinein();
+  pullFertig("Neue Version geladen");
+}
+if (sessionStorage.getItem("pull-neu")) pullZeigen(PULL_AB, "Aktualisiert…", "laedt");
 document.addEventListener("touchstart", e => {
   pull = e.touches.length === 1 && pullErlaubt(e.target) ? { x: e.touches[0].clientX, y: e.touches[0].clientY, weg: 0 } : null;
 }, { passive: true });
