@@ -3979,3 +3979,53 @@ async function setupUpdates() {
   document.addEventListener("visibilitychange", () => { if (!document.hidden) check(); });
   setInterval(check, 30 * 60 * 1000);
 }
+
+// ============================================================
+//  Herunterziehen zum Aktualisieren (die installierte App hat das auf dem iPhone nicht von selbst)
+// ============================================================
+const PULL_AB = 80; // so weit (in Pixeln, gedämpft) muss man ziehen
+let pull = null;
+const pullAnzeige = () => document.getElementById("pull") || document.body.appendChild(Object.assign(document.createElement("div"), { id: "pull", role: "status" }));
+const pullWeg = () => document.getElementById("pull")?.remove();
+function pullErlaubt(el) {
+  if (window.scrollY > 0 || spinning || giftOpen || $("#sheet-root").childElementCount) return false;
+  if (el.closest("input, textarea, select, canvas, #sheet-root, #update-bar, .gift-flug, .wheel-wrap")) return false;
+  for (let n = el; n && n !== document.body; n = n.parentElement) if (n.scrollTop > 0) return false;
+  return true;
+}
+async function neuLaden() {
+  try {
+    const reg = await navigator.serviceWorker?.getRegistration();
+    if (reg) {
+      await reg.update();
+      const w = reg.installing; // neue Version wird gerade geladen: kurz darauf warten
+      if (w) await new Promise(ok => { w.addEventListener("statechange", () => w.state !== "installing" && ok()); setTimeout(ok, 6000); });
+      if (reg.waiting) { reg.waiting.postMessage("update-jetzt"); setTimeout(() => location.reload(), 3000); return; }
+    }
+  } catch { /* ohne Internet: einfach neu laden */ }
+  location.reload();
+}
+document.addEventListener("touchstart", e => {
+  pull = e.touches.length === 1 && pullErlaubt(e.target) ? { x: e.touches[0].clientX, y: e.touches[0].clientY, weg: 0 } : null;
+}, { passive: true });
+document.addEventListener("touchmove", e => {
+  if (!pull) return;
+  const dx = e.touches[0].clientX - pull.x, dy = e.touches[0].clientY - pull.y;
+  // seitliches Wischen (z.B. To-dos) und Hochscrollen sind kein Ziehen
+  if (!pull.weg && (Math.abs(dx) > 10 && Math.abs(dx) > dy || dy < -10)) { pull = null; return; }
+  if (dy < 10 || window.scrollY > 0) { pull.weg = 0; pullWeg(); return; }
+  pull.weg = Math.min(120, (dy - 10) * 0.5);
+  const a = pullAnzeige(), reif = pull.weg >= PULL_AB;
+  a.style.transform = `translate(-50%, ${pull.weg}px)`;
+  a.textContent = reif ? "Loslassen zum Aktualisieren" : "Zum Aktualisieren ziehen";
+  a.classList.toggle("reif", reif);
+}, { passive: true });
+document.addEventListener("touchend", () => {
+  const reif = pull && pull.weg >= PULL_AB;
+  pull = null;
+  if (!reif) return pullWeg();
+  const a = pullAnzeige();
+  a.textContent = "Aktualisiert…";
+  neuLaden();
+});
+document.addEventListener("touchcancel", () => { pull = null; pullWeg(); });
