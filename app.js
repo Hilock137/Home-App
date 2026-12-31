@@ -1,5 +1,5 @@
 import { store, safeLS, newId } from "./store.js?v=108";
-import { weihnachtsSzene, baumLichter, PAKET } from "./weihnachten.js?v=90";
+import { PAKET, ALPAKA } from "./weihnachten.js?v=115";
 import { silvester, partyHut, countdownNeon, abreisskalender, girlande, himmel, feuerwerk, countdownStarten } from "./silvester.js?v=114";
 import { istPdf, pdfsListe, pdfHinzu, pdfLoeschen, pdfsDesModulsLoeschen, speicherDauerhaft, groesseText, cloudMoeglich, cloudZuGross, cloudHoch, cloudWeg, cloudRunter, b64 } from "./lernen.js?v=102";
 import { DISH_RECIPES, CATEGORIES } from "./recipes-data.js?v=90";
@@ -343,13 +343,13 @@ function viewHomeMiami() {
     <div class="mh-hero">
       <svg class="mh-sun" width="200" height="100" viewBox="0 0 200 100" aria-hidden="true"><defs><linearGradient id="mhsg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE45C"/><stop offset="1" stop-color="#FF3E8A"/></linearGradient><clipPath id="mhsc"><rect x="0" y="0" width="200" height="56"/><rect x="0" y="62" width="200" height="8"/><rect x="0" y="75" width="200" height="6"/><rect x="0" y="86" width="200" height="4"/><rect x="0" y="95" width="200" height="3"/></clipPath></defs><circle cx="100" cy="100" r="98" fill="url(#mhsg)" clip-path="url(#mhsc)"/></svg>
       ${palm("l")}${palm("r")}<div class="mh-water"></div>
+      ${isAnna() ? ALPAKA : ""}
       ${silvester() ? himmel() : ""}
       ${realCats(58, "#FF8FB8", "mh-cats")}
       <div class="mh-head"><div><div class="mh-date">${p.date}</div><h1 class="mh-hello">Hallo ${p.name}</h1></div>
         <button class="mh-gear" data-act="openSettings" aria-label="Einstellungen">${ticon("gear", 20)}</button></div>
       ${silvester() ? countdownNeon() : ""}
     </div>
-    ${giftCard()}
     ${essen}
     <div class="mh-grid with-lern${isAnna() ? "" : " with-ern"}">
       ${tile("#/sport", "sport", "sport", "Sport", "Fortschritte & Workout", 150)}
@@ -363,16 +363,29 @@ function viewHomeMiami() {
     ${p.below}`;
 }
 
-// ---------- Geschenk: nur auf Annas Startseite, öffnet erst mit Code (Inhalt verschlüsselt in geschenk/daten.js) ----------
-// In der Weihnachtszeit liegt das Geschenk unter dem Tannenbaum, danach bleibt nur die Karte
-const giftCard = () => !isAnna() ? "" : (giftVorladen(), weihnacht()) ? weihnachtsSzene(OUR_CATS) : `<button type="button" class="gift-card" data-act="openGift">
-    ${PAKET}
-    <span><b>Für dich</b><span>Hier wartet ein Geschenk</span></span></button>`;
+// ---------- Geschenk: liegt bei Anna in den Terminen beim Tsokos Event, öffnet erst mit Code (Inhalt verschlüsselt in geschenk/daten.js) ----------
+// Datum, Ort und Uhrzeit stehen nur im verschlüsselten Ticket. Nach dem ersten richtigen Code wird daraus der Termin.
+const TSOKOS = "tsokos";
+function tsokosTermin(g) {
+  if (!g?.datum || store.get("events", TSOKOS)) return;
+  store.add("events", { title: "Tsokos Event", emoji: "🔬", date: g.datum, repeat: "none", yearly: false, ort: g.ort || "", uhrzeit: g.uhrzeit || "" }, TSOKOS);
+}
+function geschenkKarte() {
+  giftVorladen();
+  const ev = store.get("events", TSOKOS), tage = ev ? daysUntil(ev.date) : null;
+  const wann = !ev ? "Das Datum steht in deinem Geschenk."
+    : `${fmtDate(ev.date, { weekday: "short", day: "numeric", month: "long", year: "numeric" })}${tage > 1 ? `, noch ${tage} Tage` : tage === 1 ? ", morgen" : tage === 0 ? ", heute!" : ""}`;
+  const wo = [ev?.uhrzeit, ev?.ort].filter(Boolean).join(", ");
+  return `<section class="tsk">
+    <div class="tsk-info"${ev ? ` data-act="editEvent" data-id="${TSOKOS}"` : ""}><h2>${esc(ev?.emoji || "🔬")} ${esc(ev?.title || "Tsokos Event")}</h2><p>${wann}</p>${wo ? `<p>${esc(wo)}</p>` : ""}</div>
+    <button type="button" class="tsk-geschenk" data-act="openGift">${PAKET}<span>Geschenk öffnen</span></button>
+  </section>`;
+}
 let giftOpen = false, giftGeholt = false;
 // Dateien leise vorab holen, damit nach dem Code keine Wartezeit entsteht
 function giftVorladen() {
   if (giftGeholt) return; giftGeholt = true;
-  setTimeout(() => { if (!giftOpen) import("./geschenk/geschenk.js?v=90").then(m => m.vorladen()).catch(() => { giftGeholt = false; }); }, 2500);
+  setTimeout(() => { if (!giftOpen) import("./geschenk/geschenk.js?v=115").then(m => m.vorladen()).catch(() => { giftGeholt = false; }); }, 2500);
 }
 // Übergang: Das Paket der Startseite fliegt an den Platz des 3D-Pakets, der Raum dahinter wird dunkelrot. Nur Verschiebung und Deckkraft,
 // damit es weiterläuft, während die 3D-Szene entsteht; die blendet sich dann über das gleiche Bild.
@@ -395,8 +408,8 @@ async function openGift(_, knopf) {
   const flug = giftFlug(knopf?.querySelector?.(".gift-bild"));
   const done = () => { flug.weg(); giftOpen = false; if (location.hash === "#/geschenk") location.hash = "#/"; };
   try {
-    const { openGeschenk } = await import("./geschenk/geschenk.js?v=90");
-    await flug.los; openGeschenk({ name: "SatzN", onClose: done, flug });
+    const { openGeschenk } = await import("./geschenk/geschenk.js?v=115");
+    await flug.los; openGeschenk({ name: "SatzN", onClose: done, flug, onInhalt: i => tsokosTermin(i.g) });
   } catch (e) { console.warn("Geschenk", e); done(); toast("Dafür brauchst du kurz Internet"); }
 }
 
@@ -436,9 +449,8 @@ function viewHomePinnwand() {
     ${silvester() ? girlande() : ""}
     <div class="ph-head"><div><div class="ph-hand ph-date">${p.date}</div><h1 class="ph-hello">Hallo ${p.name}</h1></div>
       <button class="ph-gear" data-act="openSettings" aria-label="Einstellungen">${ticon("gear", 20)}</button></div>
-    <div class="ph-catrow"><div class="ph-cloudbox"><svg class="ph-cloud" width="250" height="56" viewBox="0 0 250 56" aria-hidden="true"><path d="M18 52 C2 52 0 30 18 28 C16 12 40 6 52 18 C60 2 92 2 100 18 C110 6 136 8 140 22 C150 8 178 10 182 24 C196 12 222 18 220 32 C240 30 248 52 230 52 Z" fill="#FFFFFF"/><path d="M18 52 C8 52 4 44 8 38 C14 48 30 50 60 50 L200 50 C220 50 236 46 242 40 C246 48 240 52 230 52 Z" fill="#E3EEF7"/></svg>${realCats(50, "#1F2A44", "ph-cats")}</div>${napfSvg()}</div>
+    <div class="ph-catrow"><div class="ph-cloudbox"><svg class="ph-cloud" width="250" height="56" viewBox="0 0 250 56" aria-hidden="true"><path d="M18 52 C2 52 0 30 18 28 C16 12 40 6 52 18 C60 2 92 2 100 18 C110 6 136 8 140 22 C150 8 178 10 182 24 C196 12 222 18 220 32 C240 30 248 52 230 52 Z" fill="#FFFFFF"/><path d="M18 52 C8 52 4 44 8 38 C14 48 30 50 60 50 L200 50 C220 50 236 46 242 40 C246 48 240 52 230 52 Z" fill="#E3EEF7"/></svg>${realCats(50, "#1F2A44", "ph-cats")}</div>${isAnna() ? ALPAKA : ""}${napfSvg()}</div>
     ${silvester() ? abreisskalender() : ""}
-    ${giftCard()}
     ${essen}
     <div class="ph-grid">
       ${note("#/sport", "sport", "sport", "Sport", "Fortschritte & Workout", "#1F2A44")}
@@ -2059,10 +2071,11 @@ function nextOccurrence(e) {
   return nthOccurrence(e.date, rep, n);
 }
 function viewEvents() {
-  const list = store.list("events").map(e => ({ ...e, next: nextOccurrence(e) }))
+  const list = store.list("events").filter(e => !(isAnna() && e.id === TSOKOS)).map(e => ({ ...e, next: nextOccurrence(e) }))
     .filter(e => daysUntil(e.next) >= 0).sort((a, b) => a.next.localeCompare(b.next));
   return `
     <p class="note">Jahrestag, Geburtstage, Konzerte, feste Termine: alles mit Countdown. Tippe auf einen Termin, um ihn zu ändern.</p>
+    ${isAnna() ? geschenkKarte() : ""}
     ${list.length ? `<div class="list">${list.map(e => {
       const d = daysUntil(e.next), rep = repeatOf(e);
       return `<div class="item" data-act="editEvent" data-id="${e.id}">
@@ -2070,7 +2083,7 @@ function viewEvents() {
         <div class="main"><div class="t">${esc(e.emoji)} ${esc(e.title)}</div><div class="s">${fmtDate(e.next, { weekday: "short", day: "numeric", month: "long", year: "numeric" })}${rep !== "none" ? ` · 🔁 ${REPEATS.find(r => r[0] === rep)[1]}` : ""}</div></div>
         <button class="del" data-act="deleteEvent" data-id="${e.id}">✕</button>
       </div>`;
-    }).join("")}</div>` : empty("🗓️", "Keine Termine. Tragt z.B. euren Jahrestag ein.")}
+    }).join("")}</div>` : isAnna() ? "" : empty("🗓️", "Keine Termine. Tragt z.B. euren Jahrestag ein.")}
     ${fab("addEvent", "freizeit")}`;
 }
 function eventSheet(ev) {
@@ -2136,10 +2149,13 @@ function eventsBox() {
   const badge = (date, big) => { const d = parseDate(date);
     return `<span class="evb-date${big ? " big" : ""}"><b>${d.getDate()}</b><i>${d.toLocaleDateString("de-DE", { month: "short" }).replace(".", "")}</i></span>`; };
   const title = x => `${esc(x.emoji)} ${esc(x.title)}${x.years > 0 ? ` · ${x.years} Jahr${x.years > 1 ? "e" : ""}` : ""}`;
-  if (!list.length) return `<a class="evb" href="#/freizeit/termine"><span class="evb-head">Termine</span><span class="evb-empty">Noch nichts geplant. Tippe hier, um euren ersten Termin einzutragen.</span></a>`;
+  // Solange das Datum noch im Geschenk steckt, weist Annas Kasten auf das Tsokos Event hin
+  const offen = isAnna() && !store.get("events", TSOKOS) ? `<span class="evb-row"><span class="evb-date"><b>🎁</b></span><b>Tsokos Event</b><i>Geschenk öffnen</i></span>` : "";
+  if (!list.length) return `<a class="evb" href="#/freizeit/termine"><span class="evb-head">Termine</span>${offen || `<span class="evb-empty">Noch nichts geplant. Tippe hier, um euren ersten Termin einzutragen.</span>`}</a>`;
   const [first, ...rest] = list;
   return `<a class="evb" href="#/freizeit/termine">
     <span class="evb-head">Termine</span>
+    ${offen}
     <span class="evb-first ${first.days === 0 ? "today" : ""}">${badge(first.date, true)}<span class="evb-main"><b>${title(first)}</b>
       <span>${when(first.days)}${first.days > 1 ? `, am ${parseDate(first.date).toLocaleDateString("de-DE", { weekday: "long" })}` : ""}</span></span></span>
     ${rest.map(x => `<span class="evb-row">${badge(x.date)}<b>${title(x)}</b><i>${x.days === 1 ? "Morgen" : `${x.days} Tage`}</i></span>`).join("")}
@@ -2713,7 +2729,6 @@ const actions = {
   openSettings: settingsSheet,
   openGift,
   feuerwerk() { feuerwerk(); },
-  baumLichter() { const b = $(".xm-baum"), an = baumLichter(); b?.classList.toggle("aus", !an); b?.setAttribute("aria-pressed", an); },
   setDesign(ds) {
     safeLS.set("zuhause-design", ds.val);
     document.querySelectorAll(".design-opt").forEach(b => { const on = b.dataset.val === ds.val; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });

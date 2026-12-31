@@ -180,7 +180,7 @@ export async function vorladen() {
 
 const STURZ = 2.1; // Dauer des Sturzes ins Paket; die Fahrt läuft dabei schon
 
-export function openGeschenk({ name = "", onClose = () => {}, manuell = false, flug = null, weiterMit = null } = {}) {
+export function openGeschenk({ name = "", onClose = () => {}, manuell = false, flug = null, weiterMit = null, onInhalt = () => {} } = {}) {
   const stellen = GESCHENK_DATEN.stellen || 0, css = document.createElement("style"); css.textContent = CSS;
   const el = document.createElement("div"); el.className = flug ? "gk kommt" : "gk"; el.setAttribute("role", "dialog"); el.setAttribute("aria-label", "Geschenk");
   el.innerHTML = `<canvas aria-hidden="true"></canvas><div class="gk-blende"></div>
@@ -224,6 +224,7 @@ export function openGeschenk({ name = "", onClose = () => {}, manuell = false, f
     try { inhalt = weiterMit || await entschluesseln(feld.value); }
     catch { p.textContent = "Der Code passt nicht. Schau noch mal genau hin."; form.classList.remove("nein"); void form.offsetWidth; form.classList.add("nein"); feld.value = ""; ziffern(); feld.focus(); prueft = false; return; }
     feld.blur(); form.classList.add("aus"); form.inert = true;
+    onInhalt(inhalt);
     const [j, m, t] = inhalt.g.datum.split("-").map(Number), h = new Date(), tage = Math.round((new Date(j, m - 1, t) - new Date(h.getFullYear(), h.getMonth(), h.getDate())) / 864e5);
     da.querySelector("p").textContent = tage > 1 ? `Noch ${tage} Tage` : tage === 1 ? "Morgen ist es so weit" : tage === 0 ? "Heute ist es so weit" : "";
     if (!S) return notfall();
