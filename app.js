@@ -3985,8 +3985,44 @@ async function setupUpdates() {
 // ============================================================
 const PULL_AB = 80; // so weit (in Pixeln, gedämpft) muss man ziehen
 let pull = null;
-const pullAnzeige = () => document.getElementById("pull") || document.body.appendChild(Object.assign(document.createElement("div"), { id: "pull", role: "status" }));
-const pullWeg = () => document.getElementById("pull")?.remove();
+// Eine Katze wacht beim Ziehen auf, während sich der Ring um sie füllt
+const PULL_KATZE = `<div class="pull-kreis">
+  <svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true">
+    <circle class="pull-spur" cx="32" cy="32" r="28"/><circle class="pull-ring" cx="32" cy="32" r="28" pathLength="100"/>
+    <g class="pull-katze">
+      <path class="pull-fell" d="M17 30 L18 15 L27 21 Q32 19.5 37 21 L46 15 L47 30 Q48 46 32 47 Q16 46 17 30 Z"/>
+      <path class="pull-ohr" d="M20.5 23 L21 19 L24.5 21.5 Z M43.5 23 L43 19 L39.5 21.5 Z"/>
+      <g class="pull-augen"><ellipse cx="25.5" cy="31" rx="3.6" ry="4"/><ellipse cx="38.5" cy="31" rx="3.6" ry="4"/></g>
+      <g class="pull-pupillen"><ellipse cx="25.5" cy="31" rx="1.2" ry="3"/><ellipse cx="38.5" cy="31" rx="1.2" ry="3"/></g>
+      <path class="pull-nase" d="M30 36.5 h4 l-2 2.4 z"/>
+      <path class="pull-mund" d="M32 39 q-1.5 2.6 -4.5 1.2 M32 39 q1.5 2.6 4.5 1.2"/>
+    </g>
+  </svg></div><span class="pull-text"></span>`;
+function pullAnzeige() {
+  let a = document.getElementById("pull");
+  if (!a) {
+    a = document.body.appendChild(Object.assign(document.createElement("div"), { id: "pull", innerHTML: PULL_KATZE }));
+    a.setAttribute("role", "status");
+  }
+  a.classList.remove("zurueck");
+  return a;
+}
+function pullZeigen(weg, text, zustand = "") {
+  const a = pullAnzeige(), t = a.querySelector(".pull-text");
+  a.style.setProperty("--p", Math.min(1, weg / PULL_AB).toFixed(3));
+  a.style.setProperty("--y", `${weg}px`);
+  if (t.textContent !== text) t.textContent = text;
+  a.classList.toggle("reif", zustand === "reif");
+  a.classList.toggle("laedt", zustand === "laedt");
+}
+// Zu früh losgelassen: die Katze gleitet wieder hoch
+function pullWeg() {
+  const a = document.getElementById("pull");
+  if (!a || a.classList.contains("zurueck")) return;
+  a.classList.add("zurueck");
+  a.style.setProperty("--p", 0); a.style.setProperty("--y", "0px");
+  setTimeout(() => { if (a.classList.contains("zurueck")) a.remove(); }, 250);
+}
 function pullErlaubt(el) {
   if (window.scrollY > 0 || spinning || giftOpen || $("#sheet-root").childElementCount) return false;
   if (el.closest("input, textarea, select, canvas, #sheet-root, #update-bar, .gift-flug, .wheel-wrap")) return false;
@@ -4015,17 +4051,14 @@ document.addEventListener("touchmove", e => {
   if (!pull.weg && (Math.abs(dx) > 10 && Math.abs(dx) > dy || dy < -10)) { pull = null; return; }
   if (dy < 10 || window.scrollY > 0) { pull.weg = 0; pullWeg(); return; }
   pull.weg = Math.min(120, (dy - 10) * 0.5);
-  const a = pullAnzeige(), reif = pull.weg >= PULL_AB;
-  a.style.transform = `translate(-50%, ${pull.weg}px)`;
-  a.textContent = reif ? "Loslassen zum Aktualisieren" : "Zum Aktualisieren ziehen";
-  a.classList.toggle("reif", reif);
+  const reif = pull.weg >= PULL_AB;
+  pullZeigen(pull.weg, reif ? "Loslassen" : "Zum Aktualisieren ziehen", reif ? "reif" : "");
 }, { passive: true });
 document.addEventListener("touchend", () => {
   const reif = pull && pull.weg >= PULL_AB;
   pull = null;
   if (!reif) return pullWeg();
-  const a = pullAnzeige();
-  a.textContent = "Aktualisiert…";
+  pullZeigen(PULL_AB, "Aktualisiert…", "laedt");
   neuLaden();
 });
 document.addEventListener("touchcancel", () => { pull = null; pullWeg(); });
