@@ -1215,3 +1215,35 @@ body[data-theme="pinnwand"] #pull { --ring: #E53935; }
 #app.rein { animation: seite-rein .45s ease-out; }
 @keyframes seite-rein { from { opacity: 0; transform: translateY(12px); } }
 @media (prefers-reduced-motion: reduce) { #app.rein { animation: none; } #app.raus { transition: none; } }
+
+/* ---------- Silvester-Ausgabe (27.12. bis 1.1.) ---------- */
+.sv-zeit { display: flex; align-items: baseline; gap: 3px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sv-zeit b { font-weight: 800; line-height: 1; }
+.sv-zeit i { font-style: normal; font-size: 13px; margin-right: 6px; }
+.sv-count, .sv-kalender { border: 0; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.sv-feuer { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 40; pointer-events: none; }
+
+body[data-silvester][data-theme="miami"] .mh-hero { height: 304px; background: linear-gradient(180deg, #07031A 0%, #1C0840 38%, #5A1670 66%, #C22C74 82%); }
+body[data-silvester][data-theme="miami"] .mh-sun stop:first-child { stop-color: #FFF1BF; }
+body[data-silvester][data-theme="miami"] .mh-sun stop:last-child { stop-color: #E9A93C; }
+.sv-himmel { position: absolute; left: 0; top: var(--safe-top); width: 100%; height: 190px; }
+.sv-count { position: absolute; z-index: 3; left: 20px; top: calc(var(--safe-top) + 112px); display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 0; background: none; text-align: left;
+  color: #FFD77A; font-family: "Barlow Condensed", sans-serif; font-style: italic; text-shadow: 0 0 14px rgba(255,183,64,.55); }
+.sv-count .sv-zeit b { font-size: 46px; }
+.sv-count .sv-zeit i { font-size: 17px; color: #FFE9BA; }
+.sv-bis { font-size: 20px; font-weight: 700; color: #FFF4F8; }
+.sv-frohes { font-size: 24px; font-weight: 700; color: #FFF4F8; }
+.sv-jahr { font-size: 62px; font-weight: 700; line-height: .9; }
+
+.sv-girlande { display: block; width: calc(100% + 32px); height: 54px; margin: calc(-12px) -16px -6px; }
+.sv-kalender { display: flex; align-items: center; gap: 16px; width: 100%; margin: 0 0 22px; padding: 18px 14px 14px; text-align: left; color: #1F2A44; background: #fff; border-radius: 4px; box-shadow: 0 6px 16px rgba(31,42,68,.15); }
+.sv-blatt { position: relative; display: flex; flex-direction: column; align-items: center; flex: none; width: 92px; padding-bottom: 6px; border: 2px solid #1F2A44; border-radius: 4px; transform: rotate(-3deg); background: #FFFDF6; box-shadow: 3px 3px 0 #E9B949; }
+.sv-monat { align-self: stretch; text-align: center; padding: 3px 0; background: #E53935; color: #fff; font-weight: 700; font-size: 13px; }
+.sv-tag { font-family: "Bricolage Grotesque", sans-serif; font-size: 58px; font-weight: 800; letter-spacing: -.05em; line-height: 1.05; }
+.sv-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.sv-kalender .sv-zeit { font-family: "Bricolage Grotesque", sans-serif; flex-wrap: wrap; }
+.sv-kalender .sv-zeit b { font-size: 30px; }
+.sv-kalender .sv-zeit i { margin-right: 4px; color: #55657C; }
+.sv-gross { font-family: "Bricolage Grotesque", sans-serif; font-size: 27px; font-weight: 800; letter-spacing: -.03em; line-height: 1.05; }
+.sv-count:focus-visible { outline: 3px solid #2DE2E6; outline-offset: 4px; }
+.sv-kalender:focus-visible { outline: 3px solid #1F2A44; outline-offset: 2px; }

@@ -1,5 +1,6 @@
 import { store, safeLS, newId } from "./store.js?v=108";
 import { weihnachtsSzene, baumLichter, PAKET } from "./weihnachten.js?v=90";
+import { silvester, partyHut, countdownNeon, abreisskalender, girlande, himmel, feuerwerk, countdownStarten } from "./silvester.js?v=114";
 import { istPdf, pdfsListe, pdfHinzu, pdfLoeschen, pdfsDesModulsLoeschen, speicherDauerhaft, groesseText, cloudMoeglich, cloudZuGross, cloudHoch, cloudWeg, cloudRunter, b64 } from "./lernen.js?v=102";
 import { DISH_RECIPES, CATEGORIES } from "./recipes-data.js?v=90";
 
@@ -166,7 +167,8 @@ function viewSetup() {
 // ---------- Hauptmenü ----------
 // Weihnachtsmützen für die Katzen (1. Dezember bis 6. Januar)
 const weihnacht = () => { const d = new Date(), m = d.getMonth(), t = d.getDate(); return m === 11 || (m === 0 && t <= 6); };
-function santaHat(cx, cy, rx, h) {
+function santaHat(cx, cy, rx, h, farbe) {
+  if (silvester()) return partyHut(cx, cy, rx, h, farbe); // Silvester: Partyhut statt Weihnachtsmütze
   if (!weihnacht()) return "";
   const tx = cx + rx * 1.3, ty = cy - h * 0.1;
   return `<g class="santa" transform="rotate(-8 ${cx} ${cy})">
@@ -195,16 +197,16 @@ function catSvg(o, i) {
     <path d="M56 52 h8 l-4 4 z" fill="${o.nose}"/>
     <path d="M60 56 q-3 4 -7 2 M60 56 q3 4 7 2" stroke="${o.mouth}" stroke-width="1.5" fill="none" stroke-linecap="round"/>
     <path d="M42 54 l-16 -3 M42 58 l-16 2 M78 54 l16 -3 M78 58 l16 2" stroke="${o.whisker}" stroke-width="1.2" opacity=".85" stroke-linecap="round"/>
-    ${santaHat(60, 23, 20, 26)}
+    ${santaHat(60, 23, 20, 26, o.hut)}
   </g>
   <ellipse cx="48" cy="117" rx="9" ry="6" fill="${o.paw}"/><ellipse cx="72" cy="117" rx="9" ry="6" fill="${o.paw}"/>
 </svg>`;
 }
 const OUR_CATS = [
-  { name: "Mogli", fur: "#f4f4f7", stroke: "#d9dbe3", ear: "#f9a8b8", eye: "#b5c46a", nose: "#f4a3b4", mouth: "#c98a96", whisker: "#9aa0ad", paw: "#ffffff" },
-  { name: "Milky", fur: "#f7f7fa", stroke: "#d9dbe3", ear: "#f9a8b8", eye: "#8fb9a8", nose: "#f4a3b4", mouth: "#c98a96", whisker: "#9aa0ad", paw: "#ffffff" },
-  { name: "Pröppi", fur: "#17171c", stroke: "#4b4b5c", bib: "v", ear: "#3a2a30", eye: "#c3c25a", nose: "#2b2b30", mouth: "#555", whisker: "#e5e7eb", paw: "#fbfbfd" },
-  { name: "Alma", fur: "#141418", stroke: "#4b4b5c", bib: "big", muzzle: "#fbfbfd", ear: "#3a2a30", eye: "#e2c93f", nose: "#2b2b30", mouth: "#777", whisker: "#e5e7eb", paw: "#fbfbfd" }
+  { name: "Mogli", hut: "#FF3E8A", fur: "#f4f4f7", stroke: "#d9dbe3", ear: "#f9a8b8", eye: "#b5c46a", nose: "#f4a3b4", mouth: "#c98a96", whisker: "#9aa0ad", paw: "#ffffff" },
+  { name: "Milky", hut: "#3D6AD6", fur: "#f7f7fa", stroke: "#d9dbe3", ear: "#f9a8b8", eye: "#8fb9a8", nose: "#f4a3b4", mouth: "#c98a96", whisker: "#9aa0ad", paw: "#ffffff" },
+  { name: "Pröppi", hut: "#E53935", fur: "#17171c", stroke: "#4b4b5c", bib: "v", ear: "#3a2a30", eye: "#c3c25a", nose: "#2b2b30", mouth: "#555", whisker: "#e5e7eb", paw: "#fbfbfd" },
+  { name: "Alma", hut: "#12A58B", fur: "#141418", stroke: "#4b4b5c", bib: "big", muzzle: "#fbfbfd", ear: "#3a2a30", eye: "#e2c93f", nose: "#2b2b30", mouth: "#777", whisker: "#e5e7eb", paw: "#fbfbfd" }
 ];
 const CAT_SVG = `<div class="cats">${OUR_CATS.map((c, i) => `<span class="cat-btn" data-act="catTap" data-val="${i}" role="button" aria-label="${c.name}">${catSvg(c, i)}<span class="cat-name">${c.name}</span></span>`).join("")}</div>`;
 
@@ -219,6 +221,7 @@ const designChoice = () => { const v = safeLS.get("zuhause-design"); return DESI
 const theme = () => designChoice() || (isAnna() ? "pinnwand" : "miami");
 function applyTheme() {
   const t = theme();
+  document.body.toggleAttribute("data-silvester", silvester());
   if (document.body.dataset.theme !== t) {
     document.body.dataset.theme = t;
     const meta = document.querySelector('meta[name="theme-color"]');
@@ -266,7 +269,7 @@ function realCat(o, w, edge) {
       <path d="M30 27.8 v1.2 M30 29 c-1 1 -2 1 -2.6 0.4 M30 29 c1 1 2 1 2.6 0.4" fill="none" stroke="#777" stroke-width="0.5"/>
       <ellipse class="rc-yawn" cx="30" cy="30.5" rx="2.2" ry="2.4" fill="#8A3A4A"/>
       <path d="M24 27 L13 25.5 M24 28.2 L13 29 M36 27 L47 25.5 M36 28.2 L47 29" stroke="${dark ? "#E5E7EB" : "#9AA0AD"}" stroke-width="0.45"/>
-      ${santaHat(30, 14.5, 9.5, 12)}
+      ${santaHat(30, 14.5, 9.5, 12, o.hut)}
     </g>
   </svg>`;
 }
@@ -340,9 +343,11 @@ function viewHomeMiami() {
     <div class="mh-hero">
       <svg class="mh-sun" width="200" height="100" viewBox="0 0 200 100" aria-hidden="true"><defs><linearGradient id="mhsg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE45C"/><stop offset="1" stop-color="#FF3E8A"/></linearGradient><clipPath id="mhsc"><rect x="0" y="0" width="200" height="56"/><rect x="0" y="62" width="200" height="8"/><rect x="0" y="75" width="200" height="6"/><rect x="0" y="86" width="200" height="4"/><rect x="0" y="95" width="200" height="3"/></clipPath></defs><circle cx="100" cy="100" r="98" fill="url(#mhsg)" clip-path="url(#mhsc)"/></svg>
       ${palm("l")}${palm("r")}<div class="mh-water"></div>
+      ${silvester() ? himmel() : ""}
       ${realCats(58, "#FF8FB8", "mh-cats")}
       <div class="mh-head"><div><div class="mh-date">${p.date}</div><h1 class="mh-hello">Hallo ${p.name}</h1></div>
         <button class="mh-gear" data-act="openSettings" aria-label="Einstellungen">${ticon("gear", 20)}</button></div>
+      ${silvester() ? countdownNeon() : ""}
     </div>
     ${giftCard()}
     ${essen}
@@ -428,9 +433,11 @@ function viewHomePinnwand() {
     </div>`;
   const note = (href, area, k, name, sub, mag) => `<a class="ph-note ph-${area}" href="${href}">${pin(mag)}${ticon(k, 28)}<span class="ph-tname">${name}</span><span class="ph-hand">${sub}</span></a>`;
   return `
+    ${silvester() ? girlande() : ""}
     <div class="ph-head"><div><div class="ph-hand ph-date">${p.date}</div><h1 class="ph-hello">Hallo ${p.name}</h1></div>
       <button class="ph-gear" data-act="openSettings" aria-label="Einstellungen">${ticon("gear", 20)}</button></div>
     <div class="ph-catrow"><div class="ph-cloudbox"><svg class="ph-cloud" width="250" height="56" viewBox="0 0 250 56" aria-hidden="true"><path d="M18 52 C2 52 0 30 18 28 C16 12 40 6 52 18 C60 2 92 2 100 18 C110 6 136 8 140 22 C150 8 178 10 182 24 C196 12 222 18 220 32 C240 30 248 52 230 52 Z" fill="#FFFFFF"/><path d="M18 52 C8 52 4 44 8 38 C14 48 30 50 60 50 L200 50 C220 50 236 46 242 40 C246 48 240 52 230 52 Z" fill="#E3EEF7"/></svg>${realCats(50, "#1F2A44", "ph-cats")}</div>${napfSvg()}</div>
+    ${silvester() ? abreisskalender() : ""}
     ${giftCard()}
     ${essen}
     <div class="ph-grid">
@@ -2705,6 +2712,7 @@ const actions = {
   closeSheet,
   openSettings: settingsSheet,
   openGift,
+  feuerwerk() { feuerwerk(); },
   baumLichter() { const b = $(".xm-baum"), an = baumLichter(); b?.classList.toggle("aus", !an); b?.setAttribute("aria-pressed", an); },
   setDesign(ds) {
     safeLS.set("zuhause-design", ds.val);
@@ -3941,6 +3949,8 @@ setInterval(() => { if (pendingRender && !spinning) { pendingRender = false; ren
   render();
   if (sessionStorage.getItem("pull-neu")) pullAngekommen();
   startCloudBackup();
+  countdownStarten(render);
+  if (silvester() && document.querySelector(".sv-count, .sv-kalender")) setTimeout(() => feuerwerk(5), 600);
   if ("serviceWorker" in navigator && location.protocol === "https:") setupUpdates();
 })();
 
