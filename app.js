@@ -3338,9 +3338,30 @@ function ernHeute(p) {
     ${p.ausschluesse ? `<p class="note warn">${esc(p.ausschluesse)}</p>` : ""}`;
 }
 
+// Frühstück: das Standardfrühstück offen oben, die Varianten darunter zum Aufklappen
+function ernRezept(r) {
+  const zutaten = String(r.zutaten || "").split(/,\s+/).filter(Boolean).map(z => {
+    const m = /^([\d.,]+(?:\s*(?:g|ml)\b)?)\s+(.*)$/.exec(z);
+    return `<li><span>${esc(m ? m[1] : "")}</span><span>${esc(m ? m[2] : z)}</span></li>`;
+  }).join("");
+  const schritte = String(r.zubereitung || "").split(/(?<=\.)\s+(?=[A-ZÄÖÜ])/).filter(Boolean).map(x => `<li>${esc(x)}</li>`).join("");
+  return `<ul class="ern-zutaten">${zutaten}</ul>${schritte ? `<ol class="ern-schritte">${schritte}</ol>` : ""}`;
+}
 function ernFruehstueck(p) {
-  return `${p.fruehstueckTipp ? `<p class="note">${esc(p.fruehstueckTipp)}</p>` : ""}
-    ${(p.fruehstuecke || []).map(r => ernKarte(r.name, `${r.kcal} kcal`, `${r.eiweiss} g Eiweiß · ${r.fett} g Fett · ${r.kh} g KH`, r.zutaten, r.zubereitung)).join("")}`;
+  const alle = p.fruehstuecke || [], std = alle.find(r => r.name === "Standardfrühstück") || alle[0];
+  if (!std) return `<p class="note">In deinem Plan steht noch kein Frühstück.</p>`;
+  const ziel = (p.aufteilung || []).find(a => a.name === "Frühstück")?.eiweiss;
+  const fehlt = ziel ? ziel - std.eiweiss : 0;
+  const rest = alle.filter(r => r !== std);
+  return `
+    <div class="card ern-std">
+      <div class="ern-kopf"><b>${esc(std.name)}</b><span>${esc(std.kcal)} kcal</span></div>
+      ${ziel ? `<div class="ern-balken"><i style="width:${Math.min(100, Math.round(std.eiweiss / ziel * 100))}%"></i></div>
+      <p class="ern-ziel-text"><b>${esc(std.eiweiss)} g Eiweiß</b> von ${esc(ziel)} g${fehlt > 0 ? `, es fehlen ${fehlt} g` : ", Ziel erreicht"}</p>` : `<p class="ern-ziel-text"><b>${esc(std.eiweiss)} g Eiweiß</b></p>`}
+      ${ernRezept(std)}
+    </div>
+    ${rest.length ? `${ernTitel("Zur Abwechslung")}<ul class="ern-supps ern-varianten">${rest.map(r => `<li><details><summary><span class="ern-name">${esc(r.name)}<small>${esc(r.kcal)} kcal, ${esc(r.eiweiss)} g Eiweiß</small></span></summary>${ernRezept(r)}</details></li>`).join("")}</ul>` : ""}
+    ${p.fruehstueckTipp ? `<p class="note">${esc(p.fruehstueckTipp)}</p>` : ""}`;
 }
 
 function ernAbend(p) {
