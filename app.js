@@ -1540,14 +1540,16 @@ const GYM_EX = {
   hangknee: ["Hängendes Knieheben", null, 0, "Körpergewicht"], plank: ["Unterarmstütz", null, 0, "Sekunden"]
 };
 const GYM_PLANS = [
-  { id: "gymA", name: "Einheit A · Drücken & Beine", cardio: "Rudern 5 Min · StairMaster-Intervalle 6 Min",
+  { id: "gymA", name: "Einheit A · Drücken & Beine", cardio: "Rudern 5 Min · StairMaster-Intervalle 10 Min",
     ex: [["legpress", 3, "10–12"], ["chestpress", 3, "10–12"], ["latpull", 3, "10–12"], ["dbshoulder", 3, "10–12"], ["legcurl", 2, "12–15"], ["tricepsrope", 2, "12–15"], ["pallof", 2, "10–12"], ["plank", 2, "30–45 s"]] },
-  { id: "gymB", name: "Einheit B · Ziehen & Core", cardio: "Crosstrainer 5 Min · Rudern-Intervalle 5 Min",
+  { id: "gymB", name: "Einheit B · Ziehen & Core", cardio: "Crosstrainer 5 Min · Rudern-Intervalle 8 Min",
     ex: [["gobletsquat", 3, "10–12"], ["seatedrow", 3, "10–12"], ["dbbench", 3, "8–12"], ["dbrdl", 3, "10–12"], ["shoulderpress_m", 2, "10–12"], ["facepull", 2, "12–15"], ["szcurl", 2, "10–12"], ["hangknee", 2, "8–12"], ["cablecrunch", 2, "12–15"]] },
-  { id: "gymC", name: "Einheit C · Kraft-Ausdauer-Zirkel", cardio: "Ergometer 6 Min · Steigungsgehen 10 Min",
+  { id: "gymC", name: "Einheit C · Kraft-Ausdauer-Zirkel", cardio: "Ergometer 6 Min · Steigungsgehen 20 Min",
     ex: [["legext", 2, "12–15"], ["kbswing", "3 R.", "12–15"], ["dblunge", "3 R.", "8–10"], ["dbrow", "3 R.", "10–12"], ["woodchop", "3 R.", "10–12"], ["plank", "3 R.", "30–45 s"], ["latpull", 3, "12–15"], ["inclinepress", 2, "12–15"]] },
   { id: "gymD", name: "Einheit D · Oberkörper", cardio: "Ergometer locker 5 Min",
-    ex: [["chestpress", 3, "10–12"], ["seatedrow", 3, "10–12"], ["dbshoulder", 3, "10–12"], ["latpull", 3, "10–12"], ["facepull", 2, "12–15"], ["szcurl", 2, "10–12"], ["tricepsrope", 2, "12–15"], ["cablecrunch", 2, "12–15"], ["pallof", 2, "10–12"]] }
+    ex: [["chestpress", 3, "10–12"], ["seatedrow", 3, "10–12"], ["dbshoulder", 3, "10–12"], ["latpull", 3, "10–12"], ["facepull", 2, "12–15"], ["szcurl", 2, "10–12"], ["tricepsrope", 2, "12–15"], ["cablecrunch", 2, "12–15"], ["pallof", 2, "10–12"]] },
+  { id: "gymE", name: "Einheit E · Ausdauer & Rumpf", cardio: "Crosstrainer 5 Min · Steigungsgehen 30 Min",
+    ex: [["woodchop", 2, "10–12"], ["cablecrunch", 2, "12–15"], ["plank", 2, "30–45 s"]] }
 ];
 const gymPerson = () => settings().gymPerson || "a";
 const fmtKg = v => String(Math.round(v * 100) / 100).replace(".", ",");
@@ -1723,7 +1725,7 @@ const cardioZeile = text => !text ? "" : `<div class="pl-cardio"><b>Kardio</b>${
 function gymKarten() {
   const st = gymStatus(), zuletzt = store.get("settings", "gym")?.plans || {};
   try { JSON.parse(localStorage.getItem("tapp_gymlog") || "[]").forEach(e => { zuletzt[e.id] = Math.max(zuletzt[e.id] || 0, e.t); }); } catch { }
-  // A, B, C im Wechsel; D ist die Extra-Einheit (wie in der Trainings-App)
+  // A, B, C im Wechsel; D und E sind Extra-Einheiten (wie in der Trainings-App)
   const reihe = GYM_PLANS.slice(0, 3), letzte = reihe.reduce((a, x) => (zuletzt[x.id] || 0) > (zuletzt[a?.id] || 0) ? x : a, null);
   const naechste = letzte ? reihe[(reihe.indexOf(letzte) + 1) % 3] : reihe[0];
   return GYM_PLANS.map(plan => {
@@ -1821,7 +1823,7 @@ function viewWorkout() {
     <a class="workout-card" href="training/index.html">
       <div class="wk-label">Cedis Trainings-App</div>
       <div class="wk-title">Bereit für dein Workout?</div>
-      <div class="wk-sub">Zu Hause (10 Min) oder Fitnessraum (3 Einheiten) · Timer, Animationen, Gewichte</div>
+      <div class="wk-sub">Zu Hause (10 Min) oder Fitnessraum (5 Einheiten) · Timer, Animationen, Gewichte</div>
       <div class="wk-stats">
         <div><b>${week}/5</b><span>diese Woche</span></div>
         <div><b>${hist.length}</b><span>gesamt</span></div>

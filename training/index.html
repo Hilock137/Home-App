@@ -620,7 +620,7 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:var(--sat);ba
     <button class="iconbtn" data-go="home" aria-label="Zurück"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
     <h2 style="flex:1">Fitnessraum</h2>
   </div>
-  <div class="gintro">4 Einheiten à ca. 60 Minuten, abgestimmt auf die Geräte in deinem Trainingsraum. Trainiere A → B → C im Wechsel. D ist die Extra-Einheit nur für den Oberkörper, zum Beispiel bei Muskelkater in den Beinen. Die App merkt sich deine Gewichte und schlägt vor, wann du steigerst.</div>
+  <div class="gintro">5 Einheiten, abgestimmt auf die Geräte in deinem Trainingsraum. Trainiere A → B → C im Wechsel. D ist die Extra-Einheit nur für den Oberkörper, zum Beispiel bei Muskelkater in den Beinen. E bringt 30 Minuten Ausdauer und passt auf die Tage dazwischen. Bauchübungen kräftigen die Muskeln, das Fett darüber geht durch Kaloriendefizit und Bewegung insgesamt zurück. Die App merkt sich deine Gewichte und schlägt vor, wann du steigerst.</div>
   <div class="gcurb hidden" id="gcur-gym"></div>
   <div class="list" id="glist"></div>
   <button class="btn2" id="gadd-open" style="margin-top:10px">＋ Einheit nachtragen</button>
@@ -2397,7 +2397,7 @@ const GPLANS=[
     {k:"sets",ex:"tricepsrope",sets:2,reps:[12,15],rest:60},
     {k:"sets",ex:"pallof",sets:2,reps:[10,12],rest:45},
     {k:"sets",ex:"plank",sets:2,reps:[30,45],rest:45},
-    {k:"cardio",ex:"stair",min:6,label:"Cardio-Finisher",iv:IV_1_1},
+    {k:"cardio",ex:"stair",min:10,label:"Cardio-Finisher",iv:IV_1_1},
     {k:"stretch",ex:"cooldown",min:3}]},
   {id:"gymB",short:"B",name:"Einheit B · Ziehen & Core",tags:[["kraft","Kraft"],["core","Core"]],
    desc:"Rücken und Bizeps an der Kabelstation, Goblet Squat und Kreuzheben für die hintere Kette. Schulterpresse an der Multi Press, viel Bauch mit Knieheben und Kabel-Crunch, Abschluss mit Rudern im Intervall.",
@@ -2413,10 +2413,10 @@ const GPLANS=[
     {k:"sets",ex:"szcurl",sets:2,reps:[10,12],rest:60},
     {k:"sets",ex:"hangknee",sets:2,reps:[8,12],rest:60},
     {k:"sets",ex:"cablecrunch",sets:2,reps:[12,15],rest:45},
-    {k:"cardio",ex:"rower",min:5,label:"Cardio-Finisher",iv:IV_1_1},
+    {k:"cardio",ex:"rower",min:8,label:"Cardio-Finisher",iv:IV_1_1},
     {k:"stretch",ex:"cooldown",min:3}]},
   {id:"gymC",short:"C",name:"Einheit C · Kraft-Ausdauer-Zirkel",tags:[["fat","Fettverbrennung"],["kraft","Kraft"]],
-   desc:"Fettverbrennung mit Zirkel: 5 Übungen mit kurzen Pausen, 3 Runden. Dazu Beinstrecker, Latzug und Schrägdrücken an der Multi Press, am Ende Steigungsgehen auf dem Laufband.",
+   desc:"Fettverbrennung mit Zirkel: 5 Übungen mit kurzen Pausen, 3 Runden. Dazu Beinstrecker, Latzug und Schrägdrücken an der Multi Press, am Ende 20 Minuten Steigungsgehen auf dem Laufband.",
    blocks:[
     {k:"cardio",ex:"ergo",min:6,label:"Warm-up",info:"Locker, 80–90 U/min"},
     {k:"stretch",ex:"mobi",min:2.5},
@@ -2425,7 +2425,7 @@ const GPLANS=[
       {ex:"kbswing",reps:[12,15]},{ex:"dblunge",reps:[8,10]},{ex:"dbrow",reps:[10,12]},{ex:"woodchop",reps:[10,12]},{ex:"plank",reps:[30,45]}]},
     {k:"sets",ex:"latpull",sets:3,reps:[12,15],rest:60},
     {k:"sets",ex:"inclinepress",sets:2,reps:[12,15],rest:60},
-    {k:"cardio",ex:"treadmill",min:10,label:"Cardio-Finisher",info:"Steigung 8–10 %, 5,5–6 km/h, zügig gehen"},
+    {k:"cardio",ex:"treadmill",min:20,label:"Cardio-Finisher",info:"Steigung 8–10 %, 5,5–6 km/h, zügig gehen"},
     {k:"stretch",ex:"cooldown",min:3}]},
   // extra: zählt nicht zum Wechsel A → B → C
   {id:"gymD",short:"D",extra:true,name:"Einheit D · Oberkörper",tags:[["kraft","Kraft"],["core","Core"]],
@@ -2442,7 +2442,17 @@ const GPLANS=[
     {k:"sets",ex:"tricepsrope",sets:2,reps:[12,15],rest:60},
     {k:"sets",ex:"cablecrunch",sets:2,reps:[12,15],rest:45},
     {k:"sets",ex:"pallof",sets:2,reps:[10,12],rest:45},
-    {k:"stretch",ex:"cool_ok",min:3.5}]}
+    {k:"stretch",ex:"cool_ok",min:3.5}]},
+  {id:"gymE",short:"E",extra:true,name:"Einheit E · Ausdauer & Rumpf",tags:[["fat","Fettverbrennung"],["core","Core"]],
+   desc:"Kurzer Rumpfblock für gerade und seitliche Bauchmuskeln, danach 30 Minuten zügiges Steigungsgehen. Verbraucht viel Energie, belastet die Muskeln wenig und passt deshalb gut auf einen Tag zwischen A, B und C.",
+   blocks:[
+    {k:"cardio",ex:"amt",min:5,label:"Warm-up",info:"Locker, du kannst noch reden"},
+    {k:"stretch",ex:"mobi",min:2.5},
+    {k:"sets",ex:"woodchop",sets:2,reps:[10,12],rest:45},
+    {k:"sets",ex:"cablecrunch",sets:2,reps:[12,15],rest:45},
+    {k:"sets",ex:"plank",sets:2,reps:[30,45],rest:45},
+    {k:"cardio",ex:"treadmill",min:30,label:"Ausdauer",info:"Steigung 6–10 %, 5–6 km/h. So zügig, dass du noch in ganzen Sätzen reden kannst"},
+    {k:"stretch",ex:"cooldown",min:3}]}
 ];
 const GBY=Object.fromEntries(GPLANS.map(p=>[p.id,p]));
 GPLANS.forEach(p=>{ WBY[p.id]={id:p.id,name:"Fitnessraum "+p.short}; });
