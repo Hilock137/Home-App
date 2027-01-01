@@ -2110,7 +2110,7 @@ const GEX={
   seatedrow:{name:"Rudern sitzend",dev:"cablestation",kind:"kg",inc:5,start:35,target:"Rücken · hintere Schulter",cues:["V-Griff, Füße an der Fußstütze","Brust raus, Griff zum Bauchnabel ziehen","Schulterblätter zusammen, kontrolliert zurück"]},
   dbshoulder:{name:"Schulterdrücken",dev:"dumbbells",kind:"kg",inc:2,start:10,note:"Gewicht je Hand",target:"Schultern · Trizeps",cues:["Bank-Lehne fast senkrecht (ca. 80–90°), Rücken und Po an der Lehne, Füße fest am Boden","Start: Hanteln seitlich neben dem Kopf auf Ohrhöhe, Ellbogen direkt unter den Händen und leicht nach vorn, Handflächen zeigen nach vorn","Ausatmen und senkrecht nach oben drücken, bis die Arme fast gestreckt sind – die Hanteln kommen sich oben näher, aber nicht zusammenschlagen","2–3 s langsam zurück bis Ohrhöhe, Bauch fest, kein Hohlkreuz"]},
   dbbench:{name:"Kurzhantel-Bankdrücken",dev:"dumbbells",kind:"kg",inc:2,start:16,note:"Gewicht je Hand",target:"Brust · Trizeps",cues:["Flachbank, Füße fest am Boden","Hanteln seitlich an der Brust absenken","Nach oben drücken, Hanteln nicht zusammenschlagen"]},
-  dbrow:{name:"Einarmiges Rudern",dev:"dumbbells",kind:"kg",inc:2,start:18,side:true,target:"Rücken · Bizeps",cues:["Knie und Hand auf der Bank abstützen","Hantel Richtung Hüfte ziehen","Rücken gerade, Oberkörper nicht verdrehen"]},
+  dbrow:{name:"Einarmiges Rudern",dev:"dumbbells",kind:"kg",inc:2,start:18,side:true,target:"Rücken · Bizeps",cues:["Linkes Knie und linke Hand auf die Bank, rechter Fuß daneben auf den Boden","Rücken flach wie eine Tischplatte, Blick nach unten","Hantel in die rechte Hand, der Arm hängt gestreckt nach unten","Ellbogen eng am Körper nach hinten oben ziehen, bis die Hantel neben der Hüfte ist","Langsam ablassen, Oberkörper nicht mitdrehen. Dann die andere Seite"]},
   dbrdl:{name:"Rumänisches Kreuzheben",dev:"dumbbells",kind:"kg",inc:2,start:16,note:"Gewicht je Hand",target:"Beinrückseite · Po · unterer Rücken",cues:["Knie leicht gebeugt, Hüfte nach hinten schieben","Hanteln nah an den Beinen führen","Rücken bleibt gerade – Dehnung hinten im Oberschenkel"]},
   dblunge:{name:"Ausfallschritt rückwärts",dev:"dumbbells",kind:"kg",inc:2,start:8,side:true,note:"Gewicht je Hand",target:"Beine · Po",cues:["Schritt nach hinten, beide Knie ca. 90°","Oberkörper aufrecht","Über die vordere Ferse hochdrücken"]},
   gobletsquat:{name:"Goblet Squat",dev:"kettlebells",kind:"kg",inc:4,start:16,target:"Beine · Po · Core",cues:["Kettlebell vor der Brust halten","Tief in die Hocke, Ellbogen zwischen die Knie","Fersen bleiben am Boden, Brust aufrecht"]},
@@ -2205,8 +2205,12 @@ const GFIG={};
   GFIG.dbshoulder=mkFig("side",2.6,[shA,shB,shA],[{t:"rect",x:86,y:150,w:40,h:7},{t:"line",x1:92,y1:152,x2:88,y2:84,w:6},{t:"line",x1:106,y1:157,x2:106,y2:180},{t:"db",at:"hN"}]);
   const bbA=GP({hip:[95,150],t:90,hN:[146,136],ab:1,fN:[60,178],lb:-1}), bbB=GP({hip:[95,150],t:90,hN:[146,98],ab:1,fN:[60,178],lb:-1});
   GFIG.dbbench=mkFig("side",2.6,[bbA,bbB,bbA],[{t:"line",x1:70,y1:157,x2:172,y2:157,w:7},{t:"line",x1:90,y1:160,x2:90,y2:180},{t:"line",x1:158,y1:160,x2:158,y2:180},{t:"db",at:"hN"}]);
-  const rwA=GP({hip:[96,118],t:100,hN:[146,162],hF:[150,140],fN:[78,178],a:{thF:40,shF:-90}}), rwB=GP({hip:[96,118],t:100,hN:[124,124],ab:1,hF:[150,140],fN:[78,178],a:{thF:40,shF:-90}});
-  GFIG.dbrow=mkFig("side",2.4,[rwA,rwB,rwA],[{t:"rect",x:72,y:147,w:96,h:7},{t:"line",x1:84,y1:154,x2:84,y2:180},{t:"line",x1:156,y1:154,x2:156,y2:180},{t:"db",at:"hN"}]);
+  /* Einarmiges Rudern: Knie und Hand auf der Bank, Ellbogen zieht nach hinten oben */
+  const row=(ua,la)=>P({hx:92,hy:118,t:108,hd:-8,thN:-30,shN:-5,thF:14,shF:-92,uaN:ua,laN:la,uaF:4,laF:-2});
+  const unten=row(2,2), oben=row(-112,8);
+  GFIG.dbrow=mkFig("side",3,[unten,oben,oben,unten],[{t:"rect",x:76,y:155,w:92,h:7},{t:"line",x1:88,y1:162,x2:88,y2:182},{t:"line",x1:158,y1:162,x2:158,y2:182},
+    {t:"line",x1:190,y1:150,x2:190,y2:104,c:"#ff6b3d",w:4},{t:"line",x1:190,y1:104,x2:182,y2:114,c:"#ff6b3d",w:4},{t:"line",x1:190,y1:104,x2:198,y2:114,c:"#ff6b3d",w:4},
+    {t:"db",at:"hN",r:8}]);
   const rdA=GP({hip:[120,112],t:180,fN:FEET,a:{uaN:2,laN:2,uaF:2,laF:2}}), rdB=GP({hip:[86,121],t:102,hN:[132,166],fN:FEET,hd:-10});
   GFIG.dbrdl=mkFig("side",3,[rdA,rdB,rdA],[{t:"db",at:"hN"}]);
   const lgS=P({uaN:2,laN:2,uaF:2,laF:2}), lgA=Object.assign({},LUNGE,{uaN:2,laN:2,uaF:2,laF:2});
