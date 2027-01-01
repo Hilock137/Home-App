@@ -2421,7 +2421,7 @@ function bonusZeile(b) {
   const faellig = !b.erhalten && b.date && b.date <= today();
   return `<div class="item ${b.erhalten ? "done" : ""}">
     <button class="check ${b.erhalten ? "on" : ""}" data-act="toggleBonus" data-val="${b.art}" data-id="${b.id}" aria-label="${esc(b.name)} auf dem Urlaubskonto">${b.erhalten ? "✓" : ""}</button>
-    <div class="main" data-act="editBonus" data-val="${b.art}" data-id="${b.id}"><div class="t">${ART[b.art].emoji} ${esc(b.name)}</div>
+    <div class="main" data-act="editBonus" data-val="${b.art}" data-id="${b.id}"><div class="t" style="white-space:normal">${ART[b.art].emoji} ${esc(b.name)}</div>
       <div class="s">${b.date ? datumLang(b.date) : "Datum offen"}${b.erhalten ? " · auf dem Urlaubskonto" : faellig ? " · fällig, schon da?" : ""}</div></div>
     <div class="r">${euro(b.amount)}</div></div>`;
 }
