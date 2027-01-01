@@ -1,4 +1,4 @@
-import { store, safeLS, newId } from "./store.js?v=117";
+import { store, safeLS, newId } from "./store.js?v=131";
 import { PAKET, ALPAKA } from "./weihnachten.js?v=115";
 import { silvester, partyHut, countdownNeon, abreisskalender, girlande, himmel, feuerwerk, countdownStarten } from "./silvester.js?v=114";
 import { istPdf, pdfsListe, pdfHinzu, pdfLoeschen, pdfsDesModulsLoeschen, speicherDauerhaft, groesseText, cloudMoeglich, cloudZuGross, cloudHoch, cloudWeg, cloudRunter, b64 } from "./lernen.js?v=102";
@@ -11,12 +11,20 @@ import { DISH_RECIPES, CATEGORIES } from "./recipes-data.js?v=90";
 // ============================================================
 const $ = sel => document.querySelector(sel);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const euro = n => new Intl.NumberFormat("de-DE", { style: "currency", currency: "EUR" }).format(n || 0);
+// Formatierer einmal anlegen und wiederverwenden: das Anlegen ist teuer, lange Listen brauchen sie hunderte Male
+const euroFormat = new Intl.NumberFormat("de-DE", { style: "currency", currency: "EUR" });
+const euro = n => euroFormat.format(n || 0);
+const datumFormate = new Map();
+function datumFormat(opts) {
+  const k = JSON.stringify(opts);
+  if (!datumFormate.has(k)) datumFormate.set(k, new Intl.DateTimeFormat("de-DE", opts));
+  return datumFormate.get(k);
+}
 const parseNum = v => { const n = parseFloat(String(v ?? "").replace(",", ".")); return isNaN(n) ? 0 : n; };
 const pad = n => String(n).padStart(2, "0");
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 const parseDate = s => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
-const fmtDate = (s, opts = { day: "numeric", month: "short" }) => s ? parseDate(s).toLocaleDateString("de-DE", opts) : "";
+const fmtDate = (s, opts = { day: "numeric", month: "short" }) => s ? datumFormat(opts).format(parseDate(s)) : "";
 const daysUntil = s => Math.round((parseDate(s) - parseDate(today())) / 86400000);
 function weekInfo(date = new Date()) {
   const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
@@ -80,7 +88,18 @@ function openSheet(title, body, handlers = {}) {
   });
   handlers.onMount && handlers.onMount(form);
 }
-function closeSheet() { $("#sheet-root").innerHTML = ""; sheetHandlers = null; cookRelease(); if (!spinning) secondChance = null; }
+// Das Fenster gleitet nach unten weg. Die Kopie dafür ist nur noch Bild: ohne ids, nicht antippbar.
+function sheetWegGleiten(root) {
+  if (!root.childElementCount || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const weg = document.createElement("div"), y = root.querySelector(".sheet")?.scrollTop || 0;
+  weg.className = "sheet-weg"; weg.setAttribute("aria-hidden", "true"); weg.inert = true;
+  weg.append(...root.childNodes);
+  weg.querySelectorAll("[id]").forEach(el => el.removeAttribute("id"));
+  document.body.append(weg);
+  const s = weg.querySelector(".sheet"); if (s) s.scrollTop = y;
+  setTimeout(() => weg.remove(), 220);
+}
+function closeSheet(sofort = false) { const root = $("#sheet-root"); if (!sofort) sheetWegGleiten(root); root.innerHTML = ""; sheetHandlers = null; cookRelease(); if (!spinning) secondChance = null; }
 
 
 // Eigenes Bestätigungsfenster (schöner als das System-Popup)
@@ -508,7 +527,7 @@ function viewGeld() {
     const splitText = isSettle ? `${esc(nameOf(e.paidBy))} → ${esc(nameOf(other(e.paidBy)))}` :
       `${esc(nameOf(e.paidBy))} hat bezahlt · ${e.split === "half" ? "geteilt" : e.split === "other" ? `nur für ${esc(nameOf(other(e.paidBy)))}` : "privat"}`;
     rows += `
-      <div class="item" data-act="editExpense" data-id="${e.id}">
+      <div class="item lang" data-act="editExpense" data-id="${e.id}">
         <div class="ic">${isSettle ? "🤝" : esc(e.cat || "📦")}</div>
         <div class="main"><div class="t">${esc(e.title)}</div><div class="s">${fmtDate(e.date)} · ${splitText}</div></div>
         <div class="r">${euro(e.amount)}${!isSettle && e.split === "half" ? `<small>je ${euro(e.amount / 2)}</small>` : ""}</div>
@@ -1266,7 +1285,7 @@ function mondayOfKey(key) {
   return mon;
 }
 const dayDate = (key, i) => { const d = mondayOfKey(key); d.setDate(d.getDate() + i); return d; };
-const shortDate = d => d.toLocaleDateString("de-DE", { day: "numeric", month: "short" });
+const shortDate = d => datumFormat({ day: "numeric", month: "short" }).format(d);
 function planKey() {
   const which = planWeek || (isSunday() || store.get("weeks", nextWeekInfo().key) && !store.get("weeks", weekInfo().key) ? "next" : "this");
   return which === "next" ? nextWeekInfo() : weekInfo();
@@ -2920,7 +2939,7 @@ function settingsSheet() {
 //  Aktionen (Klicks)
 // ============================================================
 const actions = {
-  closeSheet,
+  closeSheet() { closeSheet(); },
   openSettings: settingsSheet,
   openGift,
   feuerwerk() { feuerwerk(); },
@@ -3947,7 +3966,7 @@ async function stuPruefeAuftraege() {
   stuSpaeterPruefen();
 }
 function stuSpaeterPruefen() { clearTimeout(stuTimer); stuTimer = setTimeout(stuPruefeAuftraege, 800); }
-store.onChange(stuSpaeterPruefen);
+store.onChange(() => stuSpaeterPruefen());
 setTimeout(stuPruefeAuftraege, 4000);
 
 async function stuAnClaude(m, pdfs, kat) {
@@ -4156,13 +4175,29 @@ scheduleNapf(12000);
 //  Router & Rendern
 // ============================================================
 let pendingRender = false, rendering = false;
-function render() {
+function render(nurWennNeu = false) {
   if (spinning) { pendingRender = true; return; }
   if (rendering) return; // Änderungen während des Zeichnens fließen schon mit ein
   rendering = true;
-  try { renderNow(); } finally { rendering = false; }
+  try { renderNow(nurWennNeu === true); } finally { rendering = false; }
 }
-function renderNow() {
+// Änderungen vom Server kommen oft in Schüben (beim Start eine pro Liste). Sie werden gesammelt und erst
+// gezeichnet, wenn gerade niemand tippt, scrollt oder die Seite wechselt. Sonst ruckelt es oder ein Tipp geht verloren.
+let baldTimer = 0, gescrollt = 0;
+addEventListener("scroll", () => { gescrollt = performance.now(); }, { passive: true });
+function renderBald() {
+  if (baldTimer) return;
+  const ab = performance.now();
+  const versuch = () => {
+    const jetzt = performance.now(), stoert = window.tippenAktiv?.() || jetzt - gescrollt < 150;
+    if (stoert && jetzt - ab < 3000) { baldTimer = setTimeout(versuch, 60); return; }
+    baldTimer = 0;
+    render(true);
+  };
+  baldTimer = setTimeout(versuch, 50);
+}
+let letztesHtml = "";
+function renderNow(nurWennNeu) {
   const app = $("#app");
   // Eingaben, die gerade getippt werden, beim Neuzeichnen behalten
   const active = document.activeElement;
@@ -4187,6 +4222,10 @@ function renderNow() {
   else if (area === "studium" && !isAnna()) html = viewStudium(tab, id);
   else if (area === "ernaehrung" && !isAnna()) html = viewErnaehrung(tab);
   else html = viewHome();
+  // Nichts Sichtbares geändert: Seite stehen lassen (data-until ist nur die Uhr der Katzen)
+  const vergleich = html.replace(/ data-until="\d+"/g, "");
+  if (nurWennNeu && vergleich === letztesHtml) { if (themesSheet.refresh) themesSheet.refresh(); return; }
+  letztesHtml = vergleich;
   const catScroll = app.querySelector(".td-cats")?.scrollLeft || 0; // Kategorie-Reihe nicht zurückspringen lassen
   app.innerHTML = html;
   const catRow = app.querySelector(".td-cats");
@@ -4270,15 +4309,23 @@ function backupLine() {
   return `<p class="note" style="padding:0">☁️ Automatisch gesichert${cloudBackup.at ? ` · zuletzt ${new Date(cloudBackup.at).toLocaleString("de-DE", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}` : ""}. Öffnest du die Vorschau auf einem anderen Gerät, werden die Daten von hier geladen.</p>`;
 }
 
+if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+const scrollStand = new Map(), hashVon = url => url.split("#")[1] || "/";
 const tiefe = url => (url.split("#")[1] || "").split("/").filter(Boolean).length;
 window.addEventListener("hashchange", e => {
-  const zeichnen = () => { closeSheet(); render(); window.scrollTo(0, 0); };
-  if (window.seitenwechsel) seitenwechsel(zeichnen, Math.sign(tiefe(e.newURL) - tiefe(e.oldURL)));
+  const richtung = Math.sign(tiefe(e.newURL) - tiefe(e.oldURL));
+  scrollStand.set(hashVon(e.oldURL), window.scrollY);
+  const zeichnen = () => {
+    closeSheet(true); document.querySelectorAll(".sheet-weg").forEach(el => el.remove());
+    render();
+    window.scrollTo(0, richtung < 0 ? scrollStand.get(hashVon(e.newURL)) || 0 : 0); // zurück: dort weiter, wo man war
+  };
+  if (window.seitenwechsel) seitenwechsel(zeichnen, richtung);
   else zeichnen();
 });
-store.onChange(() => {
+store.onChange(vonAussen => {
   if (!cloudBackup.applying && store.mode === "local") { safeLS.set("zuhause-saved-at", String(Date.now())); scheduleBackup(); }
-  render();
+  if (vonAussen) renderBald(); else render();
   if (pendingRender && !spinning) { pendingRender = false; }
 });
 // nach dem Drehen nachholen
