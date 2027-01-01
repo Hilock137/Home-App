@@ -49,7 +49,6 @@ a { color: inherit; text-decoration: none; }
   display: flex; flex-direction: column; justify-content: space-between; color: #fff;
   box-shadow: 0 10px 30px -12px rgba(0,0,0,.6); transition: transform .15s;
 }
-.tile:active { transform: scale(.97); }
 .tile .emoji { font-size: 38px; filter: drop-shadow(0 4px 8px rgba(0,0,0,.2)); }
 .tile .name { font-size: 21px; font-weight: 800; letter-spacing: -.01em; }
 .tile .sub { font-size: 13px; opacity: .9; margin-top: 2px; }
@@ -111,7 +110,6 @@ a { color: inherit; text-decoration: none; }
   width: 60px; height: 60px; border-radius: 22px; font-size: 30px; color: #fff; z-index: 20;
   box-shadow: 0 12px 28px -8px rgba(0,0,0,.7); display: grid; place-items: center; transition: transform .15s;
 }
-.fab:active { transform: scale(.92); }
 .field { display: block; margin-bottom: 12px; }
 .field > span { display: block; font-size: 13px; color: var(--muted); margin: 0 0 6px 4px; font-weight: 600; }
 .input, select.input, textarea.input {
@@ -530,7 +528,6 @@ body[data-theme="miami"] .t-termine { background: linear-gradient(135deg, #5B1A8
 .mh-grid { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 92px 92px 78px; grid-template-areas: "sport geld" "sport freizeit" "wohnung wohnung"; gap: 12px; }
 .mh-tile { position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; padding: 12px 14px; border-radius: 18px;
   color: #170A26; box-shadow: inset 0 1px 0 rgba(255,255,255,.45); transition: transform .15s; }
-.mh-tile:active { transform: scale(.97); }
 .mh-bigicon { position: absolute; right: -14px; top: -12px; opacity: .22; stroke-width: 1.3; }
 .mh-tname { position: relative; font-family: "Barlow Condensed", sans-serif; font-style: italic; font-size: 30px; font-weight: 700; line-height: .95; }
 .mh-tsub { position: relative; font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -671,7 +668,7 @@ body[data-theme="pinnwand"] .day-row.free .del { width: 30px; height: 30px; bord
 .ph-geld { background: #A8E6A1; transform: rotate(-2deg); }
 .ph-freizeit { background: #FFB3D9; transform: rotate(-1deg); }
 .ph-wohnung { background: #AEE2FF; transform: rotate(2deg); }
-.ph-note:active { transform: rotate(0) scale(.97); }
+.ph-note:active { transform: rotate(0); }
 body[data-theme="pinnwand"] .th-more { margin-top: 22px; }
 
 @media (prefers-reduced-motion: reduce) { .cat-btn.show .rcat { animation: none; } }
