@@ -905,6 +905,7 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:var(--sat);ba
   </div>
 </div>
 
+<script src="../tippen.js?v=129"></script>
 <script>
 /* ============================================================
    STRICHFIGUR-ENGINE
@@ -1595,14 +1596,18 @@ document.getElementById("bk-restore").onclick=()=>{
 /* ---------- Navigation ---------- */
 const ICON_GEAR='<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>', ICON_CAM='<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h4l2-3h4l2 3h4v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>', ICON_FIG='<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13" cy="4.5" r="2"/><path d="M13 7l-2 7 4 3v4M11 14l-3 7M12 9l5 2M12 9l-5 3"/></svg>';
 const views = ["home","list","detail","gym","done","gdetail","gdone"];
+const TIEFE = { home:0, list:1, gym:1, detail:2, gdetail:2, done:3, gdone:3 };
 function go(v){
+  const von = views.find(x=>!document.getElementById("v-"+x).classList.contains("hidden"));
   views.forEach(x=>document.getElementById("v-"+x).classList.toggle("hidden",x!==v));
   window.scrollTo(0,0);
   if(v==="home"){ renderStats(); renderToday(); }
   if(v==="list") renderList();
   if(v==="gym") renderGym();
+  window.seiteEinblenden?.(document.getElementById("v-"+v), Math.sign((TIEFE[v]??0)-(TIEFE[von]??0)));
 }
 document.addEventListener("click",e=>{ const b=e.target.closest("[data-go]"); if(b) go(b.dataset.go); });
+window.seiteEinblenden?.(document.getElementById("v-home"), 1); // beim Öffnen aus der App
 
 /* statische Figuren */
 document.querySelectorAll("svg[data-fig]").forEach(svg=>{

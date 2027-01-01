@@ -4270,7 +4270,11 @@ function backupLine() {
   return `<p class="note" style="padding:0">☁️ Automatisch gesichert${cloudBackup.at ? ` · zuletzt ${new Date(cloudBackup.at).toLocaleString("de-DE", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}` : ""}. Öffnest du die Vorschau auf einem anderen Gerät, werden die Daten von hier geladen.</p>`;
 }
 
-window.addEventListener("hashchange", () => { closeSheet(); render(); window.scrollTo(0, 0); });
+const tiefe = url => (url.split("#")[1] || "").split("/").filter(Boolean).length;
+window.addEventListener("hashchange", e => {
+  closeSheet(); render(); window.scrollTo(0, 0);
+  window.seiteEinblenden?.($("#app"), Math.sign(tiefe(e.newURL) - tiefe(e.oldURL)));
+});
 store.onChange(() => {
   if (!cloudBackup.applying && store.mode === "local") { safeLS.set("zuhause-saved-at", String(Date.now())); scheduleBackup(); }
   render();
@@ -4283,6 +4287,7 @@ setInterval(() => { if (pendingRender && !spinning) { pendingRender = false; ren
   try { await store.init(); }
   catch (err) { console.error(err); toast("Sync konnte nicht starten"); }
   render();
+  if (document.referrer.includes("/training/")) window.seiteEinblenden?.($("#app"), -1); // zurück aus dem Training
   if (sessionStorage.getItem("pull-neu")) pullAngekommen();
   startCloudBackup();
   countdownStarten(render);
