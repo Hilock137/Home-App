@@ -52,15 +52,32 @@
   addEventListener("pointerup", () => loslassen(false), { passive: true, capture: true });
   addEventListener("pointercancel", () => loslassen(true), { passive: true, capture: true });
 
-  // Seitenwechsel: tiefer hinein kommt von rechts, zurück von links, daneben blendet nur ein.
-  window.seiteEinblenden = (seite, richtung) => {
-    const dx = ruhig.matches ? 0 : richtung * 22;
-    for (const kind of seite.children) {
-      // fest stehende Teile (Plus-Knopf) nur einblenden, damit sie nicht springen
-      const fest = getComputedStyle(kind).position === "fixed";
-      kind.animate(
-        [{ opacity: 0, translate: fest ? "none" : `${dx}px 0` }, { opacity: getComputedStyle(kind).opacity, translate: fest ? "none" : "0 0" }],
-        { duration: 220, easing: "cubic-bezier(.2,.8,.3,1)" });
+  // Seitenwechsel: Der Browser blendet ein fertiges Bild der neuen Seite über das der alten.
+  // Bewegt werden nur diese zwei Bilder, nicht die einzelnen Elemente, deshalb läuft es flüssig.
+  // Tiefer hinein kommt von rechts, zurück von links, daneben blendet nur ein.
+  const stil = document.createElement("style");
+  stil.textContent = `
+    ::view-transition { pointer-events: none; }
+    ::view-transition-old(root) { animation: none; mix-blend-mode: normal; }
+    ::view-transition-new(root) { mix-blend-mode: normal; animation: seite-da .24s cubic-bezier(.25,.8,.25,1) both; }
+    @keyframes seite-da { from { opacity: 0; transform: translateX(var(--seite-von, 0px)); } }
+    @media (prefers-reduced-motion: reduce) { ::view-transition-new(root) { transform: none; --seite-von: 0px; } }`;
+  document.head.append(stil);
+
+  let wischGeste = false; // Safari zeigt beim Zurückwischen schon selbst eine Animation
+  addEventListener("popstate", e => { wischGeste = !!e.hasUAVisualTransition; });
+
+  window.seitenwechsel = (zeichnen, richtung = 0) => {
+    const ohne = wischGeste;
+    wischGeste = false;
+    if (ohne) return zeichnen();
+    if (!document.startViewTransition) { // ältere iPhones: nur sanft einblenden
+      zeichnen();
+      document.body.animate([{ opacity: .4 }, { opacity: 1 }], { duration: 180, easing: "ease-out" });
+      return;
     }
+    document.documentElement.style.setProperty("--seite-von", ruhig.matches ? "0px" : `${richtung * 24}px`);
+    const t = document.startViewTransition(zeichnen);
+    t.ready.catch(() => { }); // schnelles Weitertippen bricht den alten Übergang ab
   };
 })();
