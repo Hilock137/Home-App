@@ -1175,6 +1175,10 @@ class Figure{
     }
     if(this.wasCustom){ this.head.setAttribute("r",L.head); this.front.innerHTML=""; this.wasCustom=false; this.propsOf=null; }
     const p = poseAt(ex, sec), front = ex.view==="front";
+    // ex.oben="F": der ferne Arm liegt vor dem Körper (z. B. Arm quer vor der Brust)
+    const oben = ex.oben==="F";
+    if(oben!==!!this.obenF){ this.obenF=oben; this.svg.insertBefore(this.armF, oben?this.front:this.legF);
+      const nf=this.opts.far||"#6f8a1f", nn=this.opts.color||"#c6f432"; this.armF.setAttribute("stroke",oben?nn:nf); this.armN.setAttribute("stroke",oben?nf:nn); }
     const hip=[p.hx,p.hy], neck=add(hip,p.t,L.torso);
     const perp = dir(p.t-90), sw=front?12:0, hw=front?9:0;
     const off=(pt,s)=>[pt[0]+perp[0]*s, pt[1]+perp[1]*s];
@@ -2093,13 +2097,27 @@ const GEX={
     {d:30,name:"Ausfallschritt rechts",anim:"lungeR",cue:"Rechtes Bein vorn, Arme nach oben strecken"},
     {d:30,name:"Hüftkreisen",anim:"hueftkreisen",cue:"Hände in die Hüfte, große Kreise, nach der Hälfte Richtung wechseln"},
     {d:30,name:"Rumpfdrehen",anim:"rumpfdrehen",cue:"Füße bleiben stehen, Arme locker mitschwingen"}]},
-  cooldown:{name:"Dehnen",kind:"stretch",fig:"vorbeuge",target:"Cool-down",cues:["Brust: Arm am Rack abstützen, Oberkörper wegdrehen","Oberschenkel vorne und hinten je 30 s","Ruhig atmen, Puls runterfahren"]},
+  cooldown:{name:"Dehnen",kind:"stretch",fig:"vorbeuge",target:"Cool-down",steps:[
+    {d:30,name:"Brust rechts",anim:"brustR",cue:"Rechten Unterarm ans Rack, Oberkörper nach vorn links wegdrehen"},
+    {d:30,name:"Brust links",anim:"brustL",cue:"Linken Unterarm ans Rack, Oberkörper nach vorn rechts wegdrehen"},
+    {d:30,name:"Oberschenkel vorn rechts",anim:"quadR",cue:"Rechte Ferse zum Po ziehen, Knie bleiben nebeneinander. Am Rack festhalten"},
+    {d:30,name:"Oberschenkel vorn links",anim:"quadL",cue:"Linke Ferse zum Po ziehen, Knie bleiben nebeneinander. Am Rack festhalten"},
+    {d:30,name:"Oberschenkel hinten rechts",anim:"beinR",cue:"Rechte Ferse vorn aufstellen, Bein gestreckt, Po nach hinten, Rücken gerade"},
+    {d:30,name:"Oberschenkel hinten links",anim:"beinL",cue:"Linke Ferse vorn aufstellen, Bein gestreckt, Po nach hinten, Rücken gerade"}]},
   mobi_ok:{name:"Mobilisation Oberkörper",kind:"stretch",fig:"armkreisen",target:"Schultern · Brustwirbelsäule",steps:[
     {d:30,name:"Armkreisen vorwärts",anim:"kreisVor",cue:"Große, langsame Kreise nach vorn"},
     {d:30,name:"Armkreisen rückwärts",anim:"kreisRueck",cue:"Jetzt nach hinten, Schultern weg von den Ohren"},
     {d:30,name:"Schulterkreisen",anim:"schulterrollen",cue:"Schultern hochziehen und nach hinten unten rollen"},
     {d:30,name:"Rumpfdrehen",anim:"rumpfdrehen",cue:"Oberkörper locker im Stand drehen"}]},
-  cool_ok:{name:"Dehnen Oberkörper",kind:"stretch",fig:"seitbeuge",target:"Cool-down",cues:["Brust: Unterarm am Rack abstützen, Oberkörper wegdrehen, je Seite 30 s","Schulter und Trizeps: Arm vor der Brust bzw. hinter dem Kopf heranziehen, je Seite 30 s","Flanken: im Stand langsam zur Seite beugen, ruhig atmen"]},
+  cool_ok:{name:"Dehnen Oberkörper",kind:"stretch",fig:"seitbeuge",target:"Cool-down",steps:[
+    {d:30,name:"Brust rechts",anim:"brustR",cue:"Rechten Unterarm ans Rack, Oberkörper nach vorn links wegdrehen"},
+    {d:30,name:"Brust links",anim:"brustL",cue:"Linken Unterarm ans Rack, Oberkörper nach vorn rechts wegdrehen"},
+    {d:30,name:"Schulter rechts",anim:"schulterR",cue:"Rechten Arm gestreckt vor die Brust, mit links heranziehen"},
+    {d:30,name:"Schulter links",anim:"schulterL",cue:"Linken Arm gestreckt vor die Brust, mit rechts heranziehen"},
+    {d:30,name:"Trizeps rechts",anim:"trizepsR",cue:"Rechte Hand hinter den Kopf, mit links den Ellbogen sanft ziehen"},
+    {d:30,name:"Trizeps links",anim:"trizepsL",cue:"Linke Hand hinter den Kopf, mit rechts den Ellbogen sanft ziehen"},
+    {d:15,name:"Flanke rechts",anim:"flankeR",cue:"Rechten Arm über den Kopf, langsam nach links neigen"},
+    {d:15,name:"Flanke links",anim:"flankeL",cue:"Linken Arm über den Kopf, langsam nach rechts neigen"}]},
   legpress:{name:"Beinpresse",dev:"legpress",kind:"kg",inc:5,start:40,note:"Gewicht = aufgelegte Scheiben",target:"Oberschenkel · Po",cues:["Füße hüftbreit mittig auf die Platte","Unten Knie ca. 90°, Knie zeigen Richtung Zehen","Oben die Knie nicht ganz durchdrücken"]},
   legext:{name:"Beinstrecker",dev:"legmachine",kind:"kg",inc:5,start:25,target:"Oberschenkel vorne",cues:["Polster knapp über dem Sprunggelenk","Knie auf Höhe der Drehachse ausrichten","Oben 1 s halten, langsam ablassen"]},
   legcurl:{name:"Beinbeuger",dev:"legmachine",kind:"kg",inc:5,start:20,target:"Oberschenkel hinten",cues:["Maschine auf Beinbeuger umstellen (Polster hinter die Ferse)","Hüfte bleibt am Sitz","Kontrolliert zurück – Gewicht nicht fallen lassen"]},
@@ -2224,13 +2242,47 @@ const GFIG={};
   const hkA=GP({hip:[120,114],t:180,a:{uaN:180,laN:180,uaF:180,laF:180,thN:0,shN:0,thF:0,shF:0}}), hkB=GP({hip:[120,114],t:182,a:{uaN:180,laN:180,uaF:180,laF:180,thN:100,shN:5,thF:100,shF:5}});
   GFIG.hangknee=mkFig("side",2.6,[hkA,hkB,hkA],[{t:"line",x1:80,y1:9,x2:160,y2:9,w:5,c:"#9aa1ac"},{t:"line",x1:80,y1:4,x2:80,y2:180,w:6},{t:"line",x1:160,y1:4,x2:160,y2:180,w:6}]);
 })();
-GFIG.plank=EX.plank; GFIG.cooldown=EX.vorbeuge; GFIG.cool_ok=EX.seitbeuge;
+GFIG.plank=EX.plank; 
+/* Teilübungen beim Dehnen. Seitenansicht: nahe Seite = rechts. Frontansicht: nahe Seite (rechts im Bild) = links. */
+(function(){
+  const halten=(view,a,b,props,extra)=>Object.assign(mkFig(view,4,[a,b,b,a],props),extra);
+  // Brust: Unterarm am Rack
+  const rack=[{t:"line",x1:84,y1:24,x2:84,y2:182,w:6}];
+  const br=(dx,arm)=>P(Object.assign({hx:114+dx,thN:18,shN:8,thF:-16,shF:-16},arm));
+  const armN=ua=>({uaN:ua,laN:180,uaF:6,laF:10}), armF=ua=>({uaF:ua,laF:180,uaN:6,laN:10});
+  GFIG.brustR=halten("side",br(0,armN(-84)),br(6,armN(-100)),rack);
+  GFIG.brustL=halten("side",br(0,armF(-84)),br(6,armF(-100)),rack);
+  // Oberschenkel vorn: Ferse zum Po
+  const quadR=(sh)=>P({thN:-6,shN:sh,uaN:-18,laN:-18,uaF:60,laF:80});
+  const quadL=(sh)=>P({thF:-6,shF:sh,uaF:-18,laF:-18,uaN:60,laN:80});
+  GFIG.quadR=halten("side",quadR(-148),quadR(-158),null);
+  GFIG.quadL=halten("side",quadL(-148),quadL(-158),null);
+  // Oberschenkel hinten: Ferse vorn, Po nach hinten
+  const bein=(t)=>{ const hip=[100,127], a=t-180; return GP({hip,t,fN:[146,176],fF:[106,178],hNr:[-40,44],ab:1,hd:-8}); };
+  const zehe=[{t:"line",x1:146,y1:176,x2:153,y2:165,c:"#c6f432",w:7}];
+  const bR=halten("side",bein(138),bein(120),zehe);
+  GFIG.beinR=bR; GFIG.beinL=Object.assign({},bR,{frames:bR.frames.map(swapLegs),props:[Object.assign({},zehe[0],{c:"#6f8a1f"})]});
+  // Schulter und Trizeps (Frontansicht)
+  const stand={thN:7,shN:7,thF:7,shF:7};
+  const vor=(hNr,hFr,ab)=>GP({hip:[120,111],front:true,fN:[132,178],fF:[108,178],hNr,hFr,ab,abF:ab});
+  const yoke={yoke:true};
+  GFIG.schulterR=halten("front",vor([16,22],[32,15],1),vor([10,20],[42,14],1),null,{yoke:true,oben:"F"});
+  GFIG.schulterL=halten("front",vor([-32,15],[-16,22],-1),vor([-42,14],[-10,20],-1),null,yoke);
+  const kopfR=l=>P(Object.assign({uaF:170,laF:l,uaN:160,laN:-105},stand));
+  const kopfL=l=>P(Object.assign({uaN:170,laN:l,uaF:160,laF:-105},stand));
+  GFIG.trizepsR=halten("front",kopfR(-20),kopfR(-38),null,yoke);
+  GFIG.trizepsL=halten("front",kopfL(-20),kopfL(-38),null,yoke);
+  // Flanken
+  const sb=EX.seitbeuge.frames;
+  GFIG.flankeR=halten("front",sb[0],sb[1],null,yoke); GFIG.flankeL=halten("front",sb[0],sb[4],null,yoke);
+  GFIG.cooldown=GFIG.cool_ok=GFIG.brustR;
+})();
 /* Teilübungen der Mobilisation */
 (function(){
   Object.values(GEX).forEach(e=>{ if(e.steps) e.cues=e.steps.map(x=>`${x.d} s ${x.name}`); });
   GFIG.kreisVor=EX.armkreisen.alt; GFIG.kreisRueck=EX.armkreisen; GFIG.mobi=GFIG.mobi_ok=EX.armkreisen.alt;
   const f=EX.lungereach.frames, einseitig=(a)=>Object.assign({},EX.lungereach,{tempo:4,frames:[a,Object.assign({},a,{hy:a.hy+4}),a]});
-  GFIG.lungeL=einseitig(f[1]); GFIG.lungeR=einseitig(f[4]);
+  GFIG.lungeR=einseitig(f[1]); GFIG.lungeL=einseitig(f[4]);
   const huefte=(dx,dy)=>GP({hip:[120+dx,111+dy/2],front:true,fN:[138,178],fF:[102,178],hN:[133+dx,112+dy],hF:[107+dx,112+dy],ab:1});
   GFIG.hueftkreisen=mkFig("front",3,[huefte(0,-1),huefte(14,2),huefte(0,6),huefte(-14,2),huefte(0,-1)],null);
   const dreh=(hN,hF,hd)=>GP({hip:[120,111],front:true,fN:[136,178],fF:[104,178],hNr:hN,hFr:hF,hd});
@@ -2340,7 +2392,7 @@ const GPLANS=[
     {k:"sets",ex:"tricepsrope",sets:2,reps:[12,15],rest:60},
     {k:"sets",ex:"cablecrunch",sets:2,reps:[12,15],rest:45},
     {k:"sets",ex:"pallof",sets:2,reps:[10,12],rest:45},
-    {k:"stretch",ex:"cool_ok",min:3}]}
+    {k:"stretch",ex:"cool_ok",min:3.5}]}
 ];
 const GBY=Object.fromEntries(GPLANS.map(p=>[p.id,p]));
 GPLANS.forEach(p=>{ WBY[p.id]={id:p.id,name:"Fitnessraum "+p.short}; });
