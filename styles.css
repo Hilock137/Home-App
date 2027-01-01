@@ -1254,3 +1254,48 @@ body[data-silvester][data-theme="miami"] .mh-sun stop:last-child { stop-color: #
 .alpaka { position: absolute; z-index: 1; height: auto; pointer-events: none; }
 .ph-catrow .alpaka { right: 6px; bottom: 20px; width: 70px; }
 .mh-hero .alpaka { right: 8px; bottom: 36px; width: 64px; }
+
+/* ---------- Wohnung → Verträge ---------- */
+.v-miete { --v: #9D8CFF; } .v-gas { --v: #FF8A4C; } .v-strom { --v: #FFD23F; }
+.vh { margin: 4px 14px 0; }
+.vh-dach { height: 58px; margin: 0 -14px; background: #E4526E; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.vh-haus { position: relative; border-radius: 0 0 14px 14px; overflow: hidden; }
+.vh-haus::after { content: ""; position: absolute; top: 0; bottom: 0; left: 50%; border-left: 3px dashed rgba(27,16,48,.55); }
+.vh-etage { display: flex; align-items: center; justify-content: space-between; padding: 0 16px; background: var(--v); color: #1B1030; font-weight: 700; border-top: 2px solid rgba(27,16,48,.25); }
+.vh-etage b { font-size: 20px; }
+.vh-leer { justify-content: center; min-height: 90px; background: var(--card2); color: var(--muted); }
+.vh-haelften { display: grid; grid-template-columns: 1fr 1fr; margin: 12px 14px 0; text-align: center; }
+.vh-haelften span { display: block; color: var(--muted); font-size: 14px; }
+.vh-haelften b { font-size: 30px; letter-spacing: -.02em; }
+.vh-summe { text-align: center; color: var(--muted); font-size: 13px; margin: 0 0 22px; }
+.vk { border-left: 6px solid var(--v); }
+.vk-kopf { display: flex; align-items: center; gap: 12px; }
+.vk-icon { width: 46px; height: 46px; flex: none; display: grid; place-items: center; font-size: 23px; border-radius: 50%; background: var(--v); }
+.vk-name { flex: 1; min-width: 0; }
+.card .vk-name h2 { font-size: 19px; text-transform: none; letter-spacing: 0; color: var(--text); margin: 0; }
+.vk-name span { color: var(--muted); font-size: 14px; }
+.vk-betrag { margin: 14px 0 0; color: var(--muted); }
+.vk-betrag b { font-size: 28px; color: var(--text); margin-right: 4px; }
+.vk-fakten { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 10px; margin: 12px 0 0; }
+.vk-fakten dt { color: var(--muted); font-size: 12px; }
+.vk-fakten dd { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+.vk-lauf { margin-top: 14px; font-size: 12px; color: var(--muted); }
+.vk-lauf > div:last-child { display: flex; justify-content: space-between; margin-top: 4px; }
+.vk-balken, .vb-balken { height: 10px; border-radius: 99px; background: var(--card2); overflow: hidden; }
+.vk-balken i, .vb-balken i { display: block; height: 100%; background: var(--v, #2FC98B); }
+.vk-knoepfe { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; }
+.vb-kasse { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 16px; }
+.vb-stand b { font-size: 28px; margin-right: 8px; }
+.vb-stand span { color: var(--muted); font-size: 14px; }
+.vb-balken { margin-top: 8px; }
+.vb-zeit { list-style: none; padding: 0; margin: 14px 0 0; }
+.vb-zeit li { position: relative; display: flex; align-items: center; gap: 12px; padding: 8px 4px; }
+.vb-zeit li::before { content: ""; position: absolute; left: 23px; top: 0; bottom: 0; border-left: 3px solid var(--line); }
+.vb-zeit li:first-child::before { top: 50%; }
+.vb-zeit li:last-child::before { bottom: 50%; }
+.vb-zeit li:only-child::before { display: none; }
+.vb-punkt { position: relative; width: 42px; height: 42px; flex: none; border-radius: 50%; border: 3px solid var(--v); background: var(--card); color: var(--text); font-size: 18px; }
+.vb-zeit li.da .vb-punkt { background: #2FC98B; border-color: #2FC98B; color: #fff; font-weight: 800; }
+.vb-text { flex: 1; min-width: 0; font-weight: 600; }
+.vb-text span { display: block; color: var(--muted); font-size: 13px; font-weight: 500; }
+.vb-zeit li > b { white-space: nowrap; }

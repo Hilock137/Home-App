@@ -2401,50 +2401,72 @@ function monatsKosten() {
   return { posten, summe: posten.reduce((s, p) => s + p.betrag, 0) };
 }
 
-// Zusammenfassung: was jeder pro Monat zahlt (alles durch 2)
-function kostenKarte() {
+// Das Haus: jedes Stockwerk ist ein Vertrag (Höhe nach Betrag), die Schnittlinie teilt alles durch 2
+function kostenHaus() {
   const { posten, summe } = monatsKosten(), n = names();
-  if (!summe) return "";
-  const inhalt = `<h2>Fixkosten pro Monat</h2>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${["a", "b"].map(p => `<div><div class="note" style="margin:0;padding:0">${esc(n[p])}</div><b style="font-size:24px">${euro(summe / 2)}</b></div>`).join("")}</div>
-    <div class="note" style="margin:6px 0 0;padding:0">${posten.filter(p => p.betrag).map(p => `${ART[p.art].emoji} ${euro(p.betrag / 2)}`).join(" · ")} · zusammen ${euro(summe)}</div>`;
-  return `<div class="card">${inhalt}</div>`;
+  const etagen = posten.filter(p => p.betrag).reverse(); // Miete liegt unten
+  return `<div class="vh" role="img" aria-label="${summe ? `Fixkosten: ${euro(summe / 2)} pro Person im Monat` : "Noch keine Fixkosten"}">
+      <div class="vh-dach"></div>
+      <div class="vh-haus">${etagen.length ? etagen.map(p => `<div class="vh-etage v-${p.art}" style="height:${Math.round(40 + 130 * p.betrag / summe)}px">
+        <span>${ART[p.art].emoji} ${p.art === "miete" ? "Miete" : ART[p.art].name}</span><b>${euro(p.betrag / 2)}</b></div>`).join("")
+    : `<div class="vh-etage vh-leer">Tragt unten eure Verträge ein</div>`}</div>
+    </div>
+    ${summe ? `<div class="vh-haelften">${["a", "b"].map(p => `<div><span>${esc(n[p])} zahlt</span><b>${euro(summe / 2)}</b></div>`).join("")}</div>
+    <p class="vh-summe">im Monat, zusammen ${euro(summe)}</p>` : ""}`;
 }
 
-function vertragZeilen(art, v) {
-  const z = (t, w) => w ? `<div class="item"><div class="main"><div class="s">${t}</div></div><div class="r">${w}</div></div>` : "";
-  if (!v) return `<p class="note" style="margin:0;padding:0">Noch nichts eingetragen.</p>`;
-  const text = v.notiz ? `<p class="note">${esc(v.notiz)}</p>` : "";
-  if (art === "miete") return `${z("Kaltmiete", v.kalt && euro(v.kalt))}${z("Nebenkosten", v.neben && euro(v.neben))}${z("Sonstiges (z.B. Stellplatz)", v.sonst && euro(v.sonst))}${z("Warm pro Monat", euro(monatlich(art, v)))}${z("Vermieter", esc(v.anbieter))}${z("Mietbeginn", v.beginn && datumLang(v.beginn))}${z("Kaution", v.kaution && euro(v.kaution))}${text}`;
-  return `${z("Anbieter", esc(v.anbieter))}${z("Tarif", esc(v.tarif))}${z("Abschlag pro Monat", v.abschlag && euro(v.abschlag))}${z("Arbeitspreis", v.arbeitspreis && `${zahl(v.arbeitspreis, 3)} ct/kWh`)}${z("Grundpreis pro Monat", v.grundpreis && euro(v.grundpreis))}${z("Geplanter Verbrauch pro Jahr", v.jahresverbrauch && `${zahl(v.jahresverbrauch)} kWh`)}${z("Lieferbeginn", v.beginn && datumLang(v.beginn))}${z("Vertrag läuft bis", v.ende && datumLang(v.ende))}${z("Zählernummer", esc(v.zaehlernr))}${text}`;
+function laufzeit(v) {
+  if (!v.beginn || !v.ende || v.ende <= v.beginn) return "";
+  const dauer = daysUntil(v.ende) - daysUntil(v.beginn), rest = daysUntil(v.ende);
+  const anteil = Math.min(100, Math.max(0, (1 - rest / dauer) * 100));
+  return `<div class="vk-lauf"><div class="vk-balken"><i style="width:${anteil}%"></i></div>
+    <div><span>${datumLang(v.beginn)}</span><span>${rest < 0 ? "abgelaufen" : daysUntil(v.beginn) > 0 ? "startet noch" : `noch ${rest} Tage`}</span><span>${datumLang(v.ende)}</span></div></div>`;
 }
 
-function bonusZeile(b) {
+function vertragKarte(art, v) {
+  const kopf = `<div class="vk-kopf"><span class="vk-icon">${ART[art].emoji}</span>
+    <div class="vk-name"><h2>${ART[art].name}</h2><span>${v ? esc([v.anbieter, v.tarif].filter(Boolean).join(", ")) : "Noch nicht eingetragen"}</span></div>
+    <button class="btn small" data-act="editVertrag" data-val="${art}">${v ? "Ändern" : "Eintragen"}</button></div>`;
+  const fakt = (t, w) => w ? `<div><dt>${t}</dt><dd>${w}</dd></div>` : "";
+  let inhalt = "";
+  if (v) {
+    const betrag = monatlich(art, v);
+    const fakten = art === "miete"
+      ? `${fakt("Kaltmiete", v.kalt && euro(v.kalt))}${fakt("Nebenkosten", v.neben && euro(v.neben))}${fakt("Sonstiges", v.sonst && euro(v.sonst))}${fakt("Kaution", v.kaution && euro(v.kaution))}${fakt("Mietbeginn", v.beginn && datumLang(v.beginn))}`
+      : `${fakt("Arbeitspreis", v.arbeitspreis && `${zahl(v.arbeitspreis, 3)} ct/kWh`)}${fakt("Grundpreis", v.grundpreis && `${euro(v.grundpreis)}/Monat`)}${fakt("Geplant im Jahr", v.jahresverbrauch && `${zahl(v.jahresverbrauch)} kWh`)}${fakt("Zählernummer", esc(v.zaehlernr))}${v.ende && v.beginn ? "" : `${fakt("Lieferbeginn", v.beginn && datumLang(v.beginn))}${fakt("Läuft bis", v.ende && datumLang(v.ende))}`}`;
+    inhalt = `${betrag ? `<p class="vk-betrag"><b>${euro(betrag)}</b> ${art === "miete" ? "warm" : "Abschlag"} im Monat</p>` : ""}
+      ${fakten ? `<dl class="vk-fakten">${fakten}</dl>` : ""}${art === "miete" ? "" : laufzeit(v)}${v.notiz ? `<p class="note">${esc(v.notiz)}</p>` : ""}`;
+  }
+  return `<section class="card vk v-${art}">${kopf}${inhalt}
+    ${art === "miete" ? "" : `<div class="vk-knoepfe"><a class="btn" href="#/wohnung/${art}">Zählerstände</a>
+    <button class="btn" data-act="addBonus" data-val="${art}">+ Bonus</button></div>`}</section>`;
+}
+
+function bonusPunkt(b) {
   const faellig = !b.erhalten && b.date && b.date <= today();
-  return `<div class="item ${b.erhalten ? "done" : ""}">
-    <button class="check ${b.erhalten ? "on" : ""}" data-act="toggleBonus" data-val="${b.art}" data-id="${b.id}" aria-label="${esc(b.name)} auf dem Urlaubskonto">${b.erhalten ? "✓" : ""}</button>
-    <div class="main" data-act="editBonus" data-val="${b.art}" data-id="${b.id}"><div class="t" style="white-space:normal">${ART[b.art].emoji} ${esc(b.name).replace(" (", "<br>(")}</div>
-      <div class="s">${b.date ? datumLang(b.date) : "Datum offen"}${b.erhalten ? " · auf dem Urlaubskonto" : faellig ? " · fällig, schon da?" : ""}</div></div>
-    <div class="r">${euro(b.amount)}</div></div>`;
+  return `<li class="v-${b.art} ${b.erhalten ? "da" : ""}">
+    <button class="vb-punkt" data-act="toggleBonus" data-val="${b.art}" data-id="${b.id}" aria-pressed="${!!b.erhalten}" aria-label="${esc(b.name)} auf dem Urlaubskonto">${b.erhalten ? "✓" : ART[b.art].emoji}</button>
+    <div class="vb-text" data-act="editBonus" data-val="${b.art}" data-id="${b.id}">
+      <span>${ART[b.art].name}, ${b.date ? datumLang(b.date) : "Datum offen"}${b.erhalten ? ", ist drauf" : faellig ? ", schon da?" : ""}</span>
+      <div>${esc(b.name).replace(" (", "<br>(")}</div></div>
+    <b>${euro(b.amount)}</b></li>`;
 }
 
 function viewVertraege() {
   const v = alleVertraege(), boni = boniListe(v);
   const summe = list => list.reduce((s, b) => s + b.amount, 0);
-  const block = art => `<div class="section-title">${ART[art].emoji} ${ART[art].name}<button data-act="editVertrag" data-val="${art}">${v[art] ? "Ändern" : "Eintragen"}</button></div>
-    <div class="card">${vertragZeilen(art, v[art])}
-      ${art === "miete" ? "" : `<a class="btn full" href="#/wohnung/${art}" style="margin-top:10px">Zählerstände &amp; Verbrauch</a>
-      <button class="btn full" style="margin-top:8px" data-act="addBonus" data-val="${art}">Bonus eintragen</button>`}</div>`;
+  const alle = summe(boni), da = summe(boni.filter(b => b.erhalten));
   return `
     ${header("Wohnung")}
     ${wohnTabs("vertraege")}
-    ${kostenKarte()}
-    ${block("miete")}${block("gas")}${block("strom")}
+    ${kostenHaus()}
+    ${["miete", "gas", "strom"].map(art => vertragKarte(art, v[art])).join("")}
     <div class="section-title">🏝️ Boni fürs Urlaubskonto</div>
-    ${boni.length ? `<div class="card"><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div><div class="note" style="margin:0;padding:0">Schon drauf</div><b style="font-size:22px">${euro(summe(boni.filter(b => b.erhalten)))}</b></div>
-      <div><div class="note" style="margin:0;padding:0">Kommt noch</div><b style="font-size:22px">${euro(summe(boni.filter(b => !b.erhalten)))}</b></div></div></div>
-      <div class="list">${boni.map(bonusZeile).join("")}</div>
-      <p class="note">Haken setzen, sobald der Bonus auf dem Urlaubskonto liegt.</p>`
+    ${boni.length ? `<div class="vb-kasse">
+        <div class="vb-stand"><b>${euro(da)}</b><span>von ${euro(alle)} auf dem Konto</span></div>
+        <div class="vb-balken"><i style="width:${alle ? da / alle * 100 : 0}%"></i></div></div>
+      <ol class="vb-zeit">${boni.map(bonusPunkt).join("")}</ol>
+      <p class="note">Tippt auf den Punkt, sobald der Bonus auf dem Urlaubskonto liegt.</p>`
       : empty("🎁", "Noch kein Bonus eingetragen. Das geht oben bei Gas und Strom.")}
     <button class="btn full" style="margin-top:18px" data-act="vertragCode">Vertrag per Einfügecode eintragen</button>`;
 }
