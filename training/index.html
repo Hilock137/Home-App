@@ -2151,7 +2151,7 @@ const GFIG={};
   const cA=GP({hip:[128,166],t:150,hN:[188,146],fN:[184,170],hd:-10}), cB=GP({hip:[114,166],t:205,hN:[122,128],fN:[184,170],a:{}});
   GFIG.rower=mkFig("side",2.6,[cA,cB,cA],[{t:"line",x1:40,y1:176,x2:205,y2:176,w:4},{t:"circle",cx:206,cy:150,r:18},{t:"line",x1:184,y1:160,x2:184,y2:178,w:4},{t:"cable",from:[200,150],to:"hN"},{t:"seat",w:28,dy:3},{t:"handle",at:"hN"}]);
   const crank=[128,158], hip=[108,122], hand=[166,108];
-  const fr=[0,90,180,270,360].map(a=>GP({hip,t:145,hN:hand,fN:add(crank,a,15),fF:add(crank,a+180,15)}));
+  const fr=[360,270,180,90,0].map(a=>GP({hip,t:145,hN:hand,fN:add(crank,a,15),fF:add(crank,a+180,15)}));
   GFIG.ergo=mkFig("side",1.2,fr,[{t:"rect",x:94,y:125,w:28,h:6},{t:"line",x1:108,y1:130,x2:128,y2:158},{t:"line",x1:168,y1:110,x2:150,y2:170},{t:"line",x1:90,y1:178,x2:180,y2:178,w:5},{t:"line",x1:128,y1:158,x2:150,y2:170},{t:"circle",cx:128,cy:158,r:15,w:2.5}]);
   const a1=GP({hip:[120,112],t:178,fN:[146,174],fF:[98,166],hN:[132,98],hF:[156,88]}), a2=GP({hip:[120,112],t:178,fN:[98,166],fF:[146,174],hN:[156,88],hF:[132,98]});
   GFIG.amt=mkFig("side",1.6,[a1,a2,a1],[{t:"line",x1:172,y1:62,x2:160,y2:178,w:5},{t:"rect",x:165,y:52,w:16,h:14,r:3},{t:"pole",at:"hN",x2:132,y2:150},{t:"pole",at:"hF",x2:132,y2:150},{t:"step",at:"fN"},{t:"step",at:"fF"},{t:"line",x1:80,y1:178,x2:170,y2:178,w:5}]);
