@@ -319,7 +319,6 @@ function homeParts() {
       <a href="#/essen/einkauf"><b>${openShop || "✓"}</b><span>${openShop ? "einkaufen" : "Liste leer"}</span></a>
       <a href="#/wohnung"><b>${myOpenChores || "✓"}</b><span>${myOpenChores === 1 ? "Aufgabe" : "Aufgaben"}</span></a>
     </div>
-    ${kostenKarte()}
     ${todoOverview()}
     <p style="text-align:center;margin-top:20px">${syncPill()}</p>`;
   return { balText, date, below, name: esc(nameOf(me())) };
@@ -2401,13 +2400,13 @@ function monatsKosten() {
 }
 
 // Zusammenfassung: was jeder pro Monat zahlt (alles durch 2)
-function kostenKarte(link = true) {
+function kostenKarte() {
   const { posten, summe } = monatsKosten(), n = names();
   if (!summe) return "";
   const inhalt = `<h2>Fixkosten pro Monat</h2>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${["a", "b"].map(p => `<div><div class="note" style="margin:0;padding:0">${esc(n[p])}</div><b style="font-size:24px">${euro(summe / 2)}</b></div>`).join("")}</div>
     <div class="note" style="margin:6px 0 0;padding:0">${posten.filter(p => p.betrag).map(p => `${ART[p.art].emoji} ${euro(p.betrag / 2)}`).join(" · ")} · zusammen ${euro(summe)}</div>`;
-  return link ? `<a class="card" href="#/wohnung/vertraege" style="display:block">${inhalt}</a>` : `<div class="card">${inhalt}</div>`;
+  return `<div class="card">${inhalt}</div>`;
 }
 
 function vertragZeilen(art, v) {
@@ -2437,7 +2436,7 @@ function viewVertraege() {
   return `
     ${header("Wohnung")}
     ${wohnTabs("vertraege")}
-    ${kostenKarte(false)}
+    ${kostenKarte()}
     ${block("miete")}${block("gas")}${block("strom")}
     <div class="section-title">🏝️ Boni fürs Urlaubskonto</div>
     ${boni.length ? `<div class="card"><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div><div class="note" style="margin:0;padding:0">Schon drauf</div><b style="font-size:22px">${euro(summe(boni.filter(b => b.erhalten)))}</b></div>
