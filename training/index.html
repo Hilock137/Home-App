@@ -391,6 +391,82 @@ td.del svg{width:16px;height:16px}
 .steps{text-align:left;margin-top:16px;display:grid;gap:10px}
 .steps div{display:flex;gap:10px;align-items:flex-start;font-size:14px;color:#d6d9de}
 .steps i{flex:0 0 24px;height:24px;border-radius:8px;background:#5ec8ff22;color:var(--blue);font-style:normal;font-weight:700;display:grid;place-items:center;font-size:13px}
+/* Trainingsbildschirm: Phasenfarben, große Anzeige, feste Steuerung */
+#player,#gplayer{--pbg:var(--bg);--phase:var(--acc);background:var(--pbg)}
+#player[data-phase=rest],#gplayer[data-phase=rest]{--pbg:#0c1c28;--phase:var(--blue)}
+#player[data-phase=prep],#gplayer[data-phase=prep]{--pbg:#1e130f;--phase:var(--acc2)}
+#player .wrap,#gplayer .wrap{display:flex;flex-direction:column;min-height:100%;padding-bottom:0}
+#player .stage svg{height:clamp(170px,32vh,300px)}
+#player .info,#g-timerui .info{flex-direction:column;gap:10px;text-align:center}
+#player .info>div:last-child{order:-1;flex:none!important;width:100%}
+#g-timerui .info>div:last-child{flex:none!important;width:100%}
+#player .exname{font-size:44px}
+#player .target{font-size:15px}
+#player .ring,#player .ring svg,#g-timerui .ring,#g-timerui .ring svg{width:176px;height:176px}
+#player .ring,#g-timerui .ring{flex:0 0 176px}
+#player .ring .num{font-size:96px;line-height:1}
+#g-timerui .ring .num{line-height:1}
+.cues li:before{background:var(--phase,var(--acc))}
+.pfoot{position:sticky;bottom:0;z-index:2;margin-top:auto;padding:22px 0 calc(10px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--pbg) 22px)}
+#player .controls{margin-top:0;padding-top:0}
+#player .total{margin-top:6px}
+#gplayer[data-mode=set] .ft-timer,#gplayer[data-mode=timer] .ft-set{display:none}
+#gplayer .pfoot .hrow{margin-top:0}
+#gplayer .pfoot .hrow button{height:52px;font-size:15px}
+#gplayer .gfoot{margin-top:2px}
+#gplayer .gstage{max-height:32vh;width:100%;flex:none}
+#gplayer .gname{font-size:36px}
+#g-timerui{margin-top:6px}
+#g-interval:empty{display:none}
+.gkick{font-size:14px;font-weight:700;color:var(--blue);margin-top:14px}
+.gkick+.gname{margin-top:2px!important}
+.gkick:empty,.gdots:empty{display:none}
+.gdots{display:flex;gap:6px;margin-top:10px}
+.gdots i{width:28px;height:8px;border-radius:4px;background:var(--line)}
+.gdots i.fin{background:var(--acc)}
+.gdots i.cur{background:transparent;box-shadow:inset 0 0 0 2px var(--acc)}
+.pwarn{width:100%;margin:0 0 10px;padding:9px;border-radius:11px;border:1px solid var(--acc2);color:var(--acc2);font-size:13px;font-weight:600}
+#qs-sheet{z-index:30;place-items:end center}
+#qs-sheet .box{display:grid;gap:8px;max-width:528px}
+#qs-sheet .pchip{height:48px;font-size:15px}
+.gin .gbox{min-width:0}
+.gstep input{flex:1 1 0;min-width:0}
+.gstep button{flex:0 0 38px}
+.done .cta{margin-top:16px}
+.tablewrap td.empty{white-space:normal}
+@media (max-height:800px){
+  #player .stage svg{height:28vh}
+  #player .exname{font-size:36px}
+  #player .info{margin:10px 0 6px;gap:6px}
+  #player .ring,#player .ring svg,#g-timerui .ring,#g-timerui .ring svg{width:140px;height:140px}
+  #player .ring,#g-timerui .ring{flex-basis:140px}
+  #player .ring .num{font-size:76px}
+  #gplayer .gstage{max-height:27vh}
+  #gplayer .gname{font-size:28px;margin-top:8px}
+  #g-timerui .info{gap:4px}
+  .gkick{margin-top:8px}
+  .gdots{margin-top:6px}
+  .glast{margin:8px 0}
+  #player .ctl.main{width:68px;height:68px}
+  #player .ctl{width:50px;height:50px}
+}
+@media (max-height:660px){
+  .segbar{margin:2px 0 8px}
+  #player .stage svg{height:21vh}
+  #player .target{display:none}
+  #player .ring,#player .ring svg,#g-timerui .ring,#g-timerui .ring svg{width:116px;height:116px}
+  #player .ring,#g-timerui .ring{flex-basis:116px}
+  #player .ring .num{font-size:62px}
+  #g-timerui .ring .num{font-size:44px!important}
+  #gplayer .gstage{max-height:19vh}
+  #gplayer .target{display:none}
+  .glast{font-size:12.5px;padding:6px 10px}
+  .gbox{padding:6px}
+  .gbig{display:none}
+  .cta{height:50px}
+  #gplayer .pfoot .hrow button{height:44px}
+  .pfoot{padding-top:14px}
+}
 </style>
 </head>
 <body>
@@ -575,11 +651,11 @@ td.del svg{width:16px;height:16px}
   <div class="wrap">
     <div class="top" style="margin-bottom:8px">
       <button class="iconbtn" id="g-close" aria-label="Beenden"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-      <div style="flex:1;text-align:center"><div class="cond" id="g-pname" style="font-size:18px;font-weight:700;text-transform:uppercase"></div><div class="small mut" id="g-count"></div></div>
-      <div class="gclock" id="g-clock">0:00</div>
+      <div style="flex:1;text-align:center"><div class="cond" id="g-pname" style="font-size:18px;font-weight:700;text-transform:uppercase"></div><div class="small mut"><span id="g-count"></span> · <span id="g-clock">0:00</span></div></div>
+      <button class="iconbtn" id="g-sound" aria-label="Ton und Bildschirm"></button>
     </div>
     <div class="gprog"><b id="g-prog"></b></div>
-    <div class="pchips"><button class="pchip" data-chip="voice"></button><button class="pchip" data-chip="wake"></button></div>
+    <button class="pwarn hidden" data-chip="wake">Bildschirm kann sich sperren. Hier tippen.</button>
     <div class="gstage" id="g-stage">
       <img id="g-img" alt="">
       <svg id="g-fig" viewBox="0 0 240 200" class="hidden"></svg>
@@ -587,8 +663,10 @@ td.del svg{width:16px;height:16px}
       <span class="gdev" id="g-dev"></span>
       <button class="gtoggle" id="g-toggle"></button>
     </div>
+    <div class="gkick" id="g-kick"></div>
     <div class="gname cond" id="g-name"></div>
     <div class="target" id="g-target"></div>
+    <div class="gdots" id="g-dots" aria-hidden="true"></div>
 
     <!-- Satz -->
     <div id="g-setui">
@@ -603,22 +681,26 @@ td.del svg{width:16px;height:16px}
         <div class="gbox" id="g-kgbox"><span>Gewicht</span><div class="gstep"><button id="g-kgm">−</button><input id="g-kg" type="text" inputmode="decimal"><button id="g-kgp">+</button></div><div class="gbig"><button id="g-kgM"></button><small id="g-kgunit">kg</small><button id="g-kgP"></button></div></div>
         <div class="gbox"><span id="g-replabel">Wiederholungen</span><div class="gstep"><button id="g-rm">−</button><input id="g-reps" type="text" inputmode="numeric"><button id="g-rp">+</button></div><small id="g-repgoal"></small></div>
       </div>
-      <button class="cta" id="g-done" style="margin-top:12px">✓ Satz geschafft</button>
     </div>
 
     <!-- Pause / Timer -->
     <div id="g-timerui" class="hidden">
       <div class="info" style="margin:10px 0 6px">
-        <div class="ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" fill="none" stroke="#2a2f37" stroke-width="10"/><circle id="g-ring" cx="60" cy="60" r="52" fill="none" stroke="#5ec8ff" stroke-width="10" stroke-linecap="round" stroke-dasharray="326.7" stroke-dashoffset="0"/></svg><div class="num" id="gt-num" style="font-size:40px">0</div></div>
+        <div class="ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" fill="none" stroke="#2a2f37" stroke-width="10"/><circle id="g-ring" cx="60" cy="60" r="52" fill="none" stroke="#5ec8ff" stroke-width="10" stroke-linecap="round" stroke-dasharray="326.7" stroke-dashoffset="0"/></svg><div class="num" id="gt-num" style="font-size:88px">0</div></div>
         <div style="flex:1;min-width:0"><div class="ginterval" id="g-interval"></div><div class="small mut" id="g-tsub" style="margin-top:4px"></div></div>
       </div>
-      <div class="hrow"><button id="g-tplus">+15 s</button><button id="g-tpause">Pause</button><button id="g-tskip">Weiter ›</button></div>
-      <button class="cta hidden" id="g-tstart" style="margin-top:10px">▶ Start</button>
     </div>
 
     <ul class="cues" id="g-cues" style="margin-top:14px"></ul>
     <div class="next" id="g-next"></div>
-    <div class="gfoot"><button id="g-back">‹ Zurück</button><button id="g-skipex">Übung überspringen</button></div>
+    <div class="pfoot">
+      <button class="cta ft-set" id="g-done">✓ Satz geschafft</button>
+      <div class="ft-timer">
+        <button class="cta hidden" id="g-tstart" style="margin-bottom:8px">▶ Start</button>
+        <div class="hrow"><button id="g-tplus">+15 s</button><button id="g-tpause">Pause</button><button id="g-tskip">Weiter ›</button></div>
+      </div>
+      <div class="gfoot"><button id="g-back">‹ Zurück</button><button id="g-skipex">Übung überspringen</button></div>
+    </div>
   </div>
 </section>
 
@@ -655,6 +737,15 @@ td.del svg{width:16px;height:16px}
   </div>
 </section>
 
+<div class="modal hidden" id="qs-sheet" role="dialog" aria-label="Ton und Bildschirm">
+  <div class="box">
+    <button class="pchip" data-chip="sound"></button>
+    <button class="pchip" data-chip="voice"></button>
+    <button class="pchip" data-chip="wake"></button>
+    <button class="btn2" id="qs-close">Fertig</button>
+  </div>
+</div>
+
 <!-- PLAYER -->
 <section id="player" class="hidden">
   <div class="wrap">
@@ -664,7 +755,7 @@ td.del svg{width:16px;height:16px}
       <button class="iconbtn" id="p-sound" aria-label="Ton"></button>
     </div>
     <div class="segbar" id="p-seg"></div>
-    <div class="pchips"><button class="pchip" data-chip="voice"></button><button class="pchip" data-chip="wake"></button></div>
+    <button class="pwarn hidden" data-chip="wake">Bildschirm kann sich sperren. Hier tippen.</button>
     <div class="stage" id="p-stage">
       <span class="phase" id="p-phase">Los</span>
       <span class="side" id="p-side"></span>
@@ -683,12 +774,14 @@ td.del svg{width:16px;height:16px}
     <ul class="cues" id="p-cues"></ul>
     <div class="easier" id="p-easier"></div>
     <div class="next" id="p-next"></div>
+    <div class="pfoot">
     <div class="controls">
       <button class="ctl" id="p-prev" aria-label="Zurück"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6zM20 5.5v13a1 1 0 0 1-1.55.83L9 13a1.2 1.2 0 0 1 0-2l9.45-6.33A1 1 0 0 1 20 5.5z"/></svg></button>
       <button class="ctl main" id="p-play" aria-label="Pause"></button>
       <button class="ctl" id="p-skip" aria-label="Weiter"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM4 5.5v13a1 1 0 0 0 1.55.83L15 13a1.2 1.2 0 0 0 0-2L5.55 4.67A1 1 0 0 0 4 5.5z"/></svg></button>
     </div>
     <div class="total" id="p-total"></div>
+    </div>
   </div>
 </section>
 
@@ -1510,7 +1603,7 @@ function renderToday(){
   [1,2,3,4,5,6,0].forEach((d,i)=>{
     const ts=ws+i*86400000, done=hist.some(r=>dayKey(r.t)===dayKey(ts));
     const isToday=dayKey(ts)===dayKey(Date.now()), id=PLAN[d];
-    const short = id? WBY[id].name.split(/[ &-]/)[0] : "Pause";
+    const short = id? ({oberkoerper:"Oben",fatburn:"Fett",mobility:"Mobil",ganzkoerper:"Ganz",core:"Core",mix:"Mix"}[id]||WBY[id].name) : "Pause";
     html+=`<div class="wd${isToday?" now":""}${done?" done":""}${!id?" off":""}${PLAN_OPT[d]?" opt":""}"><b>${DAYS[d]}</b><i>${done?"✓":(id?"•":"–")}</i><span>${short}</span></div>`;
   });
   document.getElementById("week").innerHTML=html;
@@ -1565,8 +1658,13 @@ function beep(freq=880, dur=0.12, vol=0.25){
 }
 const ICON_SOUND_ON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>';
 const ICON_SOUND_OFF='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M22 9l-6 6M16 9l6 6"/></svg>';
-function paintSoundBtn(){ document.getElementById("p-sound").innerHTML = (soundOn||voiceOn)?ICON_SOUND_ON:ICON_SOUND_OFF; }
-document.getElementById("p-sound").onclick=()=>{ const on=!(soundOn||voiceOn); soundOn=on; voiceOn=on; store.setPref("sound",on); store.setPref("voice",on); paintToggles(); paintPlayerChips(); if(!on){ stopVoice(); } };
+function paintSoundBtn(){ ["p-sound","g-sound"].forEach(id=>{ document.getElementById(id).innerHTML = (soundOn||voiceOn)?ICON_SOUND_ON:ICON_SOUND_OFF; }); }
+function openSheet(){ initAudio(); paintPlayerChips(); document.getElementById("qs-sheet").classList.remove("hidden"); }
+function closeSheet(){ document.getElementById("qs-sheet").classList.add("hidden"); }
+document.getElementById("p-sound").onclick=openSheet;
+document.getElementById("g-sound").onclick=openSheet;
+document.getElementById("qs-close").onclick=closeSheet;
+document.getElementById("qs-sheet").onclick=e=>{ if(e.target.id==="qs-sheet") closeSheet(); };
 
 /* ---------- Ansage-Stimme ---------- */
 let ttsClaude=null, claudeVoiceOk=true;
@@ -1621,12 +1719,16 @@ async function keepAwake(on){
   paintPlayerChips();
 }
 function paintPlayerChips(){
-  document.querySelectorAll("[data-chip=voice]").forEach(b=>{ b.classList.toggle("on",voiceOn); b.innerHTML=voiceOn?"🗣️ Ansage an":"🔇 Ansage aus"; });
-  document.querySelectorAll("[data-chip=wake]").forEach(b=>{ b.classList.toggle("on",wakeWanted); b.innerHTML=wakeWanted?(wakeActive?"🔆 Bildschirm bleibt an":"🔆 Bildschirm an (tippen)"):"🌙 Bildschirm sperrt"; });
+  const paint=(k,on,txt)=>document.querySelectorAll(".pchip[data-chip="+k+"]").forEach(b=>{ b.classList.toggle("on",on); b.textContent=txt; });
+  paint("sound",soundOn,soundOn?"Signaltöne an":"Signaltöne aus");
+  paint("voice",voiceOn,voiceOn?"Ansage an":"Ansage aus");
+  paint("wake",wakeWanted,wakeWanted?(wakeActive?"Bildschirm bleibt an":"Bildschirm an (tippen)"):"Bildschirm darf sperren");
+  document.querySelectorAll(".pwarn").forEach(b=>b.classList.toggle("hidden",!wakeWanted||wakeActive));
 }
 document.addEventListener("click",e=>{
   const b=e.target.closest("[data-chip]"); if(!b) return;
-  if(b.dataset.chip==="voice"){ voiceOn=!voiceOn; store.setPref("voice",voiceOn); if(!voiceOn) stopVoice(); if(typeof paintToggles==="function") paintToggles(); paintPlayerChips(); }
+  if(b.dataset.chip==="sound"){ soundOn=!soundOn; store.setPref("sound",soundOn); paintToggles(); paintPlayerChips(); }
+  else if(b.dataset.chip==="voice"){ voiceOn=!voiceOn; store.setPref("voice",voiceOn); if(!voiceOn) stopVoice(); if(typeof paintToggles==="function") paintToggles(); paintPlayerChips(); }
   else { wakeWanted = !(wakeWanted && wakeActive) ? true : false; if(!wakeWanted){ try{ localStorage.setItem("tapp_wake","0"); }catch(e){} keepAwake(false); } else { try{ localStorage.setItem("tapp_wake","1"); }catch(e){} keepAwake(true); } }
 });
 document.addEventListener("visibilitychange",()=>{ const inPlayer=!document.getElementById("player").classList.contains("hidden")||!document.getElementById("gplayer").classList.contains("hidden"); if(document.visibilityState==="visible" && inPlayer && wakeWanted) keepAwake(true); });
@@ -1677,6 +1779,7 @@ function enterPhase(i){
   const s=seq[i], w=current, n=w.ex.length, R=runRounds;
   const active = s.type==="work"||s.type==="warm";
   $("p-stage").classList.toggle("rest", !active);
+  $("player").dataset.phase = s.type==="work"?"work":(s.type==="prep"||s.type==="warm")?"prep":"rest";
   const ph=$("p-phase");
   ph.className="phase"+((s.type==="rest"||s.type==="cool")?" rest":(s.type==="prep"||s.type==="warm")?" prep":"");
   $("p-ring").setAttribute("stroke", s.type==="work"?"#c6f432":(s.type==="prep"||s.type==="warm")?"#ff6b3d":"#5ec8ff");
@@ -1774,7 +1877,7 @@ function prev(){
   enterPhase(Math.max(0,j));
 }
 function closePlayer(){
-  clearInterval(ticker); seq=[]; keepAwake(false);
+  clearInterval(ticker); seq=[]; keepAwake(false); closeSheet();
   stopVoice();
   $("player").classList.add("hidden"); document.body.style.overflow="";
   if(mainFig) mainFig.paused=false;
@@ -2397,6 +2500,11 @@ function gShow(i){
   gSaveCur();
   const ex=GEX[s.ex];
   gSetMedia(ex, s.ex);
+  $g("gplayer").dataset.mode = s.kind==="set"?"set":"timer";
+  $g("gplayer").dataset.phase = s.kind==="set"?"work":"prep";
+  $g("gplayer").scrollTop=0;
+  $g("g-kick").textContent="";
+  $g("g-dots").innerHTML = s.kind==="set"? Array.from({length:s.of},(_,k)=>`<i class="${k<s.set-1?"fin":k===s.set-1?"cur":""}"></i>`).join("") : "";
   $g("g-name").textContent=ex.name;
   $g("g-target").textContent=ex.target+(ex.note?" · "+ex.note:"");
   $g("g-cues").innerHTML=ex.cues.map(c=>`<li>${c}</li>`).join("");
@@ -2427,7 +2535,7 @@ function gShow(i){
     let txt="";
     if(sg.first) txt = isKg? `Erstes Mal: Startvorschlag <b>${fmtN(sg.next)} kg</b>. Passe es an, bis ${s.lo}–${s.hi} Wdh. sauber klappen und 2–3 in Reserve bleiben.` : `Erstes Mal – ${s.lo}–${s.hi}${isHold?" Sekunden":" Wiederholungen"} sauber ausführen.`;
     else { const d=new Date(sg.t).toLocaleDateString("de-DE",{day:"2-digit",month:"2-digit"});
-      const lst=sg.sets.map(x=>isKg?`${fmtN(x.kg)}×${x.reps}`:x.reps).join(" · ");
+      const lst=sg.sets.map(x=>isKg?`${fmtN(x.kg)} kg × ${x.reps}`:x.reps).join(" · ");
       txt=`Letztes Mal (${d}): ${lst}`+(isKg? (sg.mode==="up"?`<br>Alle Sätze am oberen Ziel → heute <b>${fmtN(sg.next)} kg ⬆</b>`:` → heute <b>${fmtN(sg.next)} kg</b>`) : (sg.mode==="up"?"<br><b>Ziel erreicht – versuche heute mehr</b>":"")); }
     $g("g-last").innerHTML=txtSetup+txt;
     if(s.set===1 && !s.circuit) say(ex.name+". "+s.of+" Sätze à "+s.lo+" bis "+s.hi+(isHold?" Sekunden":""));
@@ -2451,9 +2559,17 @@ function gRest(sec){
   if(!nxt || sec<=0){ return gShow(G.i+1); }
   $g("g-setui").classList.add("hidden"); $g("g-timerui").classList.remove("hidden");
   $g("g-tstart").classList.add("hidden"); $g("g-tpause").textContent="Pause";
+  $g("gplayer").dataset.mode="timer"; $g("gplayer").dataset.phase="rest"; $g("gplayer").scrollTop=0;
+  const nex=GEX[nxt.ex];
+  gSetMedia(nex, nxt.ex);
+  $g("g-kick").textContent="Als Nächstes";
+  $g("g-name").textContent=nex.name;
+  $g("g-target").textContent = nxt.kind==="set"? `${nxt.circuit?"Runde":"Satz"} ${nxt.set} von ${nxt.of}` : nxt.label;
+  $g("g-cues").innerHTML=nex.cues.map(c=>`<li>${c}</li>`).join("");
+  $g("g-count").textContent="Pause"; $g("g-dots").innerHTML=""; $g("g-next").innerHTML="";
   const ph=$g("g-phase"); ph.className="phase rest"; ph.textContent="Pause";
-  $g("g-interval").textContent="Pause";
-  $g("g-tsub").innerHTML=`Als Nächstes: <b>${gStepLabel(nxt)}</b>`;
+  $g("g-interval").textContent="";
+  $g("g-tsub").textContent="";
   $g("g-ring").setAttribute("stroke","#5ec8ff");
   G.timer={mode:"rest",dur:sec,rem:sec,end:Date.now()+sec*1000,running:true,lastBeep:null};
   gPaintTimer();
@@ -2463,7 +2579,7 @@ function gPaintTimer(){
   const rem = t.running? Math.max(0,(t.end-Date.now())/1000) : t.rem;
   const shown=Math.ceil(rem-0.001);
   $g("gt-num").textContent = t.dur>=120? fmt(shown) : shown;
-  $g("gt-num").style.fontSize = t.dur>=120? "32px":"44px";
+  $g("gt-num").style.fontSize = t.dur>=120? "56px":"88px";
   $g("g-ring").setAttribute("stroke-dashoffset",(326.7*(1-rem/t.dur)).toFixed(1));
   return {rem,shown};
 }
@@ -2540,7 +2656,7 @@ $g("g-close").onclick=()=>{
   const n=Object.keys(G.log).length;
   confirmBox("Einheit beenden?", n? `${n} Sätze sind erfasst und werden gespeichert.` : "Es wurde noch kein Satz erfasst – die Einheit wird verworfen.", n?"Beenden & speichern":"Verwerfen", ()=>{ if(n) gFinish(); else { gClose(); gDropCur(); } });
 };
-function gClose(){ clearInterval(G.tick); G.timer=null; keepAwake(false); stopVoice(); $g("gplayer").classList.add("hidden"); document.body.style.overflow=""; }
+function gClose(){ closeSheet(); clearInterval(G.tick); G.timer=null; keepAwake(false); stopVoice(); $g("gplayer").classList.add("hidden"); document.body.style.overflow=""; }
 function gFinish(endT){
   const p=G.plan, dur=Math.round(((endT||Date.now())-G.t0)/1000); gClose();
   try{ localStorage.removeItem("tapp_gymcur"); }catch(e){} renderGymCur();
