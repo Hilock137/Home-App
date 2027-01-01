@@ -3,7 +3,7 @@ import { PAKET, ALPAKA } from "./weihnachten.js?v=115";
 import { silvester, partyHut, countdownNeon, abreisskalender, girlande, himmel, feuerwerk, countdownStarten } from "./silvester.js?v=114";
 import { istPdf, pdfsListe, pdfHinzu, pdfLoeschen, pdfsDesModulsLoeschen, speicherDauerhaft, groesseText, cloudMoeglich, cloudZuGross, cloudHoch, cloudWeg, cloudRunter, b64 } from "./lernen.js?v=102";
 import { KAT_STATUS, KAT_WICHTIG, themaNeu, antwortLesen, vorhandenText, einsortieren, pakete, fortschrittText } from "./kategorien.js?v=116";
-import { ART, GAS_ZUSTANDSZAHL, GAS_BRENNWERT, monatlich, verbrauch, standPasst, boniListe, vertragAusCode } from "./vertraege.js?v=118";
+import { ART, GAS_ZUSTANDSZAHL, GAS_BRENNWERT, monatlich, verbrauch, standPasst, boniListe, vertragAusCode } from "./vertraege.js?v=120";
 import { DISH_RECIPES, CATEGORIES } from "./recipes-data.js?v=90";
 
 // ============================================================
@@ -2391,6 +2391,8 @@ const alleVertraege = () => Object.fromEntries(Object.keys(ART).map(k => [k, sto
 const zahl = (n, stellen = 0) => n.toLocaleString("de-DE", { maximumFractionDigits: stellen });
 const datumLang = s => fmtDate(s, { day: "2-digit", month: "2-digit", year: "numeric" });
 const feldWert = v => v || v === 0 ? String(v).replace(".", ",") : "";
+// „8.000“ heißt achttausend, nicht acht
+const parseMenge = w => parseNum(/^\s*\d{1,3}(\.\d{3})+(,\d*)?\s*$/.test(w) ? w.replace(/\./g, "") : w);
 const staendeVon = art => store.list("zaehler", "date").filter(z => z.art === art);
 
 function monatsKosten() {
@@ -2414,7 +2416,7 @@ function vertragZeilen(art, v) {
   if (!v) return `<p class="note" style="margin:0;padding:0">Noch nichts eingetragen.</p>`;
   const text = v.notiz ? `<p class="note">${esc(v.notiz)}</p>` : "";
   if (art === "miete") return `${z("Kaltmiete", v.kalt && euro(v.kalt))}${z("Nebenkosten", v.neben && euro(v.neben))}${z("Sonstiges (z.B. Stellplatz)", v.sonst && euro(v.sonst))}${z("Warm pro Monat", euro(monatlich(art, v)))}${z("Vermieter", esc(v.anbieter))}${z("Mietbeginn", v.beginn && datumLang(v.beginn))}${z("Kaution", v.kaution && euro(v.kaution))}${text}`;
-  return `${z("Anbieter", esc(v.anbieter))}${z("Tarif", esc(v.tarif))}${z("Abschlag pro Monat", v.abschlag && euro(v.abschlag))}${z("Arbeitspreis", v.arbeitspreis && `${zahl(v.arbeitspreis, 3)} ct/kWh`)}${z("Grundpreis pro Monat", v.grundpreis && euro(v.grundpreis))}${z("Lieferbeginn", v.beginn && datumLang(v.beginn))}${z("Vertrag läuft bis", v.ende && datumLang(v.ende))}${z("Zählernummer", esc(v.zaehlernr))}${text}`;
+  return `${z("Anbieter", esc(v.anbieter))}${z("Tarif", esc(v.tarif))}${z("Abschlag pro Monat", v.abschlag && euro(v.abschlag))}${z("Arbeitspreis", v.arbeitspreis && `${zahl(v.arbeitspreis, 3)} ct/kWh`)}${z("Grundpreis pro Monat", v.grundpreis && euro(v.grundpreis))}${z("Geplanter Verbrauch pro Jahr", v.jahresverbrauch && `${zahl(v.jahresverbrauch)} kWh`)}${z("Lieferbeginn", v.beginn && datumLang(v.beginn))}${z("Vertrag läuft bis", v.ende && datumLang(v.ende))}${z("Zählernummer", esc(v.zaehlernr))}${text}`;
 }
 
 function bonusZeile(b) {
@@ -2472,6 +2474,7 @@ function viewEnergie(art) {
       <b style="font-size:26px">${zahl(gesamt.jahrKwh)} kWh</b>
       ${gesamt.kosten != null ? `<div>ca. ${euro(gesamt.kosten)} im Jahr</div>` : `<div class="note" style="margin:0;padding:0">Für die Kosten den Arbeitspreis beim Vertrag eintragen.</div>`}
       ${gesamt.differenz != null ? `<div><b>${gesamt.differenz >= 0 ? `Voraussichtlich ${euro(gesamt.differenz)} Guthaben` : `Voraussichtlich ${euro(-gesamt.differenz)} Nachzahlung`}</b></div>` : ""}
+      ${v?.jahresverbrauch ? `<div class="note" style="margin:6px 0 0;padding:0">Geplant: ${zahl(v.jahresverbrauch)} kWh, ihr liegt ${zahl(Math.abs(gesamt.jahrKwh / v.jahresverbrauch - 1) * 100)} % ${gesamt.jahrKwh > v.jahresverbrauch ? "darüber" : "darunter"}.</div>` : ""}
       <p class="note" style="margin-bottom:0">Aus ${gesamt.tage} Tagen gerechnet (${zahl(gesamt.menge, 1)} ${e}).${art === "gas" ? " Im Winter liegt die Schätzung zu hoch, im Sommer zu niedrig." : ""}</p></div>` : ""}
     <div class="section-title">Zählerstände<button data-act="addStand" data-val="${art}">+ Eintragen</button></div>
     ${staende.length ? `<div class="list">${staende.map(z => {
@@ -2492,15 +2495,15 @@ function vertragSheet(art) {
        <div class="row2">${num("sonst", "Sonstiges (€/Monat)", "Stellplatz …")}${num("kaution", "Kaution (€)")}</div>${datum("beginn", "Mietbeginn")}`
     : `${text("anbieter", "Anbieter")}${text("tarif", "Tarif")}
        <div class="row2">${num("abschlag", "Abschlag (€/Monat)")}${num("grundpreis", "Grundpreis (€/Monat)")}</div>
-       ${num("arbeitspreis", "Arbeitspreis (ct/kWh)")}
+       <div class="row2">${num("arbeitspreis", "Arbeitspreis (ct/kWh)")}${num("jahresverbrauch", "Geplant (kWh/Jahr)")}</div>
        <div class="row2">${datum("beginn", "Lieferbeginn")}${datum("ende", "Läuft bis")}</div>${text("zaehlernr", "Zählernummer")}
        ${art === "gas" ? `<div class="row2">${num("zustandszahl", "Zustandszahl", feldWert(GAS_ZUSTANDSZAHL))}${num("brennwert", "Brennwert (kWh/m³)", feldWert(GAS_BRENNWERT))}</div>
        <p class="note" style="margin-top:-6px">Beides steht auf der Gasrechnung. Leer = üblicher Durchschnitt.</p>` : ""}`;
   openSheet(`${ART[art].emoji} ${ART[art].name}`, `${felder}${text("notiz", "Notiz", "Kündigungsfrist …")}
     <button class="btn primary full" style="background:var(--wohnung)">Speichern</button>`, {
     onSubmit(d) {
-      const zahlen = ["kalt", "neben", "sonst", "kaution", "abschlag", "grundpreis", "arbeitspreis", "zustandszahl", "brennwert"];
-      const obj = Object.fromEntries(Object.entries(d).map(([k, w]) => [k, zahlen.includes(k) ? parseNum(w) : w.trim()]));
+      const zahlen = ["kalt", "neben", "sonst", "kaution", "abschlag", "grundpreis", "arbeitspreis", "zustandszahl", "brennwert", "jahresverbrauch"];
+      const obj = Object.fromEntries(Object.entries(d).map(([k, w]) => [k, zahlen.includes(k) ? parseMenge(w) : w.trim()]));
       if (store.get("vertraege", art)) store.update("vertraege", art, obj); else store.add("vertraege", obj, art);
       toast("Gespeichert ✓");
     }
@@ -2538,7 +2541,7 @@ function standSheet(art) {
     </div>
     <button class="btn primary full" style="background:var(--wohnung)">Speichern</button>`, {
     onSubmit(d) {
-      const wert = parseNum(d.wert), date = d.date || today();
+      const wert = parseMenge(d.wert), date = d.date || today();
       if (!/\d/.test(d.wert) || wert < 0) { toast("Bitte den Zählerstand eingeben"); return false; }
       if (!standPasst(staendeVon(art), date, wert)) { toast("Passt nicht zu den anderen Ständen, bitte prüfen"); return false; }
       store.add("zaehler", { art, date, wert }, `${art}_${date}`);
