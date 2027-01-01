@@ -1567,7 +1567,11 @@ function heimStand() {
 function gymStatus() {
   let log = [];
   try { log = JSON.parse(localStorage.getItem("tapp_gymlog") || "[]"); } catch { }
-  if (!log.length) return store.get("settings", "gym")?.ex || {};
+  if (!log.length) {
+    const alt = store.get("settings", "gym"), heim = me() === gymPerson() ? heimStand() : {};
+    if (Object.keys(heim).length && JSON.stringify(alt?.heim) !== JSON.stringify(heim)) setTimeout(() => store.add("settings", { ...store.get("settings", "gym"), heim }, "gym"), 0);
+    return alt?.ex || {};
+  }
   const plans = {};
   log.forEach(e => { if (e.id) plans[e.id] = Math.max(plans[e.id] || 0, e.t); });
   const heim = heimStand();
@@ -1701,7 +1705,7 @@ const vorTagen = n => n <= 0 ? "heute" : n === 1 ? "gestern" : n <= 30 ? `vor ${
 
 function muskelKarte(p) {
   const stand = muskelStand(p), stufe = {};
-  if (!Object.keys(stand).length) return `<div class="card mk-karte leer">${koerper({})}<p>Sobald bei einer Übung ein neues Gewicht eingetragen wird, zeigt die Figur, welche Muskeln zuletzt dran waren.</p></div>`;
+  if (!Object.keys(stand).length) return `<div class="card mk-karte leer">${koerper({})}<p>${p === gymPerson() ? "Nach dem ersten Training zeigt die Figur, welche Muskeln zuletzt dran waren." : "Sobald bei einer Übung ein neues Gewicht eingetragen wird, zeigt die Figur, welche Muskeln zuletzt dran waren."}</p></div>`;
   const zeilen = MUSKELN.map(([m, name]) => {
     const n = stand[m] ? tageHer(stand[m]) : null;
     if (n !== null && n <= 7) stufe[m] = n <= 3 ? 2 : 1;
@@ -1724,10 +1728,33 @@ function planKarte({ id, name, sub, meta, marke = "", stufe, zeilen, fuss }) {
 }
 const cardioZeile = text => !text ? "" : `<div class="pl-cardio"><b>Kardio</b>${/^(kardio|cardio)$/i.test(text.trim()) ? "" : `<span>${esc(text)}</span>`}</div>`;
 
-function gymKarten() {
-  const st = gymStatus(), zuletzt = store.get("settings", "gym")?.plans || {};
+// Was diese Woche schon gemacht ist und was als Nächstes kommt
+function wochenStand() {
+  const zuletzt = { ...(store.get("settings", "gym")?.plans || {}) };
   try { JSON.parse(localStorage.getItem("tapp_gymlog") || "[]").forEach(e => { zuletzt[e.id] = Math.max(zuletzt[e.id] || 0, e.t); }); } catch { }
-  const montag = wochenStart();
+  const lokal = me() === gymPerson() ? heimStand() : {}, heim = Object.keys(lokal).length ? lokal : store.get("settings", "gym")?.heim || {};
+  const montag = wochenStart(), gym = Object.values(zuletzt).some(t => t >= montag);
+  const offen = HEIM_PLANS.filter(w => !(heim[w.id] >= montag)).map(w => w.id);
+  // kurz nach dem Fitnessraum lieber Ausdauer als noch einmal Kraft
+  const frisch = Object.values(zuletzt).some(t => Date.now() - t < 36 * 3600000);
+  const naechstes = frisch && offen.includes("fatburn") ? "fatburn" : offen[0] || (gym ? "" : "gymW");
+  return { zuletzt, heim, naechstes, fertig: id => id === "gymW" ? gym : !offen.includes(id) };
+}
+// Starten geht nur auf dem Handy, auf dem trainiert wird. Sonst landet das Training beim Falschen.
+const startKnopf = (id, text) => me() === gymPerson() ? `<a class="btn primary full" style="background:var(--sport)" href="training/index.html#${id}">${text}</a>` : "";
+const HAKEN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+function wochenKarte({ naechstes, fertig }) {
+  const felder = [["gymW", "Wache"], ...HEIM_PLANS.map(w => [w.id, w.kurz])], n = felder.filter(([id]) => fertig(id)).length;
+  const name = naechstes === "gymW" ? "Wache" : HEIM_PLANS.find(w => w.id === naechstes)?.name;
+  const el = me() === gymPerson() ? "a" : "span";
+  return `<div class="card wo">
+    <div class="wo-kopf"><h2>Diese Woche</h2><span>${n === 4 ? "alles geschafft" : `${n} von 4`}</span></div>
+    <div class="wo-felder">${felder.map(([id, kurz]) => `<${el} class="wo-f ${fertig(id) ? "fertig" : id === naechstes ? "jetzt" : ""}" ${el === "a" ? `href="training/index.html#${id}"` : ""} aria-label="${kurz}: ${fertig(id) ? "erledigt" : "offen"}"><i>${fertig(id) ? HAKEN : ""}</i><span>${kurz}</span></${el}>`).join("")}</div>
+    ${name ? startKnopf(naechstes, `${name} starten`) : ""}
+  </div>`;
+}
+function gymKarten(stand) {
+  const st = gymStatus(), { zuletzt } = stand;
   const karten = GYM_PLANS.map(plan => {
     const [name, sub] = plan.name.split(" · ");
     const mehr = plan.ex.filter(([k]) => st[k] && GYM_EX[k][1] !== null && st[k].next > st[k].kg).length;
@@ -1741,44 +1768,40 @@ function gymKarten() {
         <span class="pl-g">${rechts}</span></div>`;
     }).join("");
     return planKarte({
-      id: plan.id, name, sub, marke: plan.id !== "gymW" ? "" : zuletzt.gymW >= montag ? "✓ Diese Woche" : "Einmal pro Woche", zeilen,
+      id: plan.id, name, sub, marke: plan.id === stand.naechstes ? "Als Nächstes" : "", zeilen,
       stufe: planStufen(plan.ex.map(([k, sets]) => [GYM_MUSKELN[k], parseInt(sets)])),
       meta: `${zuletzt[plan.id] ? `zuletzt ${vorTagen(tageHer(zuletzt[plan.id]))}` : "noch nicht trainiert"}${mehr ? `<span class="delta up">▲ ${mehr} ${mehr === 1 ? "Übung" : "Übungen"} mit mehr Gewicht</span>` : ""}`,
-      fuss: `${cardioZeile(plan.cardio)}<a class="btn primary full" style="background:var(--sport)" href="training/index.html">Training öffnen</a>`
+      fuss: cardioZeile(plan.cardio) + startKnopf(plan.id, `${name} starten`)
     });
   });
   const auf = planOffen.has("mehr");
-  return `<h2 class="pl-titel">Im Fitnessraum</h2>${karten[0]}
-    <h2 class="pl-titel">Zu Hause, zwei- bis dreimal pro Woche</h2>${heimKarten(zuletzt)}
+  return `<h2 class="pl-titel">Im Fitnessraum, einmal pro Woche</h2>${karten[0]}
+    <h2 class="pl-titel">Zu Hause, zwei- bis dreimal pro Woche</h2>${heimKarten(stand)}
     <div class="pl weitere ${auf ? "auf" : ""}"><button type="button" class="btn full" data-act="planAuf" data-val="mehr" aria-expanded="${auf}">Weitere Einheiten A bis E</button>
       <div class="pl-mehr"><div><div class="weitere-innen">${karten.slice(1).join("")}</div></div></div></div>`;
 }
 const wochenStart = () => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7)).getTime(); };
 // Heim-Workouts aus der Trainings-App, gleiche Reihenfolge wie dort
 const HEIM_PLANS = [
-  { id: "ganzkoerper", name: "Ganzkörper Kraft", ex: "Kniebeugen, Liegestütze, Ausfallschritte, Dips, Brücke, Superman, Unterarmstütz" },
-  { id: "fatburn", name: "Fatburner", ex: "Hampelmann ohne Sprung, Kniebeugen, Mountain Climbers, Boxen, Burpee ohne Sprung, Hohe Knie, Plank Up-Down" },
-  { id: "oberkoerper", name: "Oberkörper & Core", ex: "Liegestütze, Pike Push-ups, Trizeps-Dips, Unterarmstütz, Dead Bug, Hollow Hold" }
+  { id: "ganzkoerper", name: "Ganzkörper Kraft", kurz: "Kraft", ex: "Kniebeugen, Liegestütze, Ausfallschritte, Dips, Brücke, Superman, Unterarmstütz" },
+  { id: "fatburn", name: "Fatburner", kurz: "Fatburner", ex: "Hampelmann ohne Sprung, Kniebeugen, Mountain Climbers, Boxen, Burpee ohne Sprung, Hohe Knie, Plank Up-Down" },
+  { id: "oberkoerper", name: "Oberkörper & Core", kurz: "Oberkörper", ex: "Liegestütze, Pike Push-ups, Trizeps-Dips, Unterarmstütz, Dead Bug, Hollow Hold" }
 ];
-function heimKarten(gymZuletzt) {
-  const lokal = me() === gymPerson() ? heimStand() : {}, heim = Object.keys(lokal).length ? lokal : store.get("settings", "gym")?.heim || {};
-  const montag = wochenStart(), offen = HEIM_PLANS.filter(w => !(heim[w.id] >= montag)).map(w => w.id);
-  // kurz nach dem Fitnessraum lieber Ausdauer als noch einmal Kraft
-  const frisch = Object.values(gymZuletzt).some(t => Date.now() - t < 36 * 3600000);
-  const naechstes = frisch && offen.includes("fatburn") ? "fatburn" : offen[0];
+function heimKarten({ heim, naechstes }) {
+  const minuten = localStorage.getItem("tapp_rounds") === "1" ? 10 : 20; // eine oder zwei Runden, im Training einstellbar
   return HEIM_PLANS.map(w => planKarte({
     id: w.id, name: w.name, stufe: Object.fromEntries(HEIM_MUSKELN[w.id].map(m => [m, 2])),
-    marke: w.id === naechstes ? "Als Nächstes" : heim[w.id] >= montag ? "✓ Diese Woche" : "",
-    meta: `20 Minuten, ${heim[w.id] ? `zuletzt ${vorTagen(tageHer(heim[w.id]))}` : "noch nicht trainiert"}`,
+    marke: w.id === naechstes ? "Als Nächstes" : "",
+    meta: `${minuten} Minuten, ${heim[w.id] ? `zuletzt ${vorTagen(tageHer(heim[w.id]))}` : "noch nicht trainiert"}`,
     zeilen: `<p class="pl-text">${w.ex}</p>`,
-    fuss: `<a class="btn primary full" style="background:var(--sport)" href="training/index.html">Training öffnen</a>`
+    fuss: startKnopf(w.id, `${w.name} starten`)
   })).join("");
 }
 function viewPlans() {
   const p = sportPerson || me();
   const n = names();
   const plans = store.list("sportplans", "order", false).filter(x => x.person === p);
-  const gym = p === gymPerson() ? gymKarten() : "";
+  const stand = p === gymPerson() ? wochenStand() : null, gym = stand ? gymKarten(stand) : "";
   const own = plans.map(plan => {
     const ex = plan.exercises || [], ohne = ex.filter(e => e.weight == null).length;
     return planKarte({
@@ -1795,8 +1818,7 @@ function viewPlans() {
       <button class="${p === "a" ? "on" : ""}" data-act="sportPerson" data-val="a">${esc(n.a)}</button>
       <button class="${p === "b" ? "on" : ""}" data-act="sportPerson" data-val="b">${esc(n.b)}</button>
     </div>
-    ${gym || own ? muskelKarte(p) + gym + own : empty("📋", `Noch kein Trainingsplan für ${esc(nameOf(p))}.`)}
-    ${gym ? `<p class="note">Die Gewichte kommen automatisch aus der Trainings-App.</p>` : ""}
+    ${stand ? wochenKarte(stand) : ""}${gym || own ? muskelKarte(p) + gym + own : empty("📋", `Noch kein Trainingsplan für ${esc(nameOf(p))}.`)}
     <button type="button" class="btn full" data-act="addPlan">＋ Neuer Trainingsplan</button>`;
 }
 function planSheet(plan) {
