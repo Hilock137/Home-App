@@ -34,7 +34,8 @@ class Store {
   }
 
   onChange(fn) { this.listeners.add(fn); }
-  emit() { this.listeners.forEach(fn => fn()); }
+  // vonAussen: Änderung kommt vom Server, nicht von einem Tipp auf diesem Handy
+  emit(vonAussen = false) { this.listeners.forEach(fn => fn(vonAussen)); }
 
   list(col, sortKey = "createdAt", desc = true) {
     const arr = Object.values(this.data[col] || {});
@@ -123,7 +124,7 @@ class Store {
         this.allLoaded = loaded.size === COLLECTIONS.length;
         // erst "fertig", wenn die Einstellungen da sind (sonst blitzt die Einrichtung auf)
         this.status = loaded.has("settings") ? "synchronisiert" : "verbinde…";
-        this.emit();
+        this.emit(true);
       }, err => {
         console.error(err);
         this.status = "Sync-Fehler";

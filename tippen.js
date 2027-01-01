@@ -3,6 +3,7 @@
 (() => {
   const ZIEL = "button, a[href], [data-act], [data-go], [data-tab], [role=button], summary";
   const ruhig = matchMedia("(prefers-reduced-motion: reduce)");
+  let unten = false, wechsel = 0; // Finger liegt auf, Seitenwechsel läuft
   let el = null, warten = 0, anim = null, seit = 0, x = 0, y = 0;
 
   // dunkle Designs hellen beim Drücken auf, die Pinnwand dunkelt ab
@@ -38,7 +39,14 @@
     }, abbruch ? 0 : Math.max(0, 110 - (performance.now() - seit)));
   }
 
+  // Solange das wahr ist, soll im Hintergrund nichts neu gezeichnet werden
+  window.tippenAktiv = () => unten || wechsel > 0;
+  const hoch = () => setTimeout(() => { unten = false; }, 50); // erst nach dem Klick freigeben
+  addEventListener("pointerup", hoch, { passive: true, capture: true });
+  addEventListener("pointercancel", hoch, { passive: true, capture: true });
+
   addEventListener("pointerdown", e => {
+    unten = true;
     if (!e.isPrimary || e.button) return;
     loslassen(true);
     el = finden(e.target);
@@ -58,6 +66,7 @@
   const stil = document.createElement("style");
   stil.textContent = `
     ::view-transition { pointer-events: none; }
+    html.wechselt #app * { animation-play-state: paused !important; } /* Katzen & Co. halten kurz still */
     ::view-transition-old(root) { animation: none; mix-blend-mode: normal; }
     ::view-transition-new(root) { mix-blend-mode: normal; animation: seite-da .24s cubic-bezier(.25,.8,.25,1) both; }
     @keyframes seite-da { from { opacity: 0; transform: translateX(var(--seite-von, 0px)); } }
@@ -77,7 +86,11 @@
       return;
     }
     document.documentElement.style.setProperty("--seite-von", ruhig.matches ? "0px" : `${richtung * 24}px`);
+    wechsel++;
+    document.documentElement.classList.add("wechselt");
     const t = document.startViewTransition(zeichnen);
+    const fertig = () => { if (!--wechsel) document.documentElement.classList.remove("wechselt"); };
+    t.finished.then(fertig, fertig);
     t.ready.catch(() => { }); // schnelles Weitertippen bricht den alten Übergang ab
   };
 })();
