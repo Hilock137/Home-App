@@ -1,7 +1,7 @@
 // Offline-Cache: die App startet auch ohne Internet.
 // Bei jeder neuen Version die Nummer erhöhen, dann holen sich die Handys das Update.
 // Die neue Version wartet, bis man in der App auf "Jetzt aktualisieren" tippt.
-const CACHE = "zuhause-v132";
+const CACHE = "zuhause-v134";
 // Schriften und Firebase ändern sich unter ihrer Adresse nie und bleiben über Updates hinweg liegen
 const FREMD = "zuhause-fremd";
 const istFremd = url => url.hostname === "fonts.googleapis.com" || url.hostname === "fonts.gstatic.com" || url.hostname === "www.gstatic.com" && url.pathname.startsWith("/firebasejs/");

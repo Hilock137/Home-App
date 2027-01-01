@@ -495,19 +495,19 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:var(--sat);ba
   <div class="today" id="today"></div>
   <div class="gcurb hidden" id="gcur-home"></div>
   <div class="weekcard">
-    <div class="wkhead"><div class="gtxt" id="g-txt"></div><div class="gnum" id="g-num">0/5</div></div>
+    <div class="wkhead"><div class="gtxt" id="g-txt"></div><div class="gnum" id="g-num">0/4</div></div>
     <div class="week" id="week"></div>
     <div class="small mut" id="g-streak"></div>
   </div>
   <div class="modes">
     <button class="mode home" data-go="list">
       <div class="big">Zu Hause</div>
-      <p>10 Minuten, ohne Geräte</p>
+      <p>2–3 mal pro Woche, 20 Min</p>
       <svg class="fig" viewBox="0 0 240 200" data-fig="hampellow" data-mini="1"></svg>
     </button>
     <button class="mode gym" data-go="gym">
       <div class="big">Fitnessraum</div>
-      <p>4 Einheiten, ca. 60 Min</p>
+      <p>1 mal pro Woche, ca. 65 Min</p>
       <svg class="fig" viewBox="0 0 240 200" data-fig="kniebeugen" data-mini="1"></svg>
     </button>
   </div>
@@ -571,7 +571,7 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:var(--sat);ba
     <button class="cta hidden" id="bk-restore" style="height:48px;font-size:16px;margin-top:8px">Wiederherstellen</button>
     <div class="small mut" id="bk-msg" style="margin-top:8px"></div>
   </div>
-  <div class="tip"><b>So funktioniert’s:</b> Folge dem Wochenplan und bewerte nach jedem Training, wie anstrengend es war (1–10). Bei 8 bleibt die Stufe, wird’s leichter, steigt die Belastungszeit – das Workout bleibt immer 10 Minuten. Zusammen mit deinem Kaloriendefizit hilft das Krafttraining, Muskeln zu erhalten, während Fett abgebaut wird.</div>
+  <div class="tip"><b>So funktioniert’s:</b> Pro Woche einmal Fitnessraum und zwei- bis dreimal zu Hause, an den Tagen, an denen es passt. Lass nach dem Fitnessraum einen Tag Pause, bevor du zu Hause Kraft trainierst. Bewerte nach jedem Training, wie anstrengend es war (1–10). Bei 8 bleibt die Stufe, wird’s leichter, steigt die Belastungszeit, die Dauer bleibt gleich. Mit zwei Runden sind es 20 Minuten. Zusammen mit deinem Kaloriendefizit hilft das Krafttraining, Muskeln zu erhalten, während Fett abgebaut wird.</div>
   </div>
 </section>
 
@@ -620,7 +620,7 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:var(--sat);ba
     <button class="iconbtn" data-go="home" aria-label="Zurück"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
     <h2 style="flex:1">Fitnessraum</h2>
   </div>
-  <div class="gintro">4 Einheiten à ca. 60 Minuten, abgestimmt auf die Geräte in deinem Trainingsraum. Trainiere A → B → C im Wechsel. D ist die Extra-Einheit nur für den Oberkörper, zum Beispiel bei Muskelkater in den Beinen. Die App merkt sich deine Gewichte und schlägt vor, wann du steigerst.</div>
+  <div class="gintro">Bei einem Besuch pro Woche machst du jedes Mal die Einheit „Wache“. A bis E sind Alternativen für Wochen, in denen du öfter kommst: A, B und C für den ganzen Körper, D ohne Beine, E vor allem Ausdauer. Bauchübungen kräftigen die Muskeln, das Fett darüber geht durch Kaloriendefizit und Bewegung insgesamt zurück. Die App merkt sich deine Gewichte und schlägt vor, wann du steigerst.</div>
   <div class="gcurb hidden" id="gcur-gym"></div>
   <div class="list" id="glist"></div>
   <button class="btn2" id="gadd-open" style="margin-top:10px">＋ Einheit nachtragen</button>
@@ -1148,9 +1148,9 @@ const WORKOUTS = [
 /* MET-Werte während der Belastungsphase (Pausen ≈ 2 MET), angelehnt an das Compendium of Physical Activities */
 const MET = {oberkoerper:6.5, fatburn:8.0, core:5.0, ganzkoerper:7.0, mix:7.5, mobility:2.8};
 const WBY = Object.fromEntries(WORKOUTS.map(w=>[w.id,w]));
-/* Wochenplan (0=So … 6=Sa) */
-const PLAN = {1:"oberkoerper",2:"fatburn",3:"mobility",4:"ganzkoerper",5:"core",6:"mix",0:null};
-const PLAN_OPT = {6:true};
+/* Wochenplan: einmal Wache, dazu zu Hause */
+// 2–3 mal pro Woche zu Hause, in dieser Reihenfolge; das dritte ist ein Bonus
+const HEIM_REIHE = ["ganzkoerper","fatburn","oberkoerper"];
 const DAYS = ["So","Mo","Di","Mi","Do","Fr","Sa"];
 
 /* ---------- Renderer ---------- */
@@ -1291,9 +1291,9 @@ function getNum(k,d){ try{ const v=localStorage.getItem("tapp_"+k); return v===n
 function setNum(k,v){ try{ localStorage.setItem("tapp_"+k,String(v)); }catch(e){} }
 const getLevel = w => Math.min(6,Math.max(1,getNum("lvl_"+w.id, w.base)));
 const lvlTxt = w => { const l=getLevel(w); return l===6?"Profi":`Stufe ${l}/5`; };
-const WEEK_GOAL=5, STREAK_MIN=4;
+const WEEK_GOAL=4, STREAK_MIN=3; // 1× Wache + 2–3× zu Hause
 let warmOn = store.pref("warm",true);
-const getRounds = () => getNum("rounds",1)===2?2:1;
+const getRounds = () => getNum("rounds",2)===1?1:2;
 const fmtKg = v => (Math.round(v*10)/10).toFixed(1).replace(".",",");
 function kcalTotal(w,R,warm){
   const extra = warm? Math.round(((3.5-1)*60+(2.3-1)*45)/60*3.5*getKg()/200) : 0;
@@ -1627,7 +1627,7 @@ function renderList(){
   clearFigs(wl); wl.innerHTML="";
   WORKOUTS.forEach((w,i)=>{
     const b=document.createElement("button"); b.className="wcard"; const t=wr(w);
-    b.innerHTML=`<svg class="thumb" viewBox="20 40 200 150"></svg><div class="meta"><h3 class="cond">${w.name}</h3><div class="sub">10 Min · ~${kcalFor(w)} kcal · ${t.work}/${t.rest}s · ${lvlTxt(w)}</div><div class="chips">${chips(w)}</div></div>`;
+    b.innerHTML=`<svg class="thumb" viewBox="20 40 200 150"></svg><div class="meta"><h3 class="cond">${w.name}</h3><div class="sub">${getRounds()*10} Min · ~${kcalFor(w)*getRounds()} kcal · ${t.work}/${t.rest}s · ${lvlTxt(w)}</div><div class="chips">${chips(w)}</div></div>`;
     b.onclick=()=>openDetail(w);
     wl.appendChild(b);
     const e=registerFig(b.querySelector("svg"), EX[w.ex[0]], {mini:true}); e.phase=i*0.37;
@@ -1637,28 +1637,36 @@ renderList();
 
 /* ---------- Heute & Wochenplan ---------- */
 function dayKey(ts){ const d=new Date(ts); return d.getFullYear()+"-"+d.getMonth()+"-"+d.getDate(); }
+// Was zu Hause als Nächstes dran ist: das erste der Reihe, das diese Woche noch fehlt
+function heimNaechstes(){
+  const h=store.get(), ws=weekStart();
+  const offen=HEIM_REIHE.filter(id=>!h.some(r=>r.id===id && r.t>=ws));
+  // kurz nach dem Fitnessraum lieber Ausdauer als noch einmal Kraft
+  const frisch=h.some(r=>GBY[r.id] && Date.now()-r.t<36*3600000);
+  return (frisch && offen.includes("fatburn"))? "fatburn" : offen[0]||null;
+}
 function renderToday(){
-  const now=new Date(), wd=now.getDay(), id=PLAN[wd], box=document.getElementById("today");
-  const doneToday=store.get().some(r=>dayKey(r.t)===dayKey(Date.now()));
+  const id=heimNaechstes(), box=document.getElementById("today"), ws=weekStart(), hist=store.get();
+  const doneToday=hist.some(r=>dayKey(r.t)===dayKey(Date.now()));
   clearFigs(box);
   if(id){
-    const w=WBY[id], t=wr(w);
-    box.innerHTML=`<div class="tlabel">${doneToday?"✓ Heute erledigt":"Heute dran"}${PLAN_OPT[wd]?" · Bonus-Tag":""}</div>
-      <div class="trow"><svg viewBox="20 40 200 150"></svg><div style="flex:1;min-width:0"><div class="tname cond">${w.name}</div><div class="small mut">10 Min · ~${kcalFor(w)} kcal · ${t.work}/${t.rest}s · ${lvlTxt(w)}</div></div></div>
-      <button class="cta" id="today-go" style="height:50px;font-size:17px;margin-top:12px">${doneToday?"Nochmal ansehen":"Los geht’s"}</button>`;
+    const w=WBY[id], t=wr(w), R=getRounds(), bonus=HEIM_REIHE.filter(x=>hist.some(r=>r.id===x && r.t>=ws)).length>=2;
+    box.innerHTML=`<div class="tlabel">${doneToday?"✓ Heute erledigt, als Nächstes":bonus?"Zu Hause, wenn du noch magst":"Zu Hause als Nächstes"}</div>
+      <div class="trow"><svg viewBox="20 40 200 150"></svg><div style="flex:1;min-width:0"><div class="tname cond">${w.name}</div><div class="small mut">${R*10} Min · ~${kcalFor(w)*R} kcal · ${t.work}/${t.rest}s · ${lvlTxt(w)}</div></div></div>
+      <button class="cta" id="today-go" style="height:50px;font-size:17px;margin-top:12px">${doneToday?"Ansehen":"Los geht’s"}</button>`;
     registerFig(box.querySelector("svg"),EX[w.ex[0]],{mini:true});
     document.getElementById("today-go").onclick=()=>openDetail(w);
   } else {
-    box.innerHTML=`<div class="tlabel">Heute: Ruhetag</div><div class="tname cond" style="margin-top:4px">Erholung</div><div class="small mut" style="margin-top:4px">Regeneration gehört zum Plan. Lust auf Bewegung? Der Mobility Flow geht immer.</div><button class="btn2" id="today-go">Mobility Flow öffnen</button>`;
+    box.innerHTML=`<div class="tlabel">✓ Diese Woche geschafft</div><div class="tname cond" style="margin-top:4px">Alle drei Heim-Workouts</div><div class="small mut" style="margin-top:4px">Erholung gehört zum Plan. Lust auf Bewegung? Geh zügig spazieren oder mach den Mobility Flow.</div><button class="btn2" id="today-go">Mobility Flow öffnen</button>`;
     document.getElementById("today-go").onclick=()=>openDetail(WBY.mobility);
   }
-  // Wochenleiste Mo–So
-  const ws=weekStart(), hist=store.get(); let html="";
+  // Wochenleiste Mo–So: zeigt, was du gemacht hast. Feste Tage gibt es nicht, das passt nicht zum Schichtdienst.
+  let html="";
   [1,2,3,4,5,6,0].forEach((d,i)=>{
-    const ts=ws+i*86400000, done=hist.some(r=>dayKey(r.t)===dayKey(ts));
-    const isToday=dayKey(ts)===dayKey(Date.now()), id=PLAN[d];
-    const short = id? ({oberkoerper:"Oben",fatburn:"Fett",mobility:"Mobil",ganzkoerper:"Ganz",core:"Core",mix:"Mix"}[id]||WBY[id].name) : "Pause";
-    html+=`<div class="wd${isToday?" now":""}${done?" done":""}${!id?" off":""}${PLAN_OPT[d]?" opt":""}"><b>${DAYS[d]}</b><i>${done?"✓":(id?"•":"–")}</i><span>${short}</span></div>`;
+    const tag=new Date(ws); tag.setDate(tag.getDate()+i);
+    const r=hist.filter(x=>dayKey(x.t)===dayKey(tag)).pop(), isToday=dayKey(tag)===dayKey(Date.now());
+    const short = !r? "" : GBY[r.id]? (r.id==="gymW"?"Wache":"Studio") : ({oberkoerper:"Oben",fatburn:"Fett",mobility:"Mobil",ganzkoerper:"Ganz",core:"Core",mix:"Mix"}[r.id]||"");
+    html+=`<div class="wd${isToday?" now":""}${r?" done":""}"><b>${DAYS[d]}</b><i>${r?"✓":"–"}</i><span>${short||"&nbsp;"}</span></div>`;
   });
   document.getElementById("week").innerHTML=html;
 }
@@ -2384,6 +2392,20 @@ Object.entries(GFIG).forEach(([k,a])=>{ if(GEX[k] && !GEX[k].steps) a.muscle=GEX
 
 const IV_1_1=[[60,"Zügig","Tempo/Stufe hoch – deutlich schneller atmen"],[60,"Locker","Tempo runter, durchatmen"]];
 const GPLANS=[
+  // Hauptplan: einmal pro Woche auf der Wache. Immer dieselben Übungen, damit die Gewichte steigen können.
+  {id:"gymW",short:"Wache",name:"Wache · Ganzkörper",tags:[["kraft","Kraft"],["fat","Cardio"]],
+   desc:"Eine Einheit für den ganzen Körper, gedacht für einmal pro Woche. Schwerpunkt sind Rücken und Beine, weil sich die zu Hause ohne Geräte am schlechtesten trainieren lassen. Das Wichtigste kommt zuerst: Bei einem Einsatz kannst du abbrechen und später fortsetzen.",
+   blocks:[
+    {k:"cardio",ex:"rower",min:5,label:"Warm-up",info:"Locker, Schlagzahl 22–24, du kannst noch reden"},
+    {k:"stretch",ex:"mobi",min:2.5},
+    {k:"sets",ex:"legpress",sets:3,reps:[10,12],rest:90},
+    {k:"sets",ex:"latpull",sets:3,reps:[10,12],rest:75},
+    {k:"sets",ex:"chestpress",sets:3,reps:[10,12],rest:75},
+    {k:"sets",ex:"dbrdl",sets:3,reps:[10,12],rest:75},
+    {k:"sets",ex:"seatedrow",sets:3,reps:[10,12],rest:75},
+    {k:"sets",ex:"woodchop",sets:2,reps:[10,12],rest:45},
+    {k:"cardio",ex:"treadmill",min:15,label:"Cardio-Finisher",info:"Steigung 8–10 %, 5,5–6 km/h, zügig gehen"},
+    {k:"stretch",ex:"cooldown",min:3}]},
   {id:"gymA",short:"A",name:"Einheit A · Drücken & Beine",tags:[["kraft","Kraft"],["fat","Cardio"]],
    desc:"Brust, Schultern und Trizeps an Multi Press und Kurzhanteln, dazu Beinpresse und Beinbeuger. Core mit Pallof-Press und Unterarmstütz, Abschluss mit StairMaster-Intervallen.",
    blocks:[
@@ -2397,7 +2419,7 @@ const GPLANS=[
     {k:"sets",ex:"tricepsrope",sets:2,reps:[12,15],rest:60},
     {k:"sets",ex:"pallof",sets:2,reps:[10,12],rest:45},
     {k:"sets",ex:"plank",sets:2,reps:[30,45],rest:45},
-    {k:"cardio",ex:"stair",min:6,label:"Cardio-Finisher",iv:IV_1_1},
+    {k:"cardio",ex:"stair",min:10,label:"Cardio-Finisher",iv:IV_1_1},
     {k:"stretch",ex:"cooldown",min:3}]},
   {id:"gymB",short:"B",name:"Einheit B · Ziehen & Core",tags:[["kraft","Kraft"],["core","Core"]],
    desc:"Rücken und Bizeps an der Kabelstation, Goblet Squat und Kreuzheben für die hintere Kette. Schulterpresse an der Multi Press, viel Bauch mit Knieheben und Kabel-Crunch, Abschluss mit Rudern im Intervall.",
@@ -2413,10 +2435,10 @@ const GPLANS=[
     {k:"sets",ex:"szcurl",sets:2,reps:[10,12],rest:60},
     {k:"sets",ex:"hangknee",sets:2,reps:[8,12],rest:60},
     {k:"sets",ex:"cablecrunch",sets:2,reps:[12,15],rest:45},
-    {k:"cardio",ex:"rower",min:5,label:"Cardio-Finisher",iv:IV_1_1},
+    {k:"cardio",ex:"rower",min:8,label:"Cardio-Finisher",iv:IV_1_1},
     {k:"stretch",ex:"cooldown",min:3}]},
   {id:"gymC",short:"C",name:"Einheit C · Kraft-Ausdauer-Zirkel",tags:[["fat","Fettverbrennung"],["kraft","Kraft"]],
-   desc:"Fettverbrennung mit Zirkel: 5 Übungen mit kurzen Pausen, 3 Runden. Dazu Beinstrecker, Latzug und Schrägdrücken an der Multi Press, am Ende Steigungsgehen auf dem Laufband.",
+   desc:"Fettverbrennung mit Zirkel: 5 Übungen mit kurzen Pausen, 3 Runden. Dazu Beinstrecker, Latzug und Schrägdrücken an der Multi Press, am Ende 20 Minuten Steigungsgehen auf dem Laufband.",
    blocks:[
     {k:"cardio",ex:"ergo",min:6,label:"Warm-up",info:"Locker, 80–90 U/min"},
     {k:"stretch",ex:"mobi",min:2.5},
@@ -2425,10 +2447,9 @@ const GPLANS=[
       {ex:"kbswing",reps:[12,15]},{ex:"dblunge",reps:[8,10]},{ex:"dbrow",reps:[10,12]},{ex:"woodchop",reps:[10,12]},{ex:"plank",reps:[30,45]}]},
     {k:"sets",ex:"latpull",sets:3,reps:[12,15],rest:60},
     {k:"sets",ex:"inclinepress",sets:2,reps:[12,15],rest:60},
-    {k:"cardio",ex:"treadmill",min:10,label:"Cardio-Finisher",info:"Steigung 8–10 %, 5,5–6 km/h, zügig gehen"},
+    {k:"cardio",ex:"treadmill",min:20,label:"Cardio-Finisher",info:"Steigung 8–10 %, 5,5–6 km/h, zügig gehen"},
     {k:"stretch",ex:"cooldown",min:3}]},
-  // extra: zählt nicht zum Wechsel A → B → C
-  {id:"gymD",short:"D",extra:true,name:"Einheit D · Oberkörper",tags:[["kraft","Kraft"],["core","Core"]],
+  {id:"gymD",short:"D",name:"Einheit D · Oberkörper",tags:[["kraft","Kraft"],["core","Core"]],
    desc:"Brust, Rücken, Schultern, Arme und Bauch ganz ohne Beinübungen – passend bei Muskelkater in den Beinen. Drücken und Ziehen wechseln sich ab, zum Aufwärmen nur lockeres Radeln.",
    blocks:[
     {k:"cardio",ex:"ergo",min:5,label:"Warm-up",info:"Ganz leichter Widerstand – die Beine nur locker bewegen. Bei Schmerzen weglassen"},
@@ -2442,7 +2463,17 @@ const GPLANS=[
     {k:"sets",ex:"tricepsrope",sets:2,reps:[12,15],rest:60},
     {k:"sets",ex:"cablecrunch",sets:2,reps:[12,15],rest:45},
     {k:"sets",ex:"pallof",sets:2,reps:[10,12],rest:45},
-    {k:"stretch",ex:"cool_ok",min:3.5}]}
+    {k:"stretch",ex:"cool_ok",min:3.5}]},
+  {id:"gymE",short:"E",name:"Einheit E · Ausdauer & Rumpf",tags:[["fat","Fettverbrennung"],["core","Core"]],
+   desc:"Kurzer Rumpfblock für gerade und seitliche Bauchmuskeln, danach 30 Minuten zügiges Steigungsgehen. Verbraucht viel Energie, belastet die Muskeln wenig und passt deshalb gut auf einen Tag zwischen A, B und C.",
+   blocks:[
+    {k:"cardio",ex:"amt",min:5,label:"Warm-up",info:"Locker, du kannst noch reden"},
+    {k:"stretch",ex:"mobi",min:2.5},
+    {k:"sets",ex:"woodchop",sets:2,reps:[10,12],rest:45},
+    {k:"sets",ex:"cablecrunch",sets:2,reps:[12,15],rest:45},
+    {k:"sets",ex:"plank",sets:2,reps:[30,45],rest:45},
+    {k:"cardio",ex:"treadmill",min:30,label:"Ausdauer",info:"Steigung 6–10 %, 5–6 km/h. So zügig, dass du noch in ganzen Sätzen reden kannst"},
+    {k:"stretch",ex:"cooldown",min:3}]}
 ];
 const GBY=Object.fromEntries(GPLANS.map(p=>[p.id,p]));
 GPLANS.forEach(p=>{ WBY[p.id]={id:p.id,name:"Fitnessraum "+p.short}; });
@@ -2461,7 +2492,8 @@ function gEstMin(p){
   return Math.round(s/60/5)*5;
 }
 function gStrengthCount(p){ const set=new Set(); p.blocks.forEach(b=>{ if(b.k==="sets") set.add(b.ex); if(b.k==="circuit") b.items.forEach(i=>set.add(i.ex)); }); return set.size; }
-function gNextPlan(){ const rot=GPLANS.filter(p=>!p.extra), l=gLog().filter(e=>rot.some(p=>p.id===e.id)); if(!l.length) return rot[0]; const i=rot.findIndex(p=>p.id===l[l.length-1].id); return rot[(i+1)%rot.length]; }
+// Bei einem Besuch pro Woche ist immer die Wachen-Einheit dran
+function gNextPlan(){ return GBY.gymW; }
 /* Vorschlag aus der letzten Einheit (doppelte Progression) */
 function gSuggest(exKey){
   const ex=GEX[exKey], l=gLog();
@@ -2867,7 +2899,7 @@ function renderGymCur(){
 /* ---------- Einheit nachtragen ---------- */
 let gaPlan=GPLANS[0];
 function gaRender(){
-  document.getElementById("ga-plan").innerHTML=GPLANS.map(p=>`<button data-p="${p.id}" class="${p.id===gaPlan.id?"on":""}">Einheit ${p.short}</button>`).join("");
+  document.getElementById("ga-plan").innerHTML=GPLANS.map(p=>`<button data-p="${p.id}" class="${p.id===gaPlan.id?"on":""}">${p.id==="gymW"?"Wache":"Einheit "+p.short}</button>`).join("");
   document.querySelectorAll("#ga-plan button").forEach(b=>b.onclick=()=>{ gaPlan=GBY[b.dataset.p]; gaRender(); });
   const rows=[]; gaPlan.blocks.forEach(b=>{ if(b.k==="sets") rows.push({ex:b.ex,sets:b.sets,lo:b.reps[0],hi:b.reps[1]}); if(b.k==="circuit") b.items.forEach(it=>rows.push({ex:it.ex,sets:b.rounds,lo:it.reps[0],hi:it.reps[1]})); });
   document.getElementById("ga-rows").innerHTML=`<div class="garow h"><span>Übung</span><span>kg</span><span>Wdh.</span><span>Sätze</span></div>`+rows.map((r,i)=>{ const ex=GEX[r.ex];
