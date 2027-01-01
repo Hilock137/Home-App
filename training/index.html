@@ -896,7 +896,7 @@ td.del svg{width:16px;height:16px}
    N = nahe Körperseite, F = ferne Körperseite (Frontansicht: F gespiegelt)
    ============================================================ */
 const L = {torso:50, ua:28, la:26, th:34, sh:34, head:10};
-const S = {hx:120,hy:112,t:180,uaN:0,laN:0,uaF:0,laF:0,thN:0,shN:0,thF:0,shF:0,sb:0,hd:0};
+const S = {hx:120,hy:112,t:180,uaN:0,laN:0,uaF:0,laF:0,thN:0,shN:0,thF:0,shF:0,sb:0,hd:0,su:0};
 const P = o => Object.assign({}, S, o);
 const swapLegs = p => Object.assign({}, p, {thN:p.thF, shN:p.shF, thF:p.thN, shF:p.shN});
 const swapArms = p => Object.assign({}, p, {uaN:p.uaF, laN:p.laF, uaF:p.uaN, laF:p.laN});
@@ -1178,12 +1178,13 @@ class Figure{
     const hip=[p.hx,p.hy], neck=add(hip,p.t,L.torso);
     const perp = dir(p.t-90), sw=front?12:0, hw=front?9:0;
     const off=(pt,s)=>[pt[0]+perp[0]*s, pt[1]+perp[1]*s];
-    const sN=off(neck,sw), sF=off(neck,-sw), hN=off(hip,hw), hF=off(hip,-hw);
+    const sN=off(neck,sw), sF=off(neck,-sw); sN[1]-=p.su||0; sF[1]-=p.su||0; const hN=off(hip,hw), hF=off(hip,-hw);
     const m = front?-1:1;
     const J={};
     const limb=(key,st,a1,l1,a2,l2)=>{ const j=add(st,a1,l1), e=add(j,a2,l2); J[key]=e; J[key+"j"]=j; return `${st[0].toFixed(1)},${st[1].toFixed(1)} ${j[0].toFixed(1)},${j[1].toFixed(1)} ${e[0].toFixed(1)},${e[1].toFixed(1)}`; };
-    this.armN.setAttribute("points",limb("hN",sN,p.uaN,L.ua,p.laN,L.la));
-    this.armF.setAttribute("points",limb("hF",sF,m*p.uaF,L.ua,m*p.laF,L.la));
+    const yoke = ex.yoke? `${neck[0].toFixed(1)},${(neck[1]+2).toFixed(1)} ` : "";
+    this.armN.setAttribute("points",yoke+limb("hN",sN,p.uaN,L.ua,p.laN,L.la));
+    this.armF.setAttribute("points",yoke+limb("hF",sF,m*p.uaF,L.ua,m*p.laF,L.la));
     this.legN.setAttribute("points",limb("fN",hN,p.thN,L.th,p.shN,L.sh));
     this.legF.setAttribute("points",limb("fF",hF,m*p.thF,L.th,m*p.shF,L.sh));
     const mid=[(hip[0]+neck[0])/2,(hip[1]+neck[1])/2], dors=dir(p.t+90), sb=front?0:p.sb;
@@ -2085,9 +2086,19 @@ const GEX={
   ergo:{name:"Ergometer",dev:"ergo",kind:"cardio",target:"Beine · Ausdauer",cues:["Sattel etwa auf Hüfthöhe","Trittfrequenz 80–90 U/min","Widerstand so, dass du noch reden kannst"]},
   treadmill:{name:"Steigungsgehen",dev:"treadmill",kind:"cardio",target:"Fettverbrennung · Ausdauer",cues:["Zügig gehen, nicht laufen – ohne Sprünge","Steigung 8–10 %, ca. 5,5–6 km/h","Nicht an den Griffen festhalten"]},
   stair:{name:"StairMaster",dev:"stair",kind:"cardio",target:"Beine · Ausdauer",cues:["Aufrecht, Hände nur leicht an den Griffen","Ganzen Fuß auf die Stufe setzen","Tempo über die Stufe am Display steuern"]},
-  mobi:{name:"Mobilisation",kind:"stretch",fig:"lungereach",target:"Gelenke vorbereiten",cues:["30 s Armkreisen vor und zurück","Je Seite 30 s Ausfallschritt mit Armstrecken","30 s Hüftkreisen, 30 s Rumpfdrehen"]},
+  mobi:{name:"Mobilisation",kind:"stretch",fig:"armkreisen",target:"Gelenke vorbereiten",steps:[
+    {d:15,name:"Armkreisen vorwärts",anim:"kreisVor",cue:"Große, langsame Kreise nach vorn"},
+    {d:15,name:"Armkreisen rückwärts",anim:"kreisRueck",cue:"Jetzt nach hinten, Schultern weg von den Ohren"},
+    {d:30,name:"Ausfallschritt links",anim:"lungeL",cue:"Linkes Bein vorn, Arme nach oben strecken"},
+    {d:30,name:"Ausfallschritt rechts",anim:"lungeR",cue:"Rechtes Bein vorn, Arme nach oben strecken"},
+    {d:30,name:"Hüftkreisen",anim:"hueftkreisen",cue:"Hände in die Hüfte, große Kreise, nach der Hälfte Richtung wechseln"},
+    {d:30,name:"Rumpfdrehen",anim:"rumpfdrehen",cue:"Füße bleiben stehen, Arme locker mitschwingen"}]},
   cooldown:{name:"Dehnen",kind:"stretch",fig:"vorbeuge",target:"Cool-down",cues:["Brust: Arm am Rack abstützen, Oberkörper wegdrehen","Oberschenkel vorne und hinten je 30 s","Ruhig atmen, Puls runterfahren"]},
-  mobi_ok:{name:"Mobilisation Oberkörper",kind:"stretch",fig:"armkreisen",target:"Schultern · Brustwirbelsäule",cues:["30 s Armkreisen vorwärts, 30 s rückwärts","30 s Schultern hochziehen und nach hinten unten rollen","30 s Oberkörper locker im Stand drehen"]},
+  mobi_ok:{name:"Mobilisation Oberkörper",kind:"stretch",fig:"armkreisen",target:"Schultern · Brustwirbelsäule",steps:[
+    {d:30,name:"Armkreisen vorwärts",anim:"kreisVor",cue:"Große, langsame Kreise nach vorn"},
+    {d:30,name:"Armkreisen rückwärts",anim:"kreisRueck",cue:"Jetzt nach hinten, Schultern weg von den Ohren"},
+    {d:30,name:"Schulterkreisen",anim:"schulterrollen",cue:"Schultern hochziehen und nach hinten unten rollen"},
+    {d:30,name:"Rumpfdrehen",anim:"rumpfdrehen",cue:"Oberkörper locker im Stand drehen"}]},
   cool_ok:{name:"Dehnen Oberkörper",kind:"stretch",fig:"seitbeuge",target:"Cool-down",cues:["Brust: Unterarm am Rack abstützen, Oberkörper wegdrehen, je Seite 30 s","Schulter und Trizeps: Arm vor der Brust bzw. hinter dem Kopf heranziehen, je Seite 30 s","Flanken: im Stand langsam zur Seite beugen, ruhig atmen"]},
   legpress:{name:"Beinpresse",dev:"legpress",kind:"kg",inc:5,start:40,note:"Gewicht = aufgelegte Scheiben",target:"Oberschenkel · Po",cues:["Füße hüftbreit mittig auf die Platte","Unten Knie ca. 90°, Knie zeigen Richtung Zehen","Oben die Knie nicht ganz durchdrücken"]},
   legext:{name:"Beinstrecker",dev:"legmachine",kind:"kg",inc:5,start:25,target:"Oberschenkel vorne",cues:["Polster knapp über dem Sprunggelenk","Knie auf Höhe der Drehachse ausrichten","Oben 1 s halten, langsam ablassen"]},
@@ -2209,7 +2220,21 @@ const GFIG={};
   const hkA=GP({hip:[120,114],t:180,a:{uaN:180,laN:180,uaF:180,laF:180,thN:0,shN:0,thF:0,shF:0}}), hkB=GP({hip:[120,114],t:182,a:{uaN:180,laN:180,uaF:180,laF:180,thN:100,shN:5,thF:100,shF:5}});
   GFIG.hangknee=mkFig("side",2.6,[hkA,hkB,hkA],[{t:"line",x1:80,y1:9,x2:160,y2:9,w:5,c:"#9aa1ac"},{t:"line",x1:80,y1:4,x2:80,y2:180,w:6},{t:"line",x1:160,y1:4,x2:160,y2:180,w:6}]);
 })();
-GFIG.plank=EX.plank; GFIG.mobi=EX.lungereach; GFIG.cooldown=EX.vorbeuge; GFIG.mobi_ok=EX.armkreisen; GFIG.cool_ok=EX.seitbeuge;
+GFIG.plank=EX.plank; GFIG.cooldown=EX.vorbeuge; GFIG.cool_ok=EX.seitbeuge;
+/* Teilübungen der Mobilisation */
+(function(){
+  Object.values(GEX).forEach(e=>{ if(e.steps) e.cues=e.steps.map(x=>`${x.d} s ${x.name}`); });
+  GFIG.kreisVor=EX.armkreisen.alt; GFIG.kreisRueck=EX.armkreisen; GFIG.mobi=GFIG.mobi_ok=EX.armkreisen.alt;
+  const f=EX.lungereach.frames, einseitig=(a)=>Object.assign({},EX.lungereach,{tempo:4,frames:[a,Object.assign({},a,{hy:a.hy+4}),a]});
+  GFIG.lungeL=einseitig(f[1]); GFIG.lungeR=einseitig(f[4]);
+  const huefte=(dx,dy)=>GP({hip:[120+dx,111+dy/2],front:true,fN:[138,178],fF:[102,178],hN:[133+dx,112+dy],hF:[107+dx,112+dy],ab:1});
+  GFIG.hueftkreisen=mkFig("front",3,[huefte(0,-1),huefte(14,2),huefte(0,6),huefte(-14,2),huefte(0,-1)],null);
+  const dreh=(hN,hF,hd)=>GP({hip:[120,111],front:true,fN:[136,178],fF:[104,178],hNr:hN,hFr:hF,hd});
+  const re=dreh([44,10],[10,20],12), mi=dreh([20,26],[-20,26],0), li=dreh([-10,20],[-44,10],-12);
+  GFIG.rumpfdrehen=mkFig("front",3,[mi,re,mi,li,mi],null);
+  const schulter=su=>P({su,uaN:12,laN:8,uaF:12,laF:8,thN:8,shN:8,thF:8,shF:8});
+  GFIG.schulterrollen=Object.assign(mkFig("front",2.4,[schulter(0),schulter(14),schulter(9),schulter(-3),schulter(0)],null),{yoke:true});
+})();
 /* --- Überarbeitete / neue Anleitungen --- */
 (function(){
   // Schulterdrücken Kurzhanteln – Frontansicht, sitzend
@@ -2257,7 +2282,7 @@ const GPLANS=[
    desc:"Brust, Schultern und Trizeps an Multi Press und Kurzhanteln, dazu Beinpresse und Beinbeuger. Core mit Pallof-Press und Unterarmstütz, Abschluss mit StairMaster-Intervallen.",
    blocks:[
     {k:"cardio",ex:"rower",min:5,label:"Warm-up",info:"Locker, Schlagzahl 22–24, du kannst noch reden"},
-    {k:"stretch",ex:"mobi",min:2},
+    {k:"stretch",ex:"mobi",min:2.5},
     {k:"sets",ex:"legpress",sets:3,reps:[10,12],rest:90},
     {k:"sets",ex:"chestpress",sets:3,reps:[10,12],rest:75},
     {k:"sets",ex:"latpull",sets:3,reps:[10,12],rest:75},
@@ -2272,7 +2297,7 @@ const GPLANS=[
    desc:"Rücken und Bizeps an der Kabelstation, Goblet Squat und Kreuzheben für die hintere Kette. Schulterpresse an der Multi Press, viel Bauch mit Knieheben und Kabel-Crunch, Abschluss mit Rudern im Intervall.",
    blocks:[
     {k:"cardio",ex:"amt",min:5,label:"Warm-up",info:"Locker bis mittel, gleichmäßiges Tempo"},
-    {k:"stretch",ex:"mobi",min:2},
+    {k:"stretch",ex:"mobi",min:2.5},
     {k:"sets",ex:"gobletsquat",sets:3,reps:[10,12],rest:75},
     {k:"sets",ex:"seatedrow",sets:3,reps:[10,12],rest:75},
     {k:"sets",ex:"dbbench",sets:3,reps:[8,12],rest:75},
@@ -2288,7 +2313,7 @@ const GPLANS=[
    desc:"Fettverbrennung mit Zirkel: 5 Übungen mit kurzen Pausen, 3 Runden. Dazu Beinstrecker, Latzug und Schrägdrücken an der Multi Press, am Ende Steigungsgehen auf dem Laufband.",
    blocks:[
     {k:"cardio",ex:"ergo",min:6,label:"Warm-up",info:"Locker, 80–90 U/min"},
-    {k:"stretch",ex:"mobi",min:2},
+    {k:"stretch",ex:"mobi",min:2.5},
     {k:"sets",ex:"legext",sets:2,reps:[12,15],rest:60},
     {k:"circuit",rounds:3,rest:20,restRound:90,items:[
       {ex:"kbswing",reps:[12,15]},{ex:"dblunge",reps:[8,10]},{ex:"dbrow",reps:[10,12]},{ex:"woodchop",reps:[10,12]},{ex:"plank",reps:[30,45]}]},
@@ -2426,7 +2451,7 @@ function openGDetail(p){
   let html="";
   p.blocks.forEach(b=>{
     if(b.k==="cardio") html+=sec(`<b>${b.label}</b> · ${b.min} Min`,row(b.ex,b.iv?"Intervalle":b.min+" Min"));
-    else if(b.k==="stretch") html+=sec(`<b>${GEX[b.ex].name}</b> · ${b.min} Min`,row(b.ex,b.min+" Min"));
+    else if(b.k==="stretch") html+=sec(`<b>${GEX[b.ex].name}</b> · ${fmtN(b.min)} Min`,row(b.ex,fmtN(b.min)+" Min"));
     else if(b.k==="sets"){ const ex=GEX[b.ex]; html+=sec(`<b>Kraft</b> · Pause ${b.rest} s`,row(b.ex,`${b.sets}×${b.reps[0]}–${b.reps[1]}${ex.kind==="hold"?" s":""}${ex.side?" /S":""}`)); }
     else html+=sec(`<b>Zirkel</b> · ${b.rounds} Runden · ${b.rest} s zwischen Übungen, ${b.restRound} s nach jeder Runde`, b.items.map(it=>row(it.ex,`${it.reps[0]}–${it.reps[1]}${GEX[it.ex].kind==="hold"?" s":""}${GEX[it.ex].side?" /S":""}`)).join(""));
   });
@@ -2455,7 +2480,7 @@ function gStart(resume){
   initAudio(); const p=gCur;
   G={steps:buildGSteps(p),i:0,log:{},t0:Date.now(),timer:null,tick:null,fig:null,plan:p};
   if(resume){ G.log=resume.log||{}; G.t0=resume.t0; }
-  $g("g-pname").textContent=p.name;
+  $g("g-pname").textContent=p.name; paintSoundBtn();
   $g("gplayer").classList.remove("hidden"); document.body.style.overflow="hidden";
   keepAwake(true);
   clearInterval(G.tick); G.tick=setInterval(gTick,200);
@@ -2474,6 +2499,7 @@ function gSetMedia(ex, key){
   tg.textContent = showFig? "📷 Gerät" : "🏃 Anleitung";
   tg.onclick=()=>{ gMode = showFig? "photo":"fig"; try{ localStorage.setItem("tapp_gmode",gMode); }catch(e){} gSetMedia(ex,key); };
 }
+let exmTimer=null;
 function openExGuide(key){
   const ex=GEX[key], anim=GFIG[key]||EX[ex.fig], svg=$g("exm-fig"), img=$g("exm-img"), tg=$g("exm-toggle");
   let mode = anim? "fig":"photo";
@@ -2486,10 +2512,18 @@ function openExGuide(key){
   tg.onclick=()=>{ mode = mode==="fig"?"photo":"fig"; paint(); };
   $g("exm-name").textContent=ex.name;
   $g("exm-target").textContent=ex.target+(ex.dev?" · "+GDEV[ex.dev]:"")+(ex.note?" · "+ex.note:"");
-  $g("exm-cues").innerHTML=ex.cues.map(c=>`<li>${c}</li>`).join("");
-  paint(); $g("exmodal").classList.remove("hidden");
+  paint();
+  clearInterval(exmTimer);
+  if(ex.steps){
+    let k=0;
+    const show=()=>{ const st=ex.steps[k%ex.steps.length];
+      if(mode==="fig"){ clearFigs($g("exmodal")); registerFig(svg,GFIG[st.anim],{}); }
+      $g("exm-cues").innerHTML=ex.steps.map(x=>`<li style="opacity:${x===st?1:.45}">${x===st?"<b>":""}${x.d} s ${x.name}${x===st?"</b>: "+x.cue:""}</li>`).join(""); };
+    show(); exmTimer=setInterval(()=>{ k++; show(); },4000);
+  } else $g("exm-cues").innerHTML=ex.cues.map(c=>`<li>${c}</li>`).join("");
+  $g("exmodal").classList.remove("hidden");
 }
-$g("exm-close").onclick=()=>{ $g("exmodal").classList.add("hidden"); clearFigs($g("exmodal")); };
+$g("exm-close").onclick=()=>{ clearInterval(exmTimer); $g("exmodal").classList.add("hidden"); clearFigs($g("exmodal")); };
 $g("exmodal").addEventListener("click",e=>{ if(e.target.id==="exmodal") $g("exm-close").click(); });
 function gStepLabel(s){ const ex=GEX[s.ex]; return s.kind==="set"? `${ex.name} · ${s.circuit?"Runde":"Satz"} ${s.set}/${s.of}` : (s.label===ex.name? ex.name : `${s.label}: ${ex.name}`); }
 let txtSetup="";
@@ -2549,9 +2583,20 @@ function gShow(i){
     $g("g-interval").textContent = s.iv? "Intervalle" : `${Math.round(s.dur/60)} Min`;
     $g("g-tsub").textContent = s.iv? `${s.iv.map(x=>x[0]+" s "+x[1].toLowerCase()).join(" / ")} im Wechsel` : (s.info||"");
     $g("g-ring").setAttribute("stroke","#ff6b3d");
+    if(ex.steps) gShowStep(ex,0);
     gPaintTimer();
     say((s.label===ex.name?ex.name:s.label+": "+ex.name)+". Tippe auf Start, wenn du bereit bist.");
   }
+}
+function gStepIdx(ex, sec){ let k=0, e=sec; while(k<ex.steps.length-1 && e>=ex.steps[k].d){ e-=ex.steps[k].d; k++; } return k; }
+function gShowStep(ex, k){
+  const st=ex.steps[k];
+  if(G.fig && !$g("g-fig").classList.contains("hidden")) G.fig.ex=GFIG[st.anim];
+  $g("g-interval").textContent=st.name;
+  $g("g-tsub").textContent=`Teil ${k+1} von ${ex.steps.length}`;
+  $g("g-cues").innerHTML=`<li>${st.cue}</li>`;
+  const n=ex.steps[k+1];
+  $g("g-next").innerHTML = n? `Danach: <b>${n.name}</b>` : "";
 }
 function gStartTimer(){ const t=G.timer; if(!t) return; t.running=true; t.end=Date.now()+t.rem*1000; $g("g-tstart").classList.add("hidden"); beep(1320,0.3,0.3); }
 function gRest(sec){
@@ -2600,6 +2645,12 @@ function gTick(){
   const t=G.timer; if(!t || !t.running) return;
   const {rem,shown}=gPaintTimer();
   const s=G.steps[G.i];
+  // Teilübungen nacheinander
+  const sx=s && GEX[s.ex];
+  if(t.mode==="run" && sx && sx.steps){
+    const k=gStepIdx(sx, t.dur-rem);
+    if(k!==t.ivIdx){ const first=t.ivIdx<0; t.ivIdx=k; gShowStep(sx,k); if(!first){ beep(1320,0.3,0.3); } say(sx.steps[k].name); }
+  }
   // Intervalle
   if(t.mode==="run" && s && s.iv){
     const cyc=s.iv.reduce((a,x)=>a+x[0],0), e=t.dur-rem; let m=e%cyc, k=0;
