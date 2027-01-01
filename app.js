@@ -3,7 +3,7 @@ import { PAKET, ALPAKA } from "./weihnachten.js?v=115";
 import { silvester, partyHut, countdownNeon, abreisskalender, girlande, himmel, feuerwerk, countdownStarten } from "./silvester.js?v=114";
 import { istPdf, pdfsListe, pdfHinzu, pdfLoeschen, pdfsDesModulsLoeschen, speicherDauerhaft, groesseText, cloudMoeglich, cloudZuGross, cloudHoch, cloudWeg, cloudRunter, b64 } from "./lernen.js?v=102";
 import { KAT_STATUS, KAT_WICHTIG, themaNeu, antwortLesen, vorhandenText, einsortieren, pakete, fortschrittText } from "./kategorien.js?v=116";
-import { ART, GAS_ZUSTANDSZAHL, GAS_BRENNWERT, monatlich, verbrauch, standPasst, boniListe } from "./vertraege.js?v=117";
+import { ART, GAS_ZUSTANDSZAHL, GAS_BRENNWERT, monatlich, verbrauch, standPasst, boniListe, vertragAusCode } from "./vertraege.js?v=118";
 import { DISH_RECIPES, CATEGORIES } from "./recipes-data.js?v=90";
 
 // ============================================================
@@ -2443,7 +2443,23 @@ function viewVertraege() {
       <div><div class="note" style="margin:0;padding:0">Kommt noch</div><b style="font-size:22px">${euro(summe(boni.filter(b => !b.erhalten)))}</b></div></div></div>
       <div class="list">${boni.map(bonusZeile).join("")}</div>
       <p class="note">Haken setzen, sobald der Bonus auf dem Urlaubskonto liegt.</p>`
-      : empty("🎁", "Noch kein Bonus eingetragen. Das geht oben bei Gas und Strom.")}`;
+      : empty("🎁", "Noch kein Bonus eingetragen. Das geht oben bei Gas und Strom.")}
+    <button class="btn full" style="margin-top:18px" data-act="vertragCode">Vertrag per Einfügecode eintragen</button>`;
+}
+
+// Vertragsdaten kommen per eingefügtem Text, damit sie nicht im (öffentlichen) Programmcode stehen
+function codeSheet() {
+  openSheet("Einfügecode", `
+    <label class="field"><span>Code hier einfügen</span><textarea class="input" name="code" rows="6" required></textarea></label>
+    <button class="btn primary full" style="background:var(--wohnung)">Übernehmen</button>`, {
+    onSubmit(d) {
+      const neu = vertragAusCode(d.code);
+      if (!neu) { toast("Das ist kein gültiger Einfügecode"); return false; }
+      const { art, ...obj } = neu;
+      if (store.get("vertraege", art)) store.update("vertraege", art, obj); else store.add("vertraege", obj, art);
+      toast(`${ART[art].name} eingetragen ✓`);
+    }
+  });
 }
 
 function viewEnergie(art) {
@@ -3124,6 +3140,7 @@ const actions = {
   doneTodo(ds) { removeTodo(ds.id, "Erledigt ✓"); if (navigator.vibrate) navigator.vibrate(20); },
   deleteTodo(ds) { closeSheet(); removeTodo(ds.id, "Gelöscht"); },
   // Verträge
+  vertragCode: () => codeSheet(),
   editVertrag: ds => vertragSheet(ds.val),
   addBonus: ds => bonusSheet(ds.val),
   editBonus: ds => bonusSheet(ds.val, ds.id),
