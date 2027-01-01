@@ -1552,11 +1552,21 @@ const GYM_PLANS = [
 const gymPerson = () => settings().gymPerson || "a";
 const fmtKg = v => String(Math.round(v * 100) / 100).replace(".", ",");
 
+// Wann welches Heim-Workout zuletzt dran war (nur auf dem Handy, auf dem trainiert wird)
+function heimStand() {
+  const o = {};
+  try { JSON.parse(localStorage.getItem("tapp_hist") || "[]").forEach(r => { if (HEIM_MUSKELN[r.id]) o[r.id] = Math.max(o[r.id] || 0, r.t); }); } catch { }
+  return o;
+}
+
 // Stand aus der Trainings-App lesen (liegt auf dem Handy, auf dem trainiert wird) und für das andere Handy mitsyncen
 function gymStatus() {
   let log = [];
   try { log = JSON.parse(localStorage.getItem("tapp_gymlog") || "[]"); } catch { }
   if (!log.length) return store.get("settings", "gym")?.ex || {};
+  const plans = {};
+  log.forEach(e => { if (e.id) plans[e.id] = Math.max(plans[e.id] || 0, e.t); });
+  const heim = heimStand();
   const ex = {};
   log.forEach(e => (e.sets || []).forEach(s => {
     if (!ex[s.ex] || ex[s.ex].t !== e.t) ex[s.ex] = { t: e.t, sets: [] };
@@ -1568,7 +1578,7 @@ function gymStatus() {
     ex[k] = { t: ex[k].t, kg, reps: ss.map(s => s.reps), next: allTop && inc ? kg + inc : kg };
   }
   const old = store.get("settings", "gym");
-  if (JSON.stringify(old?.ex) !== JSON.stringify(ex)) setTimeout(() => store.add("settings", { ex }, "gym"), 0);
+  if (JSON.stringify([old?.ex, old?.plans, old?.heim]) !== JSON.stringify([ex, plans, heim])) setTimeout(() => store.add("settings", { ex, plans, heim }, "gym"), 0);
   return ex;
 }
 
@@ -1608,54 +1618,157 @@ function seedSportPlans() {
   store.update("settings", "main", { sportPlansSeeded: true, gymPerson: anna === "a" ? "b" : "a" });
 }
 
-function planTable(rows) {
-  return `<div class="plan-rows">
-    <div class="plan-row head"><span>Übung</span><span>Sätze × Wdh.</span><span>Gewicht</span></div>
-    ${rows.join("")}</div>`;
+// ---------- Körperfigur: zeigt, welche Muskeln trainiert werden ----------
+const MUSKELN = [["brust", "Brust"], ["ruecken", "Rücken"], ["schultern", "Schultern"], ["arme", "Arme"], ["bauch", "Bauch"], ["po", "Po"], ["beine", "Beine"]];
+// je Übung: erst der Hauptmuskel, dann was mitarbeitet
+const GYM_MUSKELN = {
+  legpress: ["beine", "po"], legext: ["beine"], legcurl: ["beine"], chestpress: ["brust", "schultern", "arme"], inclinepress: ["brust", "schultern"],
+  shoulderpress_m: ["schultern", "arme"], latpull: ["ruecken", "arme"], seatedrow: ["ruecken", "schultern"], dbshoulder: ["schultern", "arme"],
+  dbbench: ["brust", "arme"], dbrow: ["ruecken", "arme"], dbrdl: ["beine", "po", "ruecken"], dblunge: ["beine", "po"], gobletsquat: ["beine", "po", "bauch"],
+  kbswing: ["po", "beine"], tricepsrope: ["arme"], facepull: ["schultern", "ruecken"], pallof: ["bauch"], woodchop: ["bauch"], cablecrunch: ["bauch"],
+  szcurl: ["arme"], hangknee: ["bauch"], plank: ["bauch"]
+};
+const HEIM_MUSKELN = { oberkoerper: ["brust", "schultern", "arme", "bauch"], core: ["bauch"], ganzkoerper: ["beine", "po", "brust", "bauch"], fatburn: ["beine", "bauch"], mix: ["beine", "brust", "bauch"] };
+const GYM_FOTO = {
+  legpress: "legpress", legext: "legmachine", legcurl: "legmachine", chestpress: "multipress", inclinepress: "multipress", shoulderpress_m: "multipress",
+  latpull: "cablestation", seatedrow: "cablestation", cablecrunch: "cablestation", dbshoulder: "dumbbells", dbbench: "dumbbells", dbrow: "dumbbells", dbrdl: "dumbbells", dblunge: "dumbbells",
+  gobletsquat: "kettlebells", kbswing: "kettlebells", tricepsrope: "cabletower", facepull: "cabletower", pallof: "cabletower", woodchop: "cabletower", szcurl: "sz", hangknee: "rack"
+};
+// Frei eingetippte Übungen am Namen erkennen. Die erste passende Zeile gilt.
+const MUSKEL_WORTE = [
+  [/bein|squat|kniebeug|ausfall|lunge|wade|quad/i, ["beine", "po"]],
+  [/rdl|kreuzheben|deadlift/i, ["beine", "po", "ruecken"]],
+  [/hip|glute|abdukt|abduct|\bpo\b|kickback/i, ["po"]],
+  [/addukt|adduct/i, ["beine"]],
+  [/trizeps|bizeps|curl|dips|pushdown/i, ["arme"]],
+  [/schulter|seitheben|frontheben|face ?pull|shoulder/i, ["schultern"]],
+  [/brust|bankdr|butterfly|fly|liegest|push/i, ["brust", "arme"]], // vor dem Rücken, sonst passt „Bankdrücken“ auf „rücken“
+  [/lat|rudern|row|klimmz|rücken|pull/i, ["ruecken", "arme"]],
+  [/bauch|crunch|plank|stütz|core|sit-?up|knieheben|pallof|holzhacker/i, ["bauch"]]
+];
+const GYM_NACH_NAME = Object.fromEntries(Object.entries(GYM_EX).map(([k, v]) => [v[0], GYM_MUSKELN[k]]));
+const muskelnVon = name => GYM_NACH_NAME[name] || MUSKEL_WORTE.find(([re]) => re.test(name || ""))?.[1] || [];
+
+// Rechte Körperhälfte; die linke ist gespiegelt
+const KOERPER = '<path d="M50 30L55 30C56 37 66 38 72 41C80 43 83 50 83 59C83 68 85 75 85 83C88 92 90.5 102 91 112C93 118 92 125 88 126C85 125 84 119 85 113C81 104 77 95 76 85C74 76 71 69 70 62C69 76 66 84 66 92C67 100 70 106 71 114C73 128 71 143 68 156C70 168 68 181 66 194C69 198 69 203 64 203L58 203C57 190 54 172 55.5 157C53 144 51 132 50 121Z"/>';
+const VORN = {
+  schultern: '<path d="M70.5 42.500C78 43 81.5 49 81.5 57C77 55.5 73 52 70 47Z"/>',
+  brust: '<path d="M51 45C57 43 64 44 68.5 48C71 55 68 62 62 64C57 65 53 64 51 62Z"/>',
+  arme: '<path d="M72.5 56C76 58.5 79 60 81.5 60.500C82 69 83.5 75 83 81L77.5 81C75.5 73 73 65 72.5 56Z"/><path d="M78 85.500L83.8 84.500C86.5 93 88.5 101 89 109L86 110C82.5 102 79.5 94 78 85.500Z"/>',
+  bauch: '<rect x="51" y="67.5" width="8.5" height="8.5" rx="2.5"/><rect x="51" y="78" width="8.5" height="8.5" rx="2.5"/><path d="M51 88.500H59.500V99C59 105 54 110 51 111Z"/><path d="M61.5 67.500L68 63.500C68 74 64.5 84 64.3 92L65.3 101L61.5 103Z"/>',
+  beine: '<path d="M53 122C58 119 64 115 69 110C72 126 70 141 66 153L58 153C55 143 53 132 53 122Z"/><path d="M58 160C61 158 65 158 67 160C68 171 66.5 181 64.5 190L60.5 190C58.5 179 57 169 58 160Z"/>'
+};
+const HINTEN = {
+  schultern: VORN.schultern,
+  arme: VORN.arme,
+  ruecken: '<path d="M51 33L54 34C56 40 63 42 68 43.500L58.5 54L51 67Z"/><path d="M68.8 49C70 60 68.5 70 65 80C60 82 55 87 51 95L51 71L60 56.500Z"/>',
+  po: '<path d="M51 105C56 99 65 100 68.5 107C71 116 66 123 60 123C55 123 52 121 51 117Z"/>',
+  beine: '<path d="M53 126C58 127 65 126 70 120C71 133 69 144 66 153L57.5 153C55 143 53.5 134 53 126Z"/><path d="M57.5 160C60 157 65 157 67 160C69.5 170 67 178 64.5 185L60.5 185C57.5 177 56 168 57.5 160Z"/>'
+};
+// stufe: { brust: 2, arme: 1 } → 2 kräftig, 1 zart
+function koerper(stufe, cls = "") {
+  const seite = teile => {
+    const haelfte = KOERPER + Object.entries(teile).map(([m, d]) => `<g class="mk${stufe[m] ? ` mk${stufe[m]}` : ""}">${d}</g>`).join("");
+    return `<svg viewBox="6 2 88 203" aria-hidden="true"><ellipse cx="50" cy="16" rx="9.5" ry="12"/>${haelfte}<g transform="translate(100) scale(-1 1)">${haelfte}</g></svg>`;
+  };
+  return `<span class="koerper ${cls}">${seite(VORN)}${seite(HINTEN)}</span>`;
+}
+// Aus Übungen [Muskeln, Sätze] wird, worauf der Plan seinen Schwerpunkt legt
+function planStufen(uebungen) {
+  const saetze = {}, stufe = {};
+  uebungen.forEach(([ms, n]) => ms.forEach((m, i) => { saetze[m] = (saetze[m] || 0) + (i ? n / 3 : n); }));
+  const max = Math.max(...Object.values(saetze), 1);
+  for (const m in saetze) stufe[m] = saetze[m] > max / 2 ? 2 : 1;
+  return stufe;
+}
+// Wann war welcher Muskel zuletzt dran? Was nur ganz nebenbei mitarbeitet, zählt nicht.
+function muskelStand(p) {
+  const t = {}, merke = (ms, zeit, n = 2) => ms.slice(0, n).forEach(m => { t[m] = Math.max(t[m] || 0, zeit); });
+  store.list("workouts").filter(w => w.person === p && w.date).forEach(w => merke(muskelnVon(w.machine), parseDate(w.date).getTime()));
+  if (p === gymPerson()) {
+    Object.entries(gymStatus()).forEach(([k, s]) => merke(GYM_MUSKELN[k] || [], s.t));
+    const heim = me() === p ? heimStand() : {};
+    Object.entries(Object.keys(heim).length ? heim : store.get("settings", "gym")?.heim || {}).forEach(([id, zeit]) => merke(HEIM_MUSKELN[id] || [], zeit, 9));
+  }
+  return t;
+}
+const tageHer = t => { const d = new Date(t); return Math.round((parseDate(today()) - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 86400000); };
+const vorTagen = n => n <= 0 ? "heute" : n === 1 ? "gestern" : n <= 30 ? `vor ${n} Tagen` : "länger her";
+
+function muskelKarte(p) {
+  const stand = muskelStand(p), stufe = {};
+  if (!Object.keys(stand).length) return `<div class="card mk-karte leer">${koerper({})}<p>Sobald bei einer Übung ein neues Gewicht eingetragen wird, zeigt die Figur, welche Muskeln zuletzt dran waren.</p></div>`;
+  const zeilen = MUSKELN.map(([m, name]) => {
+    const n = stand[m] ? tageHer(stand[m]) : null;
+    if (n !== null && n <= 7) stufe[m] = n <= 3 ? 2 : 1;
+    return `<li class="${stufe[m] ? `s${stufe[m]}` : ""}"><span>${name}</span><b>${n === null ? "noch nicht" : vorTagen(n)}</b></li>`;
+  }).join("");
+  return `<div class="card mk-karte">${koerper(stufe)}<div class="mk-text"><h2>Zuletzt trainiert</h2><ul>${zeilen}</ul></div></div>`;
+}
+
+const planOffen = new Set(); // aufgeklappte Pläne
+function planKarte({ id, name, sub, meta, marke = "", stufe, zeilen, fuss }) {
+  const auf = planOffen.has(id);
+  return `<div class="card pl ${auf ? "auf" : ""}">
+    <button type="button" class="pl-kopf" data-act="planAuf" data-val="${esc(id)}" aria-expanded="${auf}">
+      ${koerper(stufe, "klein")}
+      <span class="pl-t">${marke ? `<span class="pl-marke">${marke}</span>` : ""}<b>${esc(name)}</b>${sub ? `<span class="pl-sub">${esc(sub)}</span>` : ""}<span class="pl-meta">${meta}</span></span>
+      <svg class="pl-pfeil" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+    </button>
+    <div class="pl-mehr"><div><div class="pl-innen">${zeilen}${fuss}</div></div></div>
+  </div>`;
+}
+const cardioZeile = text => !text ? "" : `<div class="pl-cardio"><b>Kardio</b>${/^(kardio|cardio)$/i.test(text.trim()) ? "" : `<span>${esc(text)}</span>`}</div>`;
+
+function gymKarten() {
+  const st = gymStatus(), zuletzt = store.get("settings", "gym")?.plans || {};
+  try { JSON.parse(localStorage.getItem("tapp_gymlog") || "[]").forEach(e => { zuletzt[e.id] = Math.max(zuletzt[e.id] || 0, e.t); }); } catch { }
+  // A, B, C im Wechsel; D ist die Extra-Einheit (wie in der Trainings-App)
+  const reihe = GYM_PLANS.slice(0, 3), letzte = reihe.reduce((a, x) => (zuletzt[x.id] || 0) > (zuletzt[a?.id] || 0) ? x : a, null);
+  const naechste = letzte ? reihe[(reihe.indexOf(letzte) + 1) % 3] : reihe[0];
+  return GYM_PLANS.map(plan => {
+    const [name, sub] = plan.name.split(" · ");
+    const mehr = plan.ex.filter(([k]) => st[k] && GYM_EX[k][1] !== null && st[k].next > st[k].kg).length;
+    const zeilen = plan.ex.map(([k, sets, reps]) => {
+      const [uebung, start, , note] = GYM_EX[k], s = st[k], foto = GYM_FOTO[k];
+      const soll = `${typeof sets === "number" ? `${sets} ×` : `${parseInt(sets)} Runden,`} ${reps}`;
+      const rechts = start === null ? `<span class="mut">${note === "Sekunden" ? "auf Zeit" : note}</span>`
+        : `${s ? `<b>${fmtKg(s.kg)} kg</b>` : `<span class="mut">Start ${fmtKg(start)} kg</span>`}${s && s.next > s.kg ? `<small class="delta up">▲ jetzt ${fmtKg(s.next)} kg</small>` : note ? `<small class="mut">${note}</small>` : ""}`;
+      return `<div class="pl-zeile">${foto ? `<img src="training/img/${foto}.jpg" alt="" loading="lazy" width="48" height="48">` : `<span class="pl-ohne">${koerper(planStufen([[GYM_MUSKELN[k], 1]]), "mini")}</span>`}
+        <span class="pl-u"><span>${esc(uebung)}</span><small class="mut">${soll}${s && start !== null ? `, zuletzt ${s.reps.join("/")}` : ""}</small></span>
+        <span class="pl-g">${rechts}</span></div>`;
+    }).join("");
+    return planKarte({
+      id: plan.id, name, sub, marke: plan === naechste ? "Als Nächstes" : "", zeilen,
+      stufe: planStufen(plan.ex.map(([k, sets]) => [GYM_MUSKELN[k], parseInt(sets)])),
+      meta: `${zuletzt[plan.id] ? `zuletzt ${vorTagen(tageHer(zuletzt[plan.id]))}` : "noch nicht trainiert"}${mehr ? `<span class="delta up">▲ ${mehr} ${mehr === 1 ? "Übung" : "Übungen"} mit mehr Gewicht</span>` : ""}`,
+      fuss: `${cardioZeile(plan.cardio)}<a class="btn primary full" style="background:var(--sport)" href="training/index.html">Training öffnen</a>`
+    });
+  }).join("");
 }
 function viewPlans() {
   const p = sportPerson || me();
   const n = names();
   const plans = store.list("sportplans", "order", false).filter(x => x.person === p);
-  let gymHtml = "";
-  if (p === gymPerson()) {
-    const st = gymStatus();
-    gymHtml = GYM_PLANS.map(plan => `
-      <div class="card plan-card">
-        <div class="plan-h"><b>${esc(plan.name)}</b><span class="tag">Trainings-App</span></div>
-        ${planTable(plan.ex.map(([k, sets, reps]) => {
-          const [name, start, , note] = GYM_EX[k], s = st[k];
-          let w;
-          if (start === null) w = `<span class="mut">${note}</span>`;
-          else if (s) w = `<b>${fmtKg(s.kg)} kg</b>${s.next > s.kg ? `<small class="delta up">▲ nächstes Mal ${fmtKg(s.next)}</small>` : ""}${note ? `<small class="mut">${note}</small>` : ""}`;
-          else w = `<span class="mut">Start ${fmtKg(start)} kg</span>${note ? `<small class="mut">${note}</small>` : ""}`;
-          const last = s && start !== null ? `<small class="mut">zuletzt ${s.reps.join("/")} · ${new Date(s.t).toLocaleDateString("de-DE", { day: "numeric", month: "short" })}</small>` : "";
-          return `<div class="plan-row"><span>${esc(name)}</span><span>${typeof sets === "number" ? sets + " ×" : sets} ${reps}${last}</span><span>${w}</span></div>`;
-        }))}
-        <div class="plan-cardio">🏃 ${esc(plan.cardio)}</div>
-      </div>`).join("") + `<p class="note">Gewichte kommen automatisch aus der Trainings-App, sobald dort eine Einheit gespeichert ist. „Start“ heißt: noch nicht trainiert.</p>`;
-  }
-  const own = plans.map(plan => `
-    <div class="card plan-card">
-      <div class="plan-h"><b>${esc(plan.name)}</b><button type="button" class="link" data-act="editPlan" data-id="${plan.id}">Bearbeiten</button></div>
-      ${planTable((plan.exercises || []).map(e => `
-        <div class="plan-row tap" data-act="editPlanEx" data-id="${plan.id}" data-val="${e.id}">
-          <span>${esc(e.name)}</span>
-          <span>${e.sets || "–"} × ${e.reps ? esc(e.reps) : "Wdh."}</span>
-          <span>${e.weight != null ? `<b>${fmtKg(e.weight)} kg</b>` : `<span class="mut">eintragen</span>`}</span>
-        </div>`))}
-      ${plan.cardio ? `<div class="plan-cardio">🏃 ${esc(plan.cardio)}</div>` : ""}
-      <button type="button" class="btn full small-btn" data-act="addPlanEx" data-id="${plan.id}">＋ Übung</button>
-    </div>`).join("");
+  const gym = p === gymPerson() ? gymKarten() : "";
+  const own = plans.map(plan => {
+    const ex = plan.exercises || [], ohne = ex.filter(e => e.weight == null).length;
+    return planKarte({
+      id: plan.id, name: plan.name, stufe: planStufen(ex.map(e => [muskelnVon(e.name), e.sets || 1])),
+      meta: ex.length ? `${ex.length} ${ex.length === 1 ? "Übung" : "Übungen"}${ohne ? `, ${ohne === ex.length ? "noch" : ohne} ohne Gewicht` : ""}` : "noch keine Übungen",
+      zeilen: ex.map(e => `<button type="button" class="pl-zeile" data-act="editPlanEx" data-id="${plan.id}" data-val="${e.id}">
+        <span class="pl-u"><span>${esc(e.name)}</span><small class="mut">${e.sets || "–"} ${e.reps ? `× ${esc(e.reps)}` : e.sets === 1 ? "Satz" : "Sätze"}</small></span>
+        <span class="pl-g">${e.weight != null ? `<b>${fmtKg(e.weight)} kg</b>` : `<span class="pl-leer">Gewicht eintragen</span>`}</span></button>`).join(""),
+      fuss: `${cardioZeile(plan.cardio)}<div class="pl-knoepfe"><button type="button" class="btn" data-act="addPlanEx" data-id="${plan.id}">＋ Übung</button><button type="button" class="btn" data-act="editPlan" data-id="${plan.id}">Plan bearbeiten</button></div>`
+    });
+  }).join("");
   return `
     <div class="person-switch">
       <button class="${p === "a" ? "on" : ""}" data-act="sportPerson" data-val="a">${esc(n.a)}</button>
       <button class="${p === "b" ? "on" : ""}" data-act="sportPerson" data-val="b">${esc(n.b)}</button>
     </div>
-    ${gymHtml}
-    ${own}
-    ${!gymHtml && !own ? empty("📋", `Noch kein Trainingsplan für ${esc(nameOf(p))}.`) : ""}
-    ${plans.length ? `<p class="note">Tippe auf eine Übung, um Gewicht, Sätze oder Wiederholungen zu ändern. Neue Gewichte landen auch im Fortschritt.</p>` : ""}
+    ${gym || own ? muskelKarte(p) + gym + own : empty("📋", `Noch kein Trainingsplan für ${esc(nameOf(p))}.`)}
+    ${gym ? `<p class="note">Die Gewichte kommen automatisch aus der Trainings-App.</p>` : ""}
     <button type="button" class="btn full" data-act="addPlan">＋ Neuer Trainingsplan</button>`;
 }
 function planSheet(plan) {
@@ -3045,6 +3158,12 @@ const actions = {
   },
   // Sport
   sportPerson(ds) { sportPerson = ds.val; render(); },
+  planAuf(ds, el) { // nur umschalten statt neu zeichnen, damit das Aufklappen gleitet
+    const auf = !planOffen.has(ds.val);
+    planOffen[auf ? "add" : "delete"](ds.val);
+    el.setAttribute("aria-expanded", auf);
+    el.closest(".pl").classList.toggle("auf", auf);
+  },
   napfTap() { napfVisit(); },
   catTap(ds, el) {
     const btn = el || document.querySelector(`.cat-btn[data-val="${ds.val}"]`);
