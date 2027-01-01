@@ -1540,6 +1540,8 @@ const GYM_EX = {
   hangknee: ["Hängendes Knieheben", null, 0, "Körpergewicht"], plank: ["Unterarmstütz", null, 0, "Sekunden"]
 };
 const GYM_PLANS = [
+  { id: "gymW", name: "Wache · Ganzkörper", cardio: "Rudern 5 Min · Steigungsgehen 15 Min",
+    ex: [["legpress", 3, "10–12"], ["latpull", 3, "10–12"], ["chestpress", 3, "10–12"], ["dbrdl", 3, "10–12"], ["seatedrow", 3, "10–12"], ["woodchop", 2, "10–12"]] },
   { id: "gymA", name: "Einheit A · Drücken & Beine", cardio: "Rudern 5 Min · StairMaster-Intervalle 10 Min",
     ex: [["legpress", 3, "10–12"], ["chestpress", 3, "10–12"], ["latpull", 3, "10–12"], ["dbshoulder", 3, "10–12"], ["legcurl", 2, "12–15"], ["tricepsrope", 2, "12–15"], ["pallof", 2, "10–12"], ["plank", 2, "30–45 s"]] },
   { id: "gymB", name: "Einheit B · Ziehen & Core", cardio: "Crosstrainer 5 Min · Rudern-Intervalle 8 Min",
@@ -1725,10 +1727,8 @@ const cardioZeile = text => !text ? "" : `<div class="pl-cardio"><b>Kardio</b>${
 function gymKarten() {
   const st = gymStatus(), zuletzt = store.get("settings", "gym")?.plans || {};
   try { JSON.parse(localStorage.getItem("tapp_gymlog") || "[]").forEach(e => { zuletzt[e.id] = Math.max(zuletzt[e.id] || 0, e.t); }); } catch { }
-  // A, B, C im Wechsel; D und E sind Extra-Einheiten (wie in der Trainings-App)
-  const reihe = GYM_PLANS.slice(0, 3), letzte = reihe.reduce((a, x) => (zuletzt[x.id] || 0) > (zuletzt[a?.id] || 0) ? x : a, null);
-  const naechste = letzte ? reihe[(reihe.indexOf(letzte) + 1) % 3] : reihe[0];
-  return GYM_PLANS.map(plan => {
+  const montag = wochenStart();
+  const karten = GYM_PLANS.map(plan => {
     const [name, sub] = plan.name.split(" · ");
     const mehr = plan.ex.filter(([k]) => st[k] && GYM_EX[k][1] !== null && st[k].next > st[k].kg).length;
     const zeilen = plan.ex.map(([k, sets, reps]) => {
@@ -1741,12 +1741,38 @@ function gymKarten() {
         <span class="pl-g">${rechts}</span></div>`;
     }).join("");
     return planKarte({
-      id: plan.id, name, sub, marke: plan === naechste ? "Als Nächstes" : "", zeilen,
+      id: plan.id, name, sub, marke: plan.id !== "gymW" ? "" : zuletzt.gymW >= montag ? "✓ Diese Woche" : "Einmal pro Woche", zeilen,
       stufe: planStufen(plan.ex.map(([k, sets]) => [GYM_MUSKELN[k], parseInt(sets)])),
       meta: `${zuletzt[plan.id] ? `zuletzt ${vorTagen(tageHer(zuletzt[plan.id]))}` : "noch nicht trainiert"}${mehr ? `<span class="delta up">▲ ${mehr} ${mehr === 1 ? "Übung" : "Übungen"} mit mehr Gewicht</span>` : ""}`,
       fuss: `${cardioZeile(plan.cardio)}<a class="btn primary full" style="background:var(--sport)" href="training/index.html">Training öffnen</a>`
     });
-  }).join("");
+  });
+  const auf = planOffen.has("mehr");
+  return `<h2 class="pl-titel">Im Fitnessraum</h2>${karten[0]}
+    <h2 class="pl-titel">Zu Hause, zwei- bis dreimal pro Woche</h2>${heimKarten(zuletzt)}
+    <div class="pl weitere ${auf ? "auf" : ""}"><button type="button" class="btn full" data-act="planAuf" data-val="mehr" aria-expanded="${auf}">Weitere Einheiten A bis E</button>
+      <div class="pl-mehr"><div><div class="weitere-innen">${karten.slice(1).join("")}</div></div></div></div>`;
+}
+const wochenStart = () => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7)).getTime(); };
+// Heim-Workouts aus der Trainings-App, gleiche Reihenfolge wie dort
+const HEIM_PLANS = [
+  { id: "ganzkoerper", name: "Ganzkörper Kraft", ex: "Kniebeugen, Liegestütze, Ausfallschritte, Dips, Brücke, Superman, Unterarmstütz" },
+  { id: "fatburn", name: "Fatburner", ex: "Hampelmann ohne Sprung, Kniebeugen, Mountain Climbers, Boxen, Burpee ohne Sprung, Hohe Knie, Plank Up-Down" },
+  { id: "oberkoerper", name: "Oberkörper & Core", ex: "Liegestütze, Pike Push-ups, Trizeps-Dips, Unterarmstütz, Dead Bug, Hollow Hold" }
+];
+function heimKarten(gymZuletzt) {
+  const lokal = me() === gymPerson() ? heimStand() : {}, heim = Object.keys(lokal).length ? lokal : store.get("settings", "gym")?.heim || {};
+  const montag = wochenStart(), offen = HEIM_PLANS.filter(w => !(heim[w.id] >= montag)).map(w => w.id);
+  // kurz nach dem Fitnessraum lieber Ausdauer als noch einmal Kraft
+  const frisch = Object.values(gymZuletzt).some(t => Date.now() - t < 36 * 3600000);
+  const naechstes = frisch && offen.includes("fatburn") ? "fatburn" : offen[0];
+  return HEIM_PLANS.map(w => planKarte({
+    id: w.id, name: w.name, stufe: Object.fromEntries(HEIM_MUSKELN[w.id].map(m => [m, 2])),
+    marke: w.id === naechstes ? "Als Nächstes" : heim[w.id] >= montag ? "✓ Diese Woche" : "",
+    meta: `20 Minuten, ${heim[w.id] ? `zuletzt ${vorTagen(tageHer(heim[w.id]))}` : "noch nicht trainiert"}`,
+    zeilen: `<p class="pl-text">${w.ex}</p>`,
+    fuss: `<a class="btn primary full" style="background:var(--sport)" href="training/index.html">Training öffnen</a>`
+  })).join("");
 }
 function viewPlans() {
   const p = sportPerson || me();
@@ -1823,9 +1849,9 @@ function viewWorkout() {
     <a class="workout-card" href="training/index.html">
       <div class="wk-label">Cedis Trainings-App</div>
       <div class="wk-title">Bereit für dein Workout?</div>
-      <div class="wk-sub">Zu Hause (10 Min) oder Fitnessraum (5 Einheiten) · Timer, Animationen, Gewichte</div>
+      <div class="wk-sub">Zu Hause (20 Min) oder Fitnessraum (ca. 65 Min) · Timer, Animationen, Gewichte</div>
       <div class="wk-stats">
-        <div><b>${week}/5</b><span>diese Woche</span></div>
+        <div><b>${week}/4</b><span>diese Woche</span></div>
         <div><b>${hist.length}</b><span>gesamt</span></div>
         <div><b>${last ? new Date(last.t).toLocaleDateString("de-DE", { day: "numeric", month: "short" }) : "–"}</b><span>zuletzt</span></div>
       </div>

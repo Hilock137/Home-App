@@ -406,10 +406,14 @@ ol.steps li { padding: 6px 0; line-height: 1.5; }
 .pl-marke { font-size: 12px; font-weight: 700; padding: 2px 9px; border-radius: 99px; margin-bottom: 4px; background: var(--sport-c); color: #170A26; }
 body[data-theme="pinnwand"] .pl-marke { color: #fff; }
 .pl-pfeil { width: 22px; flex: none; color: var(--muted); transition: transform .25s; }
-.pl.auf .pl-pfeil { transform: rotate(180deg); }
+.pl.auf > .pl-kopf .pl-pfeil { transform: rotate(180deg); }
 .pl-mehr { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows .28s cubic-bezier(.25,.8,.25,1), visibility .28s; }
 .pl-mehr > div { overflow: hidden; min-height: 0; }
-.pl.auf .pl-mehr { grid-template-rows: 1fr; visibility: visible; }
+.pl.auf > .pl-mehr { grid-template-rows: 1fr; visibility: visible; }
+.pl-titel { font-size: 17px; font-weight: 700; margin: 20px 4px 10px; }
+.pl-text { margin: 0; padding: 12px 0 14px; border-top: 1px solid var(--line); font-size: 15px; line-height: 1.5; }
+.weitere { margin: 16px 0; } .weitere-innen { padding-top: 10px; }
+.weitere:not(.auf) .pl-mehr .pl-mehr { visibility: hidden; }
 .pl-innen { padding: 0 14px 14px; }
 .pl-zeile { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 6px 0; border-top: 1px solid var(--line); text-align: left; }
 .pl-zeile img, .pl-ohne { width: 48px; height: 48px; flex: none; border-radius: 12px; object-fit: cover; background: var(--card2); }
