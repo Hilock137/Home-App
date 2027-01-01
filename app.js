@@ -1,8 +1,9 @@
-import { store, safeLS, newId } from "./store.js?v=116";
+import { store, safeLS, newId } from "./store.js?v=117";
 import { PAKET, ALPAKA } from "./weihnachten.js?v=115";
 import { silvester, partyHut, countdownNeon, abreisskalender, girlande, himmel, feuerwerk, countdownStarten } from "./silvester.js?v=114";
 import { istPdf, pdfsListe, pdfHinzu, pdfLoeschen, pdfsDesModulsLoeschen, speicherDauerhaft, groesseText, cloudMoeglich, cloudZuGross, cloudHoch, cloudWeg, cloudRunter, b64 } from "./lernen.js?v=102";
 import { KAT_STATUS, KAT_WICHTIG, themaNeu, antwortLesen, vorhandenText, einsortieren, pakete, fortschrittText } from "./kategorien.js?v=116";
+import { ART, GAS_ZUSTANDSZAHL, GAS_BRENNWERT, monatlich, verbrauch, standPasst, boniListe } from "./vertraege.js?v=117";
 import { DISH_RECIPES, CATEGORIES } from "./recipes-data.js?v=90";
 
 // ============================================================
@@ -318,6 +319,7 @@ function homeParts() {
       <a href="#/essen/einkauf"><b>${openShop || "✓"}</b><span>${openShop ? "einkaufen" : "Liste leer"}</span></a>
       <a href="#/wohnung"><b>${myOpenChores || "✓"}</b><span>${myOpenChores === 1 ? "Aufgabe" : "Aufgaben"}</span></a>
     </div>
+    ${kostenKarte()}
     ${todoOverview()}
     <p style="text-align:center;margin-top:20px">${syncPill()}</p>`;
   return { balText, date, below, name: esc(nameOf(me())) };
@@ -1804,7 +1806,10 @@ function viewTrips() {
       ${pack.length ? `<div class="progress"><div style="width:${(done / pack.length) * 100}%"></div></div><div class="note" style="margin:0;padding:0">Packliste ${done}/${pack.length}</div>` : ""}
     </a>`;
   };
+  const boni = boniListe(alleVertraege());
+  const da = boni.filter(b => b.erhalten).reduce((s, b) => s + b.amount, 0), offen = boni.filter(b => !b.erhalten).reduce((s, b) => s + b.amount, 0);
   return `
+    ${boni.length ? `<a class="card" href="#/wohnung/vertraege" style="display:block"><h2>🏝️ Urlaubskonto: Boni</h2><b>${euro(da)} eingegangen</b><div class="note" style="margin:0;padding:0">${euro(offen)} kommen noch</div></a>` : ""}
     ${upcoming.length ? upcoming.map(card).join("") : empty("🏝️", "Noch kein Urlaub geplant. Wohin soll's gehen?")}
     ${past.length ? `<div class="section-title">Vergangene Reisen</div>${past.map(card).join("")}` : ""}
     ${fab("addTrip", "freizeit")}`;
@@ -2379,6 +2384,154 @@ function choreSummary() {
   return `<a class="card" href="#/wohnung"><div class="e">🏡</div><div><b>${open.length ? `${open.length} Aufgabe${open.length > 1 ? "n" : ""} offen` : "Wohnung erledigt ✨"}</b><span>${open.length ? `davon ${myOpen} für dich` : "Wochenplan"}</span></div></a>`;
 }
 
+// ============================================================
+//  VERTRÄGE (Miete, Gas, Strom, Boni, Zählerstände)
+// ============================================================
+const wohnTabs = active => tabs("#/wohnung", [["plan", "🧹 Wochenplan"], ["vertraege", "📄 Verträge"]], active);
+const alleVertraege = () => Object.fromEntries(Object.keys(ART).map(k => [k, store.get("vertraege", k)]));
+const zahl = (n, stellen = 0) => n.toLocaleString("de-DE", { maximumFractionDigits: stellen });
+const datumLang = s => fmtDate(s, { day: "2-digit", month: "2-digit", year: "numeric" });
+const feldWert = v => v || v === 0 ? String(v).replace(".", ",") : "";
+const staendeVon = art => store.list("zaehler", "date").filter(z => z.art === art);
+
+function monatsKosten() {
+  const v = alleVertraege();
+  const posten = Object.keys(ART).map(k => ({ art: k, betrag: monatlich(k, v[k]) }));
+  return { posten, summe: posten.reduce((s, p) => s + p.betrag, 0) };
+}
+
+// Zusammenfassung: was jeder pro Monat zahlt (alles durch 2)
+function kostenKarte(link = true) {
+  const { posten, summe } = monatsKosten(), n = names();
+  if (!summe) return "";
+  const inhalt = `<h2>Fixkosten pro Monat</h2>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${["a", "b"].map(p => `<div><div class="note" style="margin:0;padding:0">${esc(n[p])}</div><b style="font-size:24px">${euro(summe / 2)}</b></div>`).join("")}</div>
+    <div class="note" style="margin:6px 0 0;padding:0">${posten.filter(p => p.betrag).map(p => `${ART[p.art].emoji} ${euro(p.betrag / 2)}`).join(" · ")} · zusammen ${euro(summe)}</div>`;
+  return link ? `<a class="card" href="#/wohnung/vertraege" style="display:block">${inhalt}</a>` : `<div class="card">${inhalt}</div>`;
+}
+
+function vertragZeilen(art, v) {
+  const z = (t, w) => w ? `<div class="item"><div class="main"><div class="s">${t}</div></div><div class="r">${w}</div></div>` : "";
+  if (!v) return `<p class="note" style="margin:0;padding:0">Noch nichts eingetragen.</p>`;
+  const text = v.notiz ? `<p class="note">${esc(v.notiz)}</p>` : "";
+  if (art === "miete") return `${z("Kaltmiete", v.kalt && euro(v.kalt))}${z("Nebenkosten", v.neben && euro(v.neben))}${z("Sonstiges (z.B. Stellplatz)", v.sonst && euro(v.sonst))}${z("Warm pro Monat", euro(monatlich(art, v)))}${z("Vermieter", esc(v.anbieter))}${z("Mietbeginn", v.beginn && datumLang(v.beginn))}${z("Kaution", v.kaution && euro(v.kaution))}${text}`;
+  return `${z("Anbieter", esc(v.anbieter))}${z("Tarif", esc(v.tarif))}${z("Abschlag pro Monat", v.abschlag && euro(v.abschlag))}${z("Arbeitspreis", v.arbeitspreis && `${zahl(v.arbeitspreis, 3)} ct/kWh`)}${z("Grundpreis pro Monat", v.grundpreis && euro(v.grundpreis))}${z("Lieferbeginn", v.beginn && datumLang(v.beginn))}${z("Vertrag läuft bis", v.ende && datumLang(v.ende))}${z("Zählernummer", esc(v.zaehlernr))}${text}`;
+}
+
+function bonusZeile(b) {
+  const faellig = !b.erhalten && b.date && b.date <= today();
+  return `<div class="item ${b.erhalten ? "done" : ""}">
+    <button class="check ${b.erhalten ? "on" : ""}" data-act="toggleBonus" data-val="${b.art}" data-id="${b.id}" aria-label="${esc(b.name)} auf dem Urlaubskonto">${b.erhalten ? "✓" : ""}</button>
+    <div class="main" data-act="editBonus" data-val="${b.art}" data-id="${b.id}"><div class="t">${ART[b.art].emoji} ${esc(b.name)}</div>
+      <div class="s">${b.date ? datumLang(b.date) : "Datum offen"}${b.erhalten ? " · auf dem Urlaubskonto" : faellig ? " · fällig, schon da?" : ""}</div></div>
+    <div class="r">${euro(b.amount)}</div></div>`;
+}
+
+function viewVertraege() {
+  const v = alleVertraege(), boni = boniListe(v);
+  const summe = list => list.reduce((s, b) => s + b.amount, 0);
+  const block = art => `<div class="section-title">${ART[art].emoji} ${ART[art].name}<button data-act="editVertrag" data-val="${art}">${v[art] ? "Ändern" : "Eintragen"}</button></div>
+    <div class="card">${vertragZeilen(art, v[art])}
+      ${art === "miete" ? "" : `<a class="btn full" href="#/wohnung/${art}" style="margin-top:10px">Zählerstände &amp; Verbrauch</a>
+      <button class="btn full" style="margin-top:8px" data-act="addBonus" data-val="${art}">Bonus eintragen</button>`}</div>`;
+  return `
+    ${header("Wohnung")}
+    ${wohnTabs("vertraege")}
+    ${kostenKarte(false)}
+    ${block("miete")}${block("gas")}${block("strom")}
+    <div class="section-title">🏝️ Boni fürs Urlaubskonto</div>
+    ${boni.length ? `<div class="card"><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div><div class="note" style="margin:0;padding:0">Schon drauf</div><b style="font-size:22px">${euro(summe(boni.filter(b => b.erhalten)))}</b></div>
+      <div><div class="note" style="margin:0;padding:0">Kommt noch</div><b style="font-size:22px">${euro(summe(boni.filter(b => !b.erhalten)))}</b></div></div></div>
+      <div class="list">${boni.map(bonusZeile).join("")}</div>
+      <p class="note">Haken setzen, sobald der Bonus auf dem Urlaubskonto liegt.</p>`
+      : empty("🎁", "Noch kein Bonus eingetragen. Das geht oben bei Gas und Strom.")}`;
+}
+
+function viewEnergie(art) {
+  const v = store.get("vertraege", art), staende = staendeVon(art), e = ART[art].einheit;
+  const { abschnitte, gesamt } = verbrauch(art, v, staende);
+  const kwhText = kwh => art === "gas" ? ` · ${zahl(kwh)} kWh` : "";
+  return `
+    ${header(`${ART[art].emoji} ${ART[art].name}`, "#/wohnung/vertraege")}
+    ${gesamt ? `<div class="card"><h2>Hochrechnung aufs Jahr</h2>
+      <b style="font-size:26px">${zahl(gesamt.jahrKwh)} kWh</b>
+      ${gesamt.kosten != null ? `<div>ca. ${euro(gesamt.kosten)} im Jahr</div>` : `<div class="note" style="margin:0;padding:0">Für die Kosten den Arbeitspreis beim Vertrag eintragen.</div>`}
+      ${gesamt.differenz != null ? `<div><b>${gesamt.differenz >= 0 ? `Voraussichtlich ${euro(gesamt.differenz)} Guthaben` : `Voraussichtlich ${euro(-gesamt.differenz)} Nachzahlung`}</b></div>` : ""}
+      <p class="note" style="margin-bottom:0">Aus ${gesamt.tage} Tagen gerechnet (${zahl(gesamt.menge, 1)} ${e}).${art === "gas" ? " Im Winter liegt die Schätzung zu hoch, im Sommer zu niedrig." : ""}</p></div>` : ""}
+    <div class="section-title">Zählerstände<button data-act="addStand" data-val="${art}">+ Eintragen</button></div>
+    ${staende.length ? `<div class="list">${staende.map(z => {
+      const a = abschnitte.find(x => x.bis === z.date);
+      return `<div class="item"><div class="main"><div class="t">${zahl(z.wert, 2)} ${e}</div>
+        <div class="s">${datumLang(z.date)}${a ? ` · +${zahl(a.menge, 1)} ${e} in ${a.tage} Tagen${kwhText(a.kwh)} · ${zahl(a.proTag, 2)} ${e}/Tag` : ""}</div></div>
+        <button class="who unset" data-act="deleteStand" data-id="${z.id}" aria-label="Löschen">✕</button></div>`;
+    }).join("")}</div>` : empty("🔢", "Noch kein Zählerstand. Ab zwei Ständen wird der Verbrauch berechnet.")}`;
+}
+
+function vertragSheet(art) {
+  const v = store.get("vertraege", art) || {};
+  const text = (name, label, ph = "") => `<label class="field"><span>${label}</span><input class="input" name="${name}" value="${esc(v[name] || "")}" placeholder="${ph}"></label>`;
+  const num = (name, label, ph = "") => `<label class="field"><span>${label}</span><input class="input" name="${name}" inputmode="decimal" value="${feldWert(v[name])}" placeholder="${ph}"></label>`;
+  const datum = (name, label) => `<label class="field"><span>${label}</span><input class="input" type="date" name="${name}" value="${esc(v[name] || "")}"></label>`;
+  const felder = art === "miete"
+    ? `${text("anbieter", "Vermieter")}<div class="row2">${num("kalt", "Kaltmiete (€)")}${num("neben", "Nebenkosten (€)")}</div>
+       <div class="row2">${num("sonst", "Sonstiges (€/Monat)", "Stellplatz …")}${num("kaution", "Kaution (€)")}</div>${datum("beginn", "Mietbeginn")}`
+    : `${text("anbieter", "Anbieter")}${text("tarif", "Tarif")}
+       <div class="row2">${num("abschlag", "Abschlag (€/Monat)")}${num("grundpreis", "Grundpreis (€/Monat)")}</div>
+       ${num("arbeitspreis", "Arbeitspreis (ct/kWh)")}
+       <div class="row2">${datum("beginn", "Lieferbeginn")}${datum("ende", "Läuft bis")}</div>${text("zaehlernr", "Zählernummer")}
+       ${art === "gas" ? `<div class="row2">${num("zustandszahl", "Zustandszahl", feldWert(GAS_ZUSTANDSZAHL))}${num("brennwert", "Brennwert (kWh/m³)", feldWert(GAS_BRENNWERT))}</div>
+       <p class="note" style="margin-top:-6px">Beides steht auf der Gasrechnung. Leer = üblicher Durchschnitt.</p>` : ""}`;
+  openSheet(`${ART[art].emoji} ${ART[art].name}`, `${felder}${text("notiz", "Notiz", "Kündigungsfrist …")}
+    <button class="btn primary full" style="background:var(--wohnung)">Speichern</button>`, {
+    onSubmit(d) {
+      const zahlen = ["kalt", "neben", "sonst", "kaution", "abschlag", "grundpreis", "arbeitspreis", "zustandszahl", "brennwert"];
+      const obj = Object.fromEntries(Object.entries(d).map(([k, w]) => [k, zahlen.includes(k) ? parseNum(w) : w.trim()]));
+      if (store.get("vertraege", art)) store.update("vertraege", art, obj); else store.add("vertraege", obj, art);
+      toast("Gespeichert ✓");
+    }
+  });
+}
+
+function bonusSheet(art, id) {
+  const alt = (store.get("vertraege", art)?.boni || []).find(b => b.id === id);
+  const b = alt || { name: `Bonus ${ART[art].name}`, amount: "", date: "" };
+  openSheet(alt ? "Bonus ändern" : "Neuer Bonus", `
+    <label class="field"><span>Bezeichnung</span><input class="input" name="name" value="${esc(b.name)}" placeholder="z.B. Sofortbonus" required></label>
+    <div class="row2">
+      <label class="field"><span>Betrag (€)</span><input class="input" name="amount" inputmode="decimal" value="${feldWert(b.amount)}" required></label>
+      <label class="field"><span>Auszahlung am</span><input class="input" type="date" name="date" value="${esc(b.date)}"></label>
+    </div>
+    <button class="btn primary full" style="background:var(--wohnung)">Speichern</button>
+    ${alt ? `<button type="button" class="btn full danger" style="margin-top:8px" data-act="deleteBonus" data-val="${art}" data-id="${id}">Löschen</button>` : ""}`, {
+    onSubmit(d) {
+      const amount = parseNum(d.amount);
+      if (amount <= 0) { toast("Bitte einen Betrag eingeben"); return false; }
+      const neu = { id: alt?.id || newId(), name: d.name.trim(), amount, date: d.date, erhalten: !!alt?.erhalten };
+      const v = store.get("vertraege", art), boni = v?.boni || [];
+      const liste = alt ? boni.map(x => x.id === id ? neu : x) : [...boni, neu];
+      if (v) store.update("vertraege", art, { boni: liste }); else store.add("vertraege", { boni: liste }, art);
+      toast("Gespeichert ✓");
+    }
+  });
+}
+
+function standSheet(art) {
+  openSheet(`${ART[art].emoji} Zählerstand ${ART[art].name}`, `
+    <div class="row2">
+      <label class="field"><span>Stand (${ART[art].einheit})</span><input class="input" name="wert" inputmode="decimal" required></label>
+      <label class="field"><span>Abgelesen am</span><input class="input" type="date" name="date" value="${today()}"></label>
+    </div>
+    <button class="btn primary full" style="background:var(--wohnung)">Speichern</button>`, {
+    onSubmit(d) {
+      const wert = parseNum(d.wert), date = d.date || today();
+      if (!/\d/.test(d.wert) || wert < 0) { toast("Bitte den Zählerstand eingeben"); return false; }
+      if (!standPasst(staendeVon(art), date, wert)) { toast("Passt nicht zu den anderen Ständen, bitte prüfen"); return false; }
+      store.add("zaehler", { art, date, wert }, `${art}_${date}`);
+      toast("Gespeichert ✓");
+    }
+  });
+}
+
 function viewWohnung() {
   seedChores();
   cleanDuplicates();
@@ -2403,6 +2556,7 @@ function viewWohnung() {
   const unassigned = all.filter(c => !c.assignee).length;
   return `
     ${header("Wohnung")}
+    ${wohnTabs("plan")}
     <div class="hero" style="background:var(--wohnung)">
       <div class="label">Wochenplan KW ${wk.week}</div>
       ${all.length ? `<div class="big">${doneCount} / ${all.length} erledigt</div>
@@ -2970,6 +3124,19 @@ const actions = {
   restoreTodoCats() { store.update("settings", "main", { hiddenTodoCats: [] }); toast("Standard-Kategorien wieder da ✓"); todoCatSheet(); },
   doneTodo(ds) { removeTodo(ds.id, "Erledigt ✓"); if (navigator.vibrate) navigator.vibrate(20); },
   deleteTodo(ds) { closeSheet(); removeTodo(ds.id, "Gelöscht"); },
+  // Verträge
+  editVertrag: ds => vertragSheet(ds.val),
+  addBonus: ds => bonusSheet(ds.val),
+  editBonus: ds => bonusSheet(ds.val, ds.id),
+  toggleBonus(ds) {
+    const v = store.get("vertraege", ds.val);
+    store.update("vertraege", ds.val, { boni: v.boni.map(b => b.id === ds.id ? { ...b, erhalten: !b.erhalten } : b) });
+  },
+  deleteBonus(ds) {
+    ask("Bonus löschen?", "Löschen", () => store.update("vertraege", ds.val, { boni: store.get("vertraege", ds.val).boni.filter(b => b.id !== ds.id) }));
+  },
+  addStand: ds => standSheet(ds.val),
+  deleteStand(ds) { ask("Zählerstand löschen?", "Löschen", () => store.remove("zaehler", ds.id)); },
   // Wohnung
   choreFilter(ds) { choreFilter = ds.val; render(); },
   addChore: () => choreSheet(),
@@ -3973,7 +4140,7 @@ function renderNow() {
   else if (area === "essen") html = viewEssen(tab, id);
   else if (area === "sport") html = viewSport(tab);
   else if (area === "freizeit") html = viewFreizeit(tab, id, sub);
-  else if (area === "wohnung") html = viewWohnung();
+  else if (area === "wohnung") html = tab === "vertraege" ? viewVertraege() : tab === "gas" || tab === "strom" ? viewEnergie(tab) : viewWohnung();
   else if (area === "ausbildung") { ensureLernCats(); html = viewAusbildung(); }
   else if (area === "katzen") html = viewKatzen();
   else if (area === "studium" && !isAnna()) html = viewStudium(tab, id);
