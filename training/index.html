@@ -16,6 +16,7 @@
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 html,body{background:var(--bg);color:var(--txt);font-family:Inter,system-ui,sans-serif;min-height:100%}
 body{padding:var(--sat) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+@view-transition{navigation:auto} /* weicher Wechsel zwischen App und Training */
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .wrap{max-width:560px;margin:0 auto;padding:18px 16px 40px}
 h1,h2,h3,.cond{font-family:"Barlow Condensed",Inter,sans-serif;letter-spacing:.3px}
@@ -905,7 +906,7 @@ body::before{content:"";position:fixed;top:0;left:0;right:0;height:var(--sat);ba
   </div>
 </div>
 
-<script src="../tippen.js?v=129"></script>
+<script src="../tippen.js?v=130"></script>
 <script>
 /* ============================================================
    STRICHFIGUR-ENGINE
@@ -1599,15 +1600,17 @@ const views = ["home","list","detail","gym","done","gdetail","gdone"];
 const TIEFE = { home:0, list:1, gym:1, detail:2, gdetail:2, done:3, gdone:3 };
 function go(v){
   const von = views.find(x=>!document.getElementById("v-"+x).classList.contains("hidden"));
-  views.forEach(x=>document.getElementById("v-"+x).classList.toggle("hidden",x!==v));
-  window.scrollTo(0,0);
-  if(v==="home"){ renderStats(); renderToday(); }
-  if(v==="list") renderList();
-  if(v==="gym") renderGym();
-  window.seiteEinblenden?.(document.getElementById("v-"+v), Math.sign((TIEFE[v]??0)-(TIEFE[von]??0)));
+  const zeichnen=()=>{
+    views.forEach(x=>document.getElementById("v-"+x).classList.toggle("hidden",x!==v));
+    window.scrollTo(0,0);
+    if(v==="home"){ renderStats(); renderToday(); }
+    if(v==="list") renderList();
+    if(v==="gym") renderGym();
+  };
+  if(window.seitenwechsel && von!==v) seitenwechsel(zeichnen, Math.sign((TIEFE[v]??0)-(TIEFE[von]??0)));
+  else zeichnen();
 }
 document.addEventListener("click",e=>{ const b=e.target.closest("[data-go]"); if(b) go(b.dataset.go); });
-window.seiteEinblenden?.(document.getElementById("v-home"), 1); // beim Öffnen aus der App
 
 /* statische Figuren */
 document.querySelectorAll("svg[data-fig]").forEach(svg=>{

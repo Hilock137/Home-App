@@ -4272,8 +4272,9 @@ function backupLine() {
 
 const tiefe = url => (url.split("#")[1] || "").split("/").filter(Boolean).length;
 window.addEventListener("hashchange", e => {
-  closeSheet(); render(); window.scrollTo(0, 0);
-  window.seiteEinblenden?.($("#app"), Math.sign(tiefe(e.newURL) - tiefe(e.oldURL)));
+  const zeichnen = () => { closeSheet(); render(); window.scrollTo(0, 0); };
+  if (window.seitenwechsel) seitenwechsel(zeichnen, Math.sign(tiefe(e.newURL) - tiefe(e.oldURL)));
+  else zeichnen();
 });
 store.onChange(() => {
   if (!cloudBackup.applying && store.mode === "local") { safeLS.set("zuhause-saved-at", String(Date.now())); scheduleBackup(); }
@@ -4287,7 +4288,6 @@ setInterval(() => { if (pendingRender && !spinning) { pendingRender = false; ren
   try { await store.init(); }
   catch (err) { console.error(err); toast("Sync konnte nicht starten"); }
   render();
-  if (document.referrer.includes("/training/")) window.seiteEinblenden?.($("#app"), -1); // zurück aus dem Training
   if (sessionStorage.getItem("pull-neu")) pullAngekommen();
   startCloudBackup();
   countdownStarten(render);
