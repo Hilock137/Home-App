@@ -43,11 +43,11 @@ export function vertragAusCode(text) {
   // iPhones ersetzen beim Einfügen manchmal gerade durch „schöne“ Anführungszeichen
   try { o = JSON.parse(String(text).replace(/[“”„]/g, '"').trim()); } catch { return null; }
   if (!o || !ART[o.art]) return null;
-  const zahlen = ["kalt", "neben", "sonst", "kaution", "abschlag", "grundpreis", "arbeitspreis", "zustandszahl", "brennwert"];
+  const zahlen = ["kalt", "neben", "sonst", "kaution", "abschlag", "grundpreis", "arbeitspreis", "zustandszahl", "brennwert", "jahresverbrauch"];
   const texte = ["anbieter", "tarif", "beginn", "ende", "zaehlernr", "notiz"];
   const neu = { art: o.art };
   for (const k of zahlen) if (Number.isFinite(o[k])) neu[k] = o[k];
-  for (const k of texte) if (typeof o[k] === "string") neu[k] = o[k];
+  for (const k of texte) if (typeof o[k] === "string" && o[k].trim()) neu[k] = o[k].trim();
   if (Array.isArray(o.boni)) neu.boni = o.boni.filter(b => b && Number.isFinite(b.amount)).map((b, i) => ({
     id: `${o.art}-code-${i}`, name: String(b.name || "Bonus"), amount: b.amount,
     date: /^\d{4}-\d{2}-\d{2}$/.test(b.date) ? b.date : "", erhalten: !!b.erhalten
