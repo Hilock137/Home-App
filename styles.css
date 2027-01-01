@@ -375,6 +375,20 @@ ol.steps li { padding: 6px 0; line-height: 1.5; }
   .rc { break-inside: avoid; }
 }
 
+/* Sport-Übersicht: Woche mit vier Feldern */
+.wo-kopf { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 14px; }
+.wo-kopf h2 { font-size: 17px; text-transform: none; letter-spacing: 0; color: var(--text); margin: 0; }
+.wo-kopf span { font-size: 15px; color: var(--muted); }
+.wo-felder { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.wo-f { display: flex; flex-direction: column; align-items: center; gap: 7px; font-size: 13px; color: var(--muted); }
+.wo-f i { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; border: 2px solid color-mix(in srgb, var(--text) 22%, transparent); }
+.wo-f svg { width: 28px; }
+.wo-f.fertig, .wo-f.jetzt { color: var(--text); }
+.wo-f.fertig i { background: var(--sport-c); border-color: var(--sport-c); color: var(--card); }
+.wo-f.jetzt i { border: 4px solid var(--sport-c); }
+.wo-f.jetzt { font-weight: 700; }
+.wo .btn { margin-top: 18px; }
+
 /* Sport-Übersicht: Körperfigur und aufklappbare Trainingspläne */
 .mut { color: var(--muted); }
 .koerper { display: flex; flex: none; gap: 6px; }
